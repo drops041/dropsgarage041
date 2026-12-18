@@ -111,9 +111,14 @@ Novidades (fase 1 e começo da fase 2, no ramo fase-1 do GitHub)
   * ANDAR: o protagonista mistura parado/andar/trotar/correr pela velocidade (AnimationTree com BlendSpace1D),
     arranca e para com peso e inclina um pouco na curva. Teste: testes/teste_andar.tscn.
   * OFICINA: piso de epóxi com reflexo e marcas de uso, paredes pretas de concreto pintado, corredor de placas de
-    concreto (shader scripts/shaders/drops_real.gdshader). Móveis do pacote Auto Workshop no corredor: estante de
-    pneus, bancada vermelha com painel de ferramentas, prateleira com galões, tambor de óleo e pôster
+    concreto (shader scripts/shaders/drops_real.gdshader). Móveis do pacote Auto Workshop no corredor: bancada
+    vermelha com painel de ferramentas, prateleira com galões, tambor de óleo e pôster
     (modelos/cenario/oficina_props). Reflexo do piso (sonda) no gráfico ALTO. Teste: testes/teste_oficina.tscn.
+    (17/12 noite) tirada a estante de pneus perto do portão e a "régua" solta da bancada (peça do pacote que ficava
+    3,4 m fora do móvel; a colisão da bancada ia junto e fechava o corredor). Fotos de texturas/ agora com mipmaps
+    e compressão de placa de vídeo (antes o piso e as paredes "chiavam" de longe).
+  * ANDAR (17/12 noite): giro, inclinação e degrau suavizados a cada quadro da tela (antes no passo da física =
+    tranco); andando fica 100% animação de andar (antes misturava trote) e o ritmo da perna casa com o chão.
   * DESEMPENHO: o reflexo do carro (ReflectionProbe) era refeito todo quadro = cidade desenhada mais 6 vezes por
     quadro. Agora só quando o carro anda 25 m. Carros da loja sem sombra e com menos detalhe; trânsito das avenidas
     some a 240 m (era 320); sombra suave do sol um nível abaixo. DROPS_TEMPOS=1 mostra o tempo por quadro.

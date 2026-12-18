@@ -641,7 +641,8 @@ func _trabalho(dt: float) -> void:
 		if str(tb["ferr"]) == "pistola":
 			# demão de tinta: o corpo varre de um lado pro outro, devagar (a pistola fica na mão esquerda, esticada)
 			yaw += sin(float(tb["t"]) * 2.4) * 0.38
-		modelo.rotation.y = lerp_angle(modelo.rotation.y, yaw, 1.0 - exp(-dt * 10.0))
+		_yaw_alvo = yaw
+		_girar = true
 	_tocar(str(tb["anim"]))
 	ritmo(1.0)
 	tb["t"] += dt
@@ -683,11 +684,24 @@ func lisa() -> Vector3:
 	return _p_ant.lerp(_p_cur, clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0))
 
 
-func _process(_dt: float) -> void:
+## (17/12 noite) boneco menos "travado": o giro, a inclinação e a subida de degrau eram feitos no passo da
+## física (60 vezes por segundo) e davam tranco em monitor de 75/144 Hz ou quando o FPS oscila. Agora a física
+## só diz pra onde virar e o visual gira liso a cada quadro da tela.
+var _yaw_alvo := 0.0
+var _girar := false
+var _degrau_y := 0.0      # subiu degrau de uma vez: o boneco desce visualmente e "sobe" em ~0,15 s
+var _plano := 0.0
+
+func _process(dt: float) -> void:
 	if modelo == null:
 		return
 	pos_lisa = lisa()
-	modelo.position = _base_modelo + (pos_lisa - global_position)
+	_degrau_y = lerpf(_degrau_y, 0.0, 1.0 - exp(-dt * 16.0))
+	modelo.position = _base_modelo + (pos_lisa - global_position) + Vector3(0, _degrau_y, 0)
+	if _girar:
+		var vel_giro := 10.0 if not _trab.is_empty() else 11.0
+		modelo.rotation.y = lerp_angle(modelo.rotation.y, _yaw_alvo, 1.0 - exp(-dt * vel_giro))
+	_balanco(dt, _plano)
 
 
 func _physics_process(dt: float) -> void:
@@ -712,13 +726,22 @@ func _physics_process(dt: float) -> void:
 		var acima := global_transform.translated(Vector3.UP * 0.32)
 		if not test_move(global_transform, Vector3.UP * 0.32) and not test_move(acima, anda):
 			global_position += Vector3.UP * 0.32
+			_degrau_y -= 0.32   # a cápsula pulou; o boneco acompanha suave (sem tranco)
+	var y_antes := global_position.y
 	move_and_slide()
+	var queda := global_position.y - y_antes
+	if queda < -0.08 and is_on_floor() and queda > -0.5:
+		_degrau_y -= queda   # desceu degrau/caiu do pulinho: sem tranco também
+	_degrau_y = clampf(_degrau_y, -0.5, 0.5)
 	var plano := Vector2(velocity.x, velocity.z).length()
+	_plano = plano
 	if plano > 0.3:
 		if dancando and desejo.length() > 0.1:
 			dancando = false
-		var giro := atan2(velocity.x, velocity.z)
-		modelo.rotation.y = lerp_angle(modelo.rotation.y, giro, 1.0 - exp(-dt * 12.0))
+		_yaw_alvo = atan2(velocity.x, velocity.z)
+		_girar = true
+	elif _trab.is_empty():
+		_girar = false
 	if not _trab.is_empty() and _trab["fase"] == "fazer":
 		pass   # a animação do trabalho manda
 	elif carregando and anim and anim.has_animation("drops/Walk_Carry"):
@@ -733,13 +756,17 @@ func _physics_process(dt: float) -> void:
 		_tocar("danca")
 	elif arvore:
 		# mistura contínua parado -> andar -> trotar -> correr pela velocidade de verdade
+		# (17/12 noite) a velocidade de andar (1,35 m/s) caía entre "andar" e "trotar" na mistura: o boneco andava
+		# com meio passo de trote e o pé patinava. Agora a velocidade de verdade é convertida pro ponto certo da
+		# mistura (andando = 100% andar, correndo = 100% trote) e o ritmo da perna acompanha o chão.
+		var alvo_bp := _ponto_mistura(plano)
 		var bp := float(arvore.get("parameters/loco/blend_position"))
-		arvore.set("parameters/loco/blend_position", lerpf(bp, plano, 1.0 - exp(-dt * 12.0)))
+		bp = lerpf(bp, alvo_bp, 1.0 - exp(-dt * 10.0))
+		arvore.set("parameters/loco/blend_position", bp)
 		if not (atual in LOCO):
 			arvore.set("parameters/tr/transition_request", "loco")
 		atual = "corre" if plano > 2.6 else ("anda" if plano > 0.15 else "parado")
-		# acima do passo do trote, a perna acelera junto (não patina); andando devagar, o passo fica natural
-		ritmo(clampf(plano / passo_corre, 1.0, 1.35) if plano > passo_corre else 1.0)
+		ritmo(clampf(plano / bp, 0.9, 1.4) if bp > 0.4 else 1.0)
 	else:
 		_tocar("corre" if plano > 2.6 else ("anda" if plano > 0.3 else "parado"))
 		# ritmo da perna = velocidade de verdade (pé não patina nem fica frenético)
@@ -749,4 +776,12 @@ func _physics_process(dt: float) -> void:
 			anim.speed_scale = clampf(plano / passo_corre, 0.85, 1.4)
 		elif anim:
 			anim.speed_scale = 1.0
-	_balanco(dt, plano)
+
+
+## velocidade de verdade (m/s) -> ponto da mistura parado/andar/trotar: o passo da animação casa com o chão
+func _ponto_mistura(v: float) -> float:
+	if v <= vel_anda:
+		return v / maxf(vel_anda, 0.01) * passo_anda
+	if v <= CORRE:
+		return lerpf(passo_anda, passo_corre, (v - vel_anda) / maxf(CORRE - vel_anda, 0.01))
+	return passo_corre * v / CORRE

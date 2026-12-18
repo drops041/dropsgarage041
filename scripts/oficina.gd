@@ -266,13 +266,15 @@ func _cromo(cor: Color, aspereza: float) -> Material:
 ## ferramentas, estante de pneus, prateleira com galões, tambor de óleo e pôster) + reflexo de verdade no piso.
 ## [grupo, posição local (encostado na parede), giro em graus]. O corredor tem 5,4 m: sobra uns 4,5 m pro carro.
 const PROPS := "res://modelos/cenario/oficina_props/oficina_props.glb"
+## (17/12 noite) tirada a estante de pneus perto do portão (o dono pediu)
 const ENFEITES := [
-	["estante_pneus", Vector3(4.6, 0, 3.2), -90.0],          # depois da folha do portão aberta (ela vai até z 2)
 	["bancada", Vector3(4.6, 0, 7.15), 180.0],
 	["prateleira_vermelha", Vector3(4.6, 0, 11.0), -90.0],
 	["tambor", Vector3(4.15, 0, 12.6), 0.0],
 	["poster", Vector3(-0.8, 0, 5.3), 90.0],                 # na parede da casa (lado direito do corredor)
 ]
+
+const MAX_LONGE := 2.6   # m: peça de um móvel mais longe que isso do centro dele é sobra do pacote
 
 func _enfeitar() -> void:
 	if not ResourceLoader.exists(PROPS):
@@ -283,6 +285,12 @@ func _enfeitar() -> void:
 		if g == null:
 			continue
 		var no := g.duplicate() as Node3D
+		# (17/12 noite) peças soltas que vieram longe do móvel no pacote (ex.: a "régua" que ficava no meio do
+		# corredor): saem, e a caixa de colisão fica só do tamanho do móvel de verdade
+		for filho in no.get_children():
+			if filho is Node3D and Vector2((filho as Node3D).position.x, (filho as Node3D).position.z).length() > MAX_LONGE:
+				no.remove_child(filho)
+				filho.free()
 		no.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(e[2])), e[1])
 		raiz.add_child(no)
 		# caixa de colisão do tamanho do móvel (pessoa e carro não atravessam)
