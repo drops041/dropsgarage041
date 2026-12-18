@@ -103,6 +103,7 @@ var historia: Historia
 var concessionaria: Concessionaria   # Drafael Motors (loja com um de cada carro)
 var barracao: Barracao         # (v34) evento dos carros novos no barracão do lado da Drops
 var sol_luz: DirectionalLight3D
+var ambiente: Environment       # (18/12) o Environment da cidade (muda com a qualidade do gráfico)
 var elev_y := 0.0
 # v32: movimento liso — a física roda em passos fixos; o que aparece (lataria/rodas/câmera) é interpolado entre os passos
 var corpo_vis: Node3D
@@ -221,6 +222,7 @@ func _ambiente() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	ambiente = env
 	# reflexo da rua na lataria do seu carro (vai junto com ele)
 	sonda = ReflectionProbe.new()
 	sonda.size = Vector3(60, 20, 60)
@@ -268,6 +270,7 @@ func aplicar_graficos() -> void:
 	if sol_luz:
 		sol_luz.shadow_enabled = alto    # só carro, gente e árvore fazem sombra (a cidade não), até 45 m
 	CarroVisual.lod_extra = 2.5 if alto else 1.0
+	Graficos.ajustar(ambiente, sol_luz, false)
 
 
 # ---------------------------------------------------------------- cidade + colisão

@@ -317,6 +317,15 @@ static func ajustar_msaa(vp: Viewport) -> void:
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 
 
+## (18/12) ULTRA: luz que rebate nas paredes/chão (GI), reflexo de verdade, sombra do sol na cidade e névoa
+## com volume — o que tira a cara de "jogo chapado". Pede placa de vídeo de PC (GTX 1060 / RX 580 pra cima).
+static func grafico_ultra() -> bool:
+	if not grafico_alto():
+		return false
+	var d = Engine.get_main_loop().root.get_node_or_null("/root/Dados") if Engine.get_main_loop() else null
+	return d != null and str(d.graficos) == "ultra"
+
+
 static func grafico_alto() -> bool:
 	if OS.has_feature("web") or OS.has_environment("DROPS_LEVE"):
 		return false

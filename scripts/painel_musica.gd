@@ -80,7 +80,8 @@ func _botao(pai: Node, t: String, largura: int) -> Button:
 
 
 func _graficos() -> void:
-	Dados.graficos = "leve" if Dados.graficos != "leve" else "alto"
+	# leve -> alto -> ultra -> leve
+	Dados.graficos = {"leve": "alto", "alto": "ultra"}.get(Dados.graficos, "leve")
 	Dados.salvar()
 	atualiza()
 	var cena := get_tree().current_scene
@@ -104,7 +105,7 @@ func atualiza() -> void:
 	if sala_b:
 		sala_b.text = "OFICINA: " + ("ANTIGA" if Dados.sala_garagem == "antiga" else "NOVA")
 	if graf:
-		graf.text = "GRÁFICOS: " + ("ALTO" if Dados.graficos != "leve" else "LEVE")
+		graf.text = "GRÁFICOS: " + str(Dados.graficos).to_upper()
 	nome.text = "♫ " + Dados.nome_musica()
 	play.text = "PARAR" if Dados.musica.playing else "TOCAR"
 	vol_l.text = "Volume da música: %d%%" % roundi(Dados.volume_musica * 100.0)

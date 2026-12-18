@@ -6,6 +6,7 @@ const AMARELO := Color("ffd400")
 const ESCURO := Color("141418")
 
 var visual: CarroVisual
+var _env: Environment        # (18/12) pra trocar a qualidade do gráfico na hora
 var cam: Camera3D
 var yaw := 2.5
 var pitch := 0.1
@@ -104,6 +105,8 @@ func _sala() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	_env = env
+	Graficos.ajustar(env, null, true)
 	# chão de cimento, paredes escuras e forro (mesmas medidas da Drops: 7,44 x 10,1 x 4,6 m)
 	var w := 7.44
 	var dep := 10.1
@@ -129,6 +132,11 @@ func _sala() -> void:
 const SALA_NOVA := "res://modelos/cenario/oficina_nova/oficina_nova.glb"
 const SALA_NOVA_GIRO := 90.0
 const SALA_NOVA_POS := Vector3(0, 0, 0)
+
+
+## chamado pelo painel quando troca LEVE / ALTO / ULTRA
+func aplicar_graficos() -> void:
+	Graficos.ajustar(_env, null, true)
 
 
 func _sala_antiga(w: float, dep: float, h: float, chao: Material, parede: Material) -> void:
