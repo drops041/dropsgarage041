@@ -54,6 +54,8 @@ func montar(dados: Dictionary, cfg: Dictionary, rodas_paradas := true) -> void:
 	_medir()
 	_montar_partes()
 	_ajustar_detalhe()
+	_registrar_repouso()
+	_carregar_camada(cfg)
 	neon_luz = OmniLight3D.new()
 	neon_luz.omni_range = 3.2
 	neon_luz.omni_attenuation = 1.4
@@ -177,6 +179,103 @@ func _usar_desgaste(mat: ShaderMaterial, dg: Dictionary, semente: Vector3) -> vo
 	mat.set_shader_parameter("sujeira", dg["s"])
 	mat.set_shader_parameter("amassado", dg["a"])
 	mat.set_shader_parameter("semente", semente)
+
+
+# ---------------------------------------------------------------- (18/12) tinta da pistola (simulador de pintura)
+var camada: CamadaTinta
+var _repouso := {}       # MeshInstance3D -> Transform3D da malha no espaço do corpo, com as peças fechadas
+
+
+## malhas que têm pelo menos uma superfície com a pintura do carro
+func malhas_pintadas() -> Array[MeshInstance3D]:
+	var r: Array[MeshInstance3D] = []
+	if modelo == null:
+		return r
+	for n in modelo.find_children("*", "MeshInstance3D", true, false):
+		var mm := n as MeshInstance3D
+		for i in mm.get_surface_override_material_count():
+			var o := mm.get_surface_override_material(i)
+			if o is ShaderMaterial and (o as ShaderMaterial).shader == mat_pintura.shader:
+				r.append(mm)
+				break
+	return r
+
+
+## transformação de um nó até o 'corpo' (sem precisar estar na árvore)
+func _ate_corpo(n: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var a: Node = n
+	while a and a != corpo:
+		if a is Node3D:
+			t = (a as Node3D).transform * t
+		a = a.get_parent()
+	return t
+
+
+func _registrar_repouso() -> void:
+	_repouso.clear()
+	for mm in malhas_pintadas():
+		var t := _ate_corpo(mm)
+		_repouso[mm] = t
+		mm.set_instance_shader_parameter("rep0", Vector4(t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x))
+		mm.set_instance_shader_parameter("rep1", Vector4(t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y))
+		mm.set_instance_shader_parameter("rep2", Vector4(t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z))
+
+
+func repouso(mm: MeshInstance3D) -> Transform3D:
+	return _repouso.get(mm, _ate_corpo(mm))
+
+
+## ponto do mundo em cima da malha 'mm' -> espaço do corpo com as peças fechadas (onde a tinta fica guardada)
+func ponto_no_carro(mm: MeshInstance3D, p_mundo: Vector3) -> Vector3:
+	return repouso(mm) * (mm.global_transform.affine_inverse() * p_mundo)
+
+
+## caixa de toda a lataria pintável, no espaço do corpo
+func caixa_lataria() -> AABB:
+	var cx := AABB()
+	var primeiro := true
+	for mm in _repouso:
+		var b: AABB = (_repouso[mm] as Transform3D) * (mm as MeshInstance3D).get_aabb()
+		cx = b if primeiro else cx.merge(b)
+		primeiro = false
+	return cx
+
+
+## a camada de tinta do carro (cria vazia se ainda não tem)
+func camada_tinta() -> CamadaTinta:
+	if camada == null:
+		camada = CamadaTinta.nova(caixa_lataria())
+		camada.cor_base = str(c.get("cor", ""))
+		camada.pecas_base = (c.get("cores_pecas", {}) as Dictionary).duplicate()
+		_usar_camada()
+	return camada
+
+
+func _usar_camada() -> void:
+	var mats: Array = [mat_pintura]
+	mats.append_array(_mats_peca.values())
+	for mt in mats:
+		var sm := mt as ShaderMaterial
+		sm.set_shader_parameter("tem_camada", camada != null)
+		if camada:
+			sm.set_shader_parameter("camada", camada.tex)
+			sm.set_shader_parameter("camada_min", camada.origem)
+			sm.set_shader_parameter("camada_tam", camada.tam)
+
+
+func _carregar_camada(cfg: Dictionary) -> void:
+	var cm := CamadaTinta.carregar(str(d["id"]))
+	# só vale se o carro ainda está com a mesma cor de quando foi pintado (outro carro igual na loja não pega)
+	if cm and cm.cor_base == str(cfg.get("cor", "")) and cm.pecas_base == (cfg.get("cores_pecas", {}) as Dictionary):
+		camada = cm
+		_usar_camada()
+
+
+func descartar_camada() -> void:
+	camada = null
+	CamadaTinta.apagar(str(d["id"]))
+	_usar_camada()
 
 
 func _aplicar_cores_pecas() -> void:
@@ -469,6 +568,9 @@ func x_roda_eixo(frente: bool, reb_cm := -999.0) -> float:
 
 func atualizar(cfg: Dictionary) -> void:
 	c = cfg
+	# (18/12) carro pintado pelo menu (garagem, cabine) depois de pintar na mão: a tinta da pistola sai
+	if camada and (str(c.get("cor", "")) != camada.cor_base or (c.get("cores_pecas", {}) as Dictionary) != camada.pecas_base):
+		descartar_camada()
 	# pintura
 	var acab: String = c.get("acabamento", "metal")
 	var p: Array = {"metal": [0.6, 0.24, 1.0, 0.0], "brilho": [0.08, 0.12, 1.0, 0.0], "perola": [0.35, 0.18, 1.0, 0.45],

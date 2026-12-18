@@ -18,8 +18,19 @@ uniform vec3 semente = vec3(0.0);
 // (visual 2, padrão CSR) PBR de verdade: o motor faz o reflexo (céu HDR do estúdio / sonda da rua) com fresnel,
 // verniz por cima e oclusão. Ligado por carro (carros.json "visual": 2); os outros seguem no modo antigo.
 uniform bool pbr = false;
+// (18/12) SIMULADOR DE PINTURA: tinta da pistola (scripts/camada_tinta.gd), uma grade 3D em volta do carro.
+// RGB = cor (sRGB), A = espessura (0,5 = uma demão). Posição no espaço do corpo do carro com as peças fechadas
+// (rep0..rep2 = linhas da matriz malha -> carro, uma por malha), então porta aberta continua no lugar certo.
+uniform bool tem_camada = false;
+uniform sampler3D camada : filter_linear, repeat_disable;
+uniform vec3 camada_min = vec3(0.0);
+uniform vec3 camada_tam = vec3(1.0);
+instance uniform vec4 rep0 = vec4(1.0, 0.0, 0.0, 0.0);
+instance uniform vec4 rep1 = vec4(0.0, 1.0, 0.0, 0.0);
+instance uniform vec4 rep2 = vec4(0.0, 0.0, 1.0, 0.0);
 
 varying vec3 p_local;
+varying vec3 p_carro;
 
 float h3(vec3 p) {
 	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
@@ -53,6 +64,8 @@ float campo_amassado(vec3 p) {
 
 void vertex() {
 	p_local = VERTEX;
+	vec4 v4 = vec4(VERTEX, 1.0);
+	p_carro = vec3(dot(rep0, v4), dot(rep1, v4), dot(rep2, v4));
 	if (amassado > 0.001) {
 		VERTEX -= NORMAL * campo_amassado(VERTEX) * amassado * 0.045;   // até 4,5 cm pra dentro
 	}
@@ -105,6 +118,24 @@ void fragment() {
 		base = mix(base, base * 0.75 + vec3(0.05), sujeira * 0.45);   // tinta queimada de sol
 	}
 	vec3 suj_cor = vec3(0.30, 0.26, 0.20);
+	// (18/12) tinta da pistola por cima: fina deixa falha (manchado), na medida cobre liso, demais escorre
+	float tinta = 0.0;
+	if (tem_camada) {
+		vec4 t = texture(camada, (p_carro - camada_min) / camada_tam);
+		float esp = t.a * 2.0;                                   // em demãos (1,0 = certinho)
+		// granulado fino (névoa seca, 2-3 mm) + manchas médias: a falha parece tinta de verdade, não a grade
+		float grao = (ruido(p_carro * 380.0) - 0.5) * 0.65 + (ruido(p_carro * 95.0) - 0.5) * 0.35;
+		float fina = 1.0 - smoothstep(0.55, 0.95, esp);          // só a tinta fina fica manchada
+		tinta = smoothstep(0.1, 0.85, esp + grao * 0.7 * fina);
+		vec3 cor_t = pow(t.rgb, vec3(2.2));                       // sRGB -> linear
+		// escorrido: tinta demais desce em fios (riscos em pé, mais escuros e grossos)
+		float esc = smoothstep(1.35, 1.85, esp);
+		float fio = smoothstep(0.45, 0.85, ruido(vec3(p_carro.x * 48.0, p_carro.y * 2.5, p_carro.z * 48.0)));
+		cor_t = mix(cor_t, cor_t * 0.68, esc * fio);
+		base = mix(base, cor_t, tinta);
+		m_fer *= 1.0 - tinta;
+		m_suj *= 1.0 - tinta;
+	}
 	float lisa = (1.0 - m_fer) * (1.0 - m_suj);   // onde a tinta ainda está boa (brilho, verniz e reflexo)
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	if (pbr) {

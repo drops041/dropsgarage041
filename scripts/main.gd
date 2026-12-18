@@ -1424,7 +1424,7 @@ func _process(dt: float) -> void:
 			get_tree().quit()
 	if carro == null:
 		return
-	if Input.is_action_just_pressed("trocar_carro"):
+	if Input.is_action_just_pressed("trocar_carro") and not (oficina and oficina.mao and oficina.mao.ativo):
 		Dados.proximo_carro(1)
 		_criar_carro(carro.global_position + Vector3.UP * 0.8, carro.rotation.y)
 		return
@@ -1518,6 +1518,8 @@ func _interpolar_carro() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if oficina and oficina.mao and oficina.mao.ativo:
+		return   # (18/12) pintando com a pistola: o mouse é a mira
 	# arrastar na parte de cima da tela gira a câmera (e ela fica ali)
 	if e is InputEventScreenTouch:
 		var t := e as InputEventScreenTouch
@@ -1732,6 +1734,8 @@ func entrar_carro() -> void:
 		return
 	if oficina and oficina.pintando:
 		oficina.fechar_pintura()
+	if oficina and oficina.mao and oficina.mao.ativo:
+		oficina.mao.fechar()
 	if pessoa.global_position.distance_to(carro.global_position) > 4.0:
 		toast("CHEGA PERTO DO CARRO")
 		return
@@ -3099,6 +3103,116 @@ func _t16_agir() -> void:
 	oficina.interagir()
 
 
+## (18/12) SIMULADOR DE PINTURA (DROPS_TESTE=pintura): carro na cabine, boneco com a pistola, passadas de lado (vai e
+## volta, duas alturas), fotos e números de cobertura. Rodar com --fixed-fps 30. DROPS_T21_CARRO (padrão saveirog5)
+func _teste_pintura() -> void:
+	var ft := OS.get_environment("DROPS_FOTO")
+	var foto := func(n: String) -> void:
+		if ft != "":
+			get_viewport().get_texture().get_image().save_png(ft % n)
+	var mao: PinturaMao = oficina.mao if oficina else null
+	match _f:
+		5:
+			intro = 0.0
+			var cid := OS.get_environment("DROPS_T21_CARRO") if OS.has_environment("DROPS_T21_CARRO") else "saveirog5"
+			for i in Dados.carros.size():
+				if Dados.carros[i]["id"] == cid:
+					Dados.idx = i
+			CamadaTinta.apagar(cid)
+			Dados.mudar("cor", "#f1f0ec")
+			Dados.mudar("cores_pecas", {})
+			Dados.mudar("desgaste", {})
+			_criar_carro(carro.global_position + Vector3.UP * 0.8, carro.rotation.y)
+		20:
+			var mid := (float(dados["axF"]) + float(dados["axR"])) / 2.0
+			var c := mapa.drops_ponto(Oficina.ELEV)
+			var ez: Vector3 = mapa.drops_xf.basis * Oficina.ELEV_EIXO
+			teletransportar(c - ez * mid, atan2(ez.x, ez.z))
+		60:
+			descer()
+		70:
+			# do lado do carro, ~1 m da lataria, perto da traseira
+			var lado: Vector3 = carro.global_basis.x
+			var cc: Vector3 = visual.corpo.global_transform * visual.caixa_lataria().get_center()
+			var pos: Vector3 = cc + lado * (float(dados["W"]) / 2.0 + 0.4) - carro.global_basis.z * 1.1
+			pos.y = mapa.drops_ponto(Vector3.ZERO).y + 0.1
+			pessoa.global_position = pos
+		80:
+			mao.abrir()
+			mao.cor = Color("#1f5fd1")
+			mao._pegar_pistola()
+			mao.pitch = -0.10
+		95:
+			foto.call("0_mira")
+			print("t21 amostras ", mao._amostras.size(), " grade ", mao.camada.n, " celula ", mao.camada.cel)
+	# passadas: vai (pra frente do carro) e volta, em duas alturas, sempre pintando
+	if mao and mao.ativo and ((_f >= 100 and _f < 460) or (_f >= 470 and _f < 515)):
+		mao.teste_spray = true
+		var fase := mini(int((_f - 100) / 90), 3)   # 0 vai, 1 volta, 2 vai, 3 volta (3 s cada a 30 fps)
+		# mira na lateral, na altura da porta (duas faixas: 85 cm e 60 cm do chão), na frente do boneco
+		var h: float = [0.85, 0.85, 0.6, 0.6][fase]
+		var lado4: Vector3 = carro.global_basis.x
+		var cc4: Vector3 = visual.corpo.global_transform * visual.caixa_lataria().get_center()
+		var no_lado: Vector3 = pessoa.global_position - lado4 * (pessoa.global_position - cc4).dot(lado4) + lado4 * (float(dados["W"]) / 2.0 - 0.05)
+		no_lado.y = mapa.drops_ponto(Vector3.ZERO).y + h
+		var dcam: Vector3 = (no_lado - cam.global_position).normalized()
+		mao.pitch = asin(clampf(dcam.y, -0.99, 0.99))
+		# anda pelo "analógico" (o teclado zera o pessoa.desejo todo quadro)
+		var dw: Vector3 = carro.global_basis.z * (1.0 if fase % 2 == 0 else -1.0)
+		var fr := Vector3(sin(ape_yaw + PI), 0, cos(ape_yaw + PI))
+		var di := Vector3(-fr.z, 0, fr.x)
+		stick_v = Vector2(dw.dot(di), -dw.dot(fr)) * (0.62 if _f < 460 else 0.0)
+		if _f >= 100 and _f % 15 == 0:
+			print("t21 quadro ", _f, " alvo ", mao._tem_alvo, " dist ", snappedf(mao._dist, 0.01), " ponto ", mapa.drops_local(mao._alvo).snapped(Vector3.ONE * 0.01))
+	if _f == 190:
+		foto.call("1_uma_passada")
+		print("t21 depois de 1 passada: cob ", mao.cobertura, " fina ", mao.fina, " esc ", mao.escorrido)
+	if _f == 460 and mao:
+		mao.teste_spray = false
+		stick_v = Vector2.ZERO
+		print("t21 depois de 4 passadas: cob ", mao.cobertura, " fina ", mao.fina, " esc ", mao.escorrido)
+		foto.call("2_quatro_passadas")
+	if _f == 470:
+		# parado 1,5 s no mesmo lugar: tem que escorrer
+		mao.teste_spray = true
+	if _f == 515:
+		mao.teste_spray = false
+		var mx := 0
+		var cnt := 0
+		var d: PackedByteArray = mao.camada.dados
+		for i in range(3, d.size(), 4):
+			if d[i] > 0:
+				cnt += 1
+				mx = maxi(mx, d[i])
+		print("t21 parado: esc ", mao.escorrido, " celulas com tinta ", cnt, " max ", mx / 127.5, " alvo ", mao._tem_alvo, " dist ", mao._dist)
+	if _f == 520:
+		if _cam_t == null:
+			_cam_t = Camera3D.new(); _cam_t.far = 300.0; _cam_t.fov = 60.0; add_child(_cam_t)
+		_cam_t.current = true
+		var lado: Vector3 = carro.global_basis.x
+		var cc: Vector3 = visual.corpo.global_transform * visual.caixa_lataria().get_center()
+		_cam_t.global_position = cc + lado * 4.2 + Vector3.UP * 0.6
+		_cam_t.look_at(cc, Vector3.UP)
+	if _f == 530:
+		foto.call("3_lado")
+		var lado2: Vector3 = carro.global_basis.x
+		var cc2: Vector3 = visual.corpo.global_transform * visual.caixa_lataria().get_center()
+		_cam_t.global_position = cc2 + lado2 * 1.6 + carro.global_basis.z * 0.3 + Vector3.UP * 0.4
+		_cam_t.look_at(cc2 + lado2 * 0.8 - carro.global_basis.z * 0.4, Vector3.UP)
+	if _f == 540:
+		foto.call("4_perto")
+		_cam_t.current = false
+	if _f == 545:
+		mao.fechar()
+		print("t21 fechou: cor ", Dados.cfg().get("cor"), " arquivo ", FileAccess.file_exists("user://tinta/" + str(dados["id"]) + ".tinta"))
+	if _f == 560:
+		# montar de novo: a tinta guardada volta?
+		_criar_carro(carro.global_position + Vector3.UP * 0.3, carro.rotation.y)
+	if _f == 600:
+		print("t21 recarregou camada: ", visual.camada != null)
+		get_tree().quit()
+
+
 func _teste12() -> void:
 	# (fase 2) desmontagem: Astral no elevador, tira porta e capô, olha o cavalete, põe a porta de volta
 	var ft := OS.get_environment("DROPS_FOTO")
@@ -3549,6 +3663,9 @@ func _roteiro_teste() -> void:
 		return
 	if OS.get_environment("DROPS_TESTE") == "12":
 		_teste12()
+		return
+	if OS.get_environment("DROPS_TESTE") == "pintura":
+		_teste_pintura()
 		return
 	if OS.get_environment("DROPS_TESTE") == "7":
 		_teste7()

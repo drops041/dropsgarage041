@@ -51,6 +51,7 @@ var laje: Laje
 var desm: Desmontagem                            # (fase 2) tirar/colocar portas, capô e porta-malas
 var _cam_ang := 0.0
 var painel_pintura: PanelContainer
+var mao: PinturaMao                              # (18/12) simulador de pintura: pistola na mão
 var _alvo_pintura := ""                          # (fase 2) "" = carro todo; "PFL", "PCA"... = só aquela peça
 var _conteudo: VBoxContainer
 
@@ -78,6 +79,8 @@ func _ready() -> void:
 	desm.m = m
 	desm.of = self
 	raiz.add_child(desm)
+	mao = PinturaMao.new(self)
+	add_child(mao)
 
 
 # ======================================================================= montagem
@@ -508,7 +511,7 @@ func _process(dt: float) -> void:
 	if m.carro == null:
 		return
 	_mover_elevador(dt)
-	if pintando or (laje and (laje.sinuca.ativo or laje.subindo)):
+	if pintando or (mao and mao.ativo) or (laje and (laje.sinuca.ativo or laje.subindo)):
 		_acao = ""
 		_mostrar_botao()
 		return
@@ -716,7 +719,7 @@ func interagir() -> void:
 			or (_acao.begins_with("PEGAR ") and desm and desm._alvo != "" and _alvo_rack < 0):
 		desm.fazer(_acao)
 	elif _acao == "PINTAR":
-		abrir_pintura()
+		mao.abrir()   # (18/12) pintar agora é com a pistola na mão; o menu antigo abre com M
 	elif _acao == "SUBIR ELEVADOR" or _acao == "DESCER ELEVADOR":
 		_alternar_elevador()
 	elif _acao.begins_with("PEGAR") and _alvo_rack >= 0:
@@ -901,6 +904,13 @@ func _montar_painel() -> void:
 	_conteudo.add_theme_constant_override("separation", 8)
 	_conteudo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rol.add_child(_conteudo)
+	var na_mao := Button.new()
+	na_mao.text = "PINTAR NA MÃO (PISTOLA)"
+	na_mao.focus_mode = Control.FOCUS_NONE
+	na_mao.custom_minimum_size = Vector2(0, 50)
+	na_mao.add_theme_font_size_override("font_size", 18)
+	na_mao.pressed.connect(func(): fechar_pintura(); mao.abrir())
+	v.add_child(na_mao)
 	var pronto := Button.new()
 	pronto.text = "PRONTO"
 	pronto.focus_mode = Control.FOCUS_NONE
@@ -1243,6 +1253,8 @@ var _cam_alt := 1.0
 ## câmera da pintura: olha pro carro (sem atravessar parede); gira só quando você arrasta
 func camera(dt: float) -> bool:
 	if laje and laje.sinuca.camera(dt):
+		return true
+	if mao and mao.camera(dt):
 		return true
 	if not pintando or m.carro == null:
 		return false

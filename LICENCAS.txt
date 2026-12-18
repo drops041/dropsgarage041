@@ -52,7 +52,8 @@ Cereno (cerato)           ?                                                     
 Querotida (versa)          ?                                                      PENDENTE
 Vambora (bora)            ?                                                      PENDENTE
 B,emi (bmw)               ?                                                      PENDENTE
-Railucão (hilux)          ?                                                      PENDENTE
+Railucão (hilux)          Asadawut.Kaewma (sketchfab.com/Asadawut.Kaewma) / CC BY 4.0  OK (crédito)
+                          (achado em 18/12 dentro do próprio arquivo .glb: Toyota Hilux Revo Prerunner 2021)
 Taigá (taigun)            ?                                                      PENDENTE
 Viatura                   ?                                                      PENDENTE
 SaborSW (fortuner)        ? (Fortuner.fbx enviado, autor desconhecido)           PENDENTE
@@ -76,6 +77,10 @@ Fontes dos links: sketchfab.com/3d-models/racing-car-seat-9efc26f9718f49539f31fc
 Sala gamer (GAMINGROOMLOWPOLYLESTRIX.blend)                                     PENDENTE
 Delegacia "É o Frank" (officeobj.obj)                                           PENDENTE
 Concessionária: trocada pela DROPS CAR feita no projeto                          OK
+Posto de gasolina (posto.glb)  sherif shawky (sketchfab.com/shawky.sherif1) / Sketchfab Standard   OK (crédito)
+Viatura (viatura.glb)      geyges / Sketchfab Standard (Ford Police Interceptor Utility 2020)   OK (crédito, se comprado na sua conta)
+Oficina nova (pacote "Auto Workshop"): provável "Auto Workshop interier optimized" (CGTrader, grátis, Royalty Free
+                           License = pode usar dentro do jogo, não pode distribuir o modelo solto). CONFIRMAR que é o mesmo.
 Árvores 3D ("Realistic Trees")                                                  PENDENTE
 Motoristas do trânsito (modelos/personagens/motoristas): os mesmos personagens do jogo (mecânico, dançarino,
                            mulheres) só que sentados — valem as mesmas licenças deles.

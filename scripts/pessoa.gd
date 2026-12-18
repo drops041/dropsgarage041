@@ -36,6 +36,9 @@ const CORES_ROUPA := [["Preto", "#18181b"], ["Branco", "#ececea"], ["Cinza", "#6
 const PELES := {"clara": Color(1.12, 1.06, 1.04), "media": Color(1, 1, 1), "morena": Color(0.8, 0.68, 0.6), "negra": Color(0.5, 0.4, 0.34)}
 
 var vel_anda := ANDA
+var mirando := false     # (18/12) pintando com a pistola: vira pra mira_yaw (não pra onde anda) e anda devagar
+var mira_yaw := 0.0
+var agachado := false    # (18/12) pintando a parte de baixo do carro
 var carregando := false   # (fase 2) peça/roda na mão: anda devagar com os braços pra frente (sem correr)
 var passo_anda := PASSO_ANDA
 var passo_corre := PASSO_CORRE
@@ -208,7 +211,31 @@ static func _animacoes_ual(mod: Node, esq: Skeleton3D) -> AnimationLibrary:
 				ci.track_remove_key(t, k)
 			ci.rotation_track_insert_key(t, 0.0, q)
 		lib.add_animation("Carry_Idle", ci)
+	# (18/12) pintando com a pistola: pernas do Idle/Walk, braços na pose do "Idle_Torch" (braço esticado pra frente)
+	if lib.has_animation("Idle_Torch"):
+		for par in [["Mira_Idle", "Idle"], ["Mira_Walk", "Walk"], ["Mira_Agachado", "Crouch_Idle"], ["Mira_Agachado_Anda", "Crouch_Fwd"]]:
+			if lib.has_animation(par[1]):
+				lib.add_animation(par[0], _bracos_de(lib.get_animation(par[1]), lib.get_animation("Idle_Torch"), 0.6))
 	return lib
+
+
+## animação 'base' com os braços travados na pose de 'bracos' no tempo t (pernas e quadril continuam os da base)
+static func _bracos_de(base: Animation, bracos: Animation, t: float) -> Animation:
+	var a: Animation = base.duplicate(true)
+	for k in a.get_track_count():
+		if a.track_get_type(k) != Animation.TYPE_ROTATION_3D:
+			continue
+		var osso := String(a.track_get_path(k)).get_slice(":", 1)
+		if not ["clavicle", "upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky", "neck", "head"].any(func(s): return osso.begins_with(s)):
+			continue
+		var tw := bracos.find_track(a.track_get_path(k), Animation.TYPE_ROTATION_3D)
+		if tw < 0:
+			continue
+		var q := bracos.rotation_track_interpolate(tw, t)
+		for i in range(a.track_get_key_count(k) - 1, -1, -1):
+			a.track_remove_key(k, i)
+		a.rotation_track_insert_key(k, 0.0, q)
+	return a
 
 
 ## veste o protagonista: mostra a roupa escolhida, esconde a pele que ela cobre, pinta roupa, cabelo e pele
@@ -713,7 +740,7 @@ func _physics_process(dt: float) -> void:
 	_tem_p = true
 	if not _trab.is_empty():
 		_trabalho(dt)
-	var vel := (CORRE if correndo and not carregando else vel_anda) * minf(1.0, desejo.length())
+	var vel := (CORRE if correndo and not carregando and not mirando else vel_anda * ((0.45 if agachado else 0.7) if mirando else 1.0)) * minf(1.0, desejo.length())
 	var alvo := desejo.normalized() * vel if desejo.length() > 0.05 else Vector3.ZERO
 	var k := 1.0 - exp(-dt * (7.0 if alvo.length() > 0.05 else 9.0))   # arranca e para com um pouco de peso
 	velocity.x = lerpf(velocity.x, alvo.x, k)
@@ -735,7 +762,10 @@ func _physics_process(dt: float) -> void:
 	_degrau_y = clampf(_degrau_y, -0.5, 0.5)
 	var plano := Vector2(velocity.x, velocity.z).length()
 	_plano = plano
-	if plano > 0.3:
+	if mirando:
+		_yaw_alvo = mira_yaw
+		_girar = true
+	elif plano > 0.3:
 		if dancando and desejo.length() > 0.1:
 			dancando = false
 		_yaw_alvo = atan2(velocity.x, velocity.z)
@@ -744,6 +774,15 @@ func _physics_process(dt: float) -> void:
 		_girar = false
 	if not _trab.is_empty() and _trab["fase"] == "fazer":
 		pass   # a animação do trabalho manda
+	elif mirando and anim and anim.has_animation("drops/Mira_Walk"):
+		correndo = false
+		var ag := agachado and anim.has_animation("drops/Mira_Agachado")
+		if plano > 0.15:
+			_tocar("Mira_Agachado_Anda" if ag else "Mira_Walk")
+			ritmo(clampf(plano / passo_anda, 0.5, 1.3))
+		else:
+			_tocar("Mira_Agachado" if ag else "Mira_Idle")
+			ritmo(1.0)
 	elif carregando and anim and anim.has_animation("drops/Walk_Carry"):
 		correndo = false
 		if plano > 0.15:

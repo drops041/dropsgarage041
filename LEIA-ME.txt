@@ -8,6 +8,21 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+SIMULADOR DE PINTURA (18/12) — etapa 1: PISTOLA NA MÃO
+- Na cabine, PINTAR põe a pistola na mão e a câmera por cima do ombro. Mouse mira, botão esquerdo pinta.
+- A tinta sai em LEQUE (faixa achatada, ~22 cm a 22 cm da lataria), mais carregada no meio. R deita/levanta o leque.
+- Distância: a mira fica VERDE entre 15 e 32 cm (conta do ombro até a lataria, menos o braço esticado).
+  Longe = tinta fina (FALHA, granulado); parado ou perto = tinta grossa (ESCORRE em fios). Duas passadas
+  sobrepostas = demão certa. Ctrl agacha (saia, para-choque, parte de baixo da porta).
+- C abre o MISTURADOR (paleta + matiz/saturação/claro-escuro, SALVAR COR, LIMPAR TINTA). M abre o menu antigo
+  (serviços e acabamento). ESC termina.
+- Ao terminar: carro todo coberto de uma cor só (96%+, sem escorrido) vira a cor do carro; senão a tinta fica
+  guardada como ficou (user://tinta/<carro>.tinta) e aparece na garagem e na rua. Pintar pelo menu apaga ela.
+- Como funciona: scripts/camada_tinta.gd (grade 3D em volta do carro, não depende das UVs do modelo),
+  scripts/pintura_mao.gd (modo de pintura), scripts/pintura.gdshader (lê a grade). Teste sem a cidade:
+  testes/teste_pintura.tscn (DROPS_FOTO=/tmp/p_%s.png, --fixed-fps 30). No jogo: DROPS_TESTE=pintura.
+- Próximas etapas: lavar e lixar na mão, massa e primer, fita crepe, verniz e polimento.
+
 Garagem (tela inicial)
 - Arraste na tela pra girar o carro, pinça ou rodinha do mouse pra aproximar.
 - Abas: MEDIDAS (rebaixamento, aro, flanco, tala, cambagem), PINTURA (cor, acabamento, cor do reflexo), RODAS (20 modelos, cor, borda), NEON e SOM (paredão deitado, paredão em pé, tampão).
