@@ -483,7 +483,7 @@ func _ui() -> void:
 	var livre := _botao("VOLTAR PRO MODO LIVRE", false, 14)
 	livre.pressed.connect(func():
 		Dados.sair_historia()
-		get_tree().change_scene_to_file("res://cenas/garagem.tscn"))
+		Carregando.ir("res://cenas/garagem.tscn"))
 	v.add_child(livre)
 	_posicionar()
 	get_viewport().size_changed.connect(_posicionar)
@@ -592,7 +592,7 @@ func _process(dt: float) -> void:
 				carro_vis.rotation.y = _giro
 		"comprou":
 			if t > 2.5:
-				get_tree().change_scene_to_file("res://cenas/garagem.tscn")
+				Carregando.ir("res://cenas/garagem.tscn")
 	_camera(dt)
 	_testes()
 

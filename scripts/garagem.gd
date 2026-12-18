@@ -36,7 +36,7 @@ func _ready() -> void:
 	cam.current = true
 	_ui()
 	if Dados.modo == "historia" and (Dados.historia.get("garagem", []) as Array).is_empty():
-		get_tree().change_scene_to_file.call_deferred("res://cenas/historia_abertura.tscn")
+		Carregando.ir.call_deferred("res://cenas/historia_abertura.tscn")
 		return
 	_trocar_carro(0)
 	if OS.has_environment("DROPS_TESTE_CONTA"):   # teste do orçamento do modo história
@@ -468,7 +468,7 @@ func _cobrar(depois: Callable) -> bool:
 func _ir_pro_role() -> void:
 	if _cobrar(_ir_pro_role):
 		return
-	get_tree().change_scene_to_file("res://cenas/main.tscn")
+	Carregando.ir("res://cenas/main.tscn")
 
 
 func _trocar_carro(passo: int) -> void:
@@ -676,13 +676,13 @@ func _trocar_modo() -> void:
 		return
 	if Dados.modo == "historia":
 		Dados.sair_historia()
-		get_tree().reload_current_scene()
+		Carregando.ir("res://cenas/garagem.tscn")
 		return
 	Dados.entrar_historia()
 	if (Dados.historia.get("garagem", []) as Array).is_empty():
-		get_tree().change_scene_to_file("res://cenas/historia_abertura.tscn")   # primeira vez: o Drops e a loja
+		Carregando.ir("res://cenas/historia_abertura.tscn")   # primeira vez: o Drops e a loja
 	else:
-		get_tree().reload_current_scene()
+		Carregando.ir("res://cenas/garagem.tscn")
 
 
 func _cat_i() -> int:
@@ -841,7 +841,7 @@ func _ui() -> void:
 						novo.text = "NOVO JOGO")
 				return
 			Dados.zerar_historia()
-			get_tree().change_scene_to_file("res://cenas/historia_abertura.tscn"))
+			Carregando.ir("res://cenas/historia_abertura.tscn"))
 		baixo.add_child(novo)
 		if OS.has_environment("DROPS_TESTE_NOVO"):   # teste: aperta NOVO JOGO 2 vezes
 			get_tree().create_timer(2.0).timeout.connect(func():
@@ -1166,7 +1166,7 @@ func _montar_aba() -> void:
 				b.custom_minimum_size = Vector2(0, 52)
 				b.clip_text = true
 				var passo := k - lista_c.find(Dados.idx)
-				b.pressed.connect(_trocar_carro.bind(passo))
+				b.pressed.connect(func(): Carregando.durante(_trocar_carro.bind(passo), "Trazendo o carro"))
 				gc.add_child(b)
 		"personagem":
 			# (fase 2) guarda-roupa do protagonista (os personagens antigos ficam só nos encontros)

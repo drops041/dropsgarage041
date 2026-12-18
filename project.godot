@@ -5,12 +5,16 @@ config_version=5
 config/name="Drops Garage Racha"
 config/description="Rolê de rebaixado da Drops Garage"
 run/main_scene="res://cenas/garagem.tscn"
+boot_splash/bg_color=Color(0.05, 0.05, 0.055, 1)
+boot_splash/image="res://imagens/logo_drops_splash.png"
+boot_splash/fullsize=false
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
 [autoload]
 
 Dados="*res://scripts/dados.gd"
+Carregando="*res://scripts/carregando.gd"
 
 [display]
 window/size/viewport_width=1280

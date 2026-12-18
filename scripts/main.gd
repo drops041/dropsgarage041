@@ -1427,9 +1427,8 @@ func _process(dt: float) -> void:
 			get_tree().quit()
 	if carro == null:
 		return
-	if Input.is_action_just_pressed("trocar_carro") and not (oficina and oficina.mao and oficina.mao.ativo):
-		Dados.proximo_carro(1)
-		_criar_carro(carro.global_position + Vector3.UP * 0.8, carro.rotation.y)
+	if Input.is_action_just_pressed("trocar_carro") and not (oficina and oficina.mao and oficina.mao.ativo) and not Carregando.ativo():
+		Carregando.durante(_proximo_carro, "Trazendo o carro")
 		return
 	_interpolar_carro()
 	if usar_cam_teste:
@@ -1877,6 +1876,14 @@ func _a_pe(_dt: float) -> void:
 
 
 ## (18/12) primeira pessoa na oficina: câmera nos olhos, pra mexer nas peças, rodas e no carro de perto
+## troca pro próximo carro (pesado: monta o modelo novo; a tela de carregamento cobre)
+func _proximo_carro() -> void:
+	if carro == null:
+		return
+	Dados.proximo_carro(1)
+	_criar_carro(carro.global_position + Vector3.UP * 0.8, carro.rotation.y)
+
+
 func _camera_1p() -> void:
 	var olho := pessoa.lisa() + Vector3.UP * (1.02 if pessoa.agachado else 1.62)
 	olho += Vector3(-sin(ape_yaw), 0, -cos(ape_yaw)) * 0.1
@@ -2075,10 +2082,8 @@ func _hud() -> void:
 	_botao("freio_mao", "DRIFT", 44, escuro)
 	_botao_ui("GARAGEM", "garagem").pressed.connect(func():
 		_salvar_ar()
-		get_tree().change_scene_to_file("res://cenas/garagem.tscn"))
-	_botao_ui("CARRO", "carro").pressed.connect(func():
-		Dados.proximo_carro(1)
-		_criar_carro(carro.global_position + Vector3.UP * 0.8, carro.rotation.y))
+		Carregando.ir("res://cenas/garagem.tscn"))
+	_botao_ui("CARRO", "carro").pressed.connect(func(): Carregando.durante(_proximo_carro, "Trazendo o carro"))
 	var bm := _botao_ui("♫ MÚSICA", "musica")
 	var pm := Dados.painel_musica()   # tocar/parar, trocar de música e volume só da música
 	bm.add_child(pm)
