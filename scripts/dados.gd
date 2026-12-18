@@ -152,6 +152,20 @@ func tocar_musica(sim: bool) -> void:
 		musica.stop()
 
 
+## Tela cheia no PC: o jogo já abre em tela cheia (project.godot, window/size/mode=3).
+## F11 ou Alt+Enter alterna entre tela cheia e janela. No celular não faz nada (lá é sempre tela cheia).
+func _input(e: InputEvent) -> void:
+	var k := e as InputEventKey
+	if k == null or not k.pressed or k.echo:
+		return
+	if k.keycode == KEY_F11 or (k.keycode == KEY_ENTER and k.alt_pressed):
+		var modo := DisplayServer.window_get_mode()
+		if modo == DisplayServer.WINDOW_MODE_FULLSCREEN or modo == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		else:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		get_viewport().set_input_as_handled()
+
 func _ready() -> void:
 	ajustar_msaa(get_tree().root)
 	if placa_sem_msaa():
