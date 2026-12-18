@@ -2519,47 +2519,52 @@ func _teste14() -> void:
 		105:
 			print("t14 acao: ", oficina._acao)
 			oficina.interagir()
-		185:
-			cam.call(mapa.drops_local(pessoa.global_position) + Vector3(2.4, 1.7, -2.0), mapa.drops_local(pessoa.global_position) + Vector3(0, 1.0, 0))
-		150:
-			pessoa.desejo = Vector3(0, 0, 0)
 		200:
+			cam.call(mapa.drops_local(pessoa.global_position) + Vector3(1.6, 1.2, -1.2), mapa.drops_local(pessoa.global_position) + Vector3(0, 0.9, 0.6))
+		230:
+			foto.call("0b_parafusos")
+			print("t14 parafusando: anim ", pessoa.atual, " parafusos ", oficina.desm.find_children("Parafuso", "Node3D", false, false).size())
+		385:
+			cam.call(mapa.drops_local(pessoa.global_position) + Vector3(2.4, 1.7, -2.0), mapa.drops_local(pessoa.global_position) + Vector3(0, 1.0, 0))
+		350:
+			pessoa.desejo = Vector3(0, 0, 0)
+		400:
 			foto.call("1_segurando")
 			var h: Node3D = oficina.desm._na_mao
 			print("t14 carregando ", oficina.desm.carregando, " anim ", pessoa.atual, " sem ", Dados.cfg().get("sem_pecas"),
 				" peça ", (h.global_position - pessoa.global_position) if h else Vector3.INF, " pai ", h.get_parent().name if h else "-", " vis ", h.is_visible_in_tree() if h else false)
 			ir.call(Oficina.ELEV * 0.0 + Desmontagem.CAVALETE + Vector3(0.3, 0, -1.1))
-		215:
+		415:
 			print("t14 acao cavalete: ", oficina._acao)
 			oficina.interagir()
-		240:
+		440:
 			cam.call(Desmontagem.CAVALETE + Vector3(1.8, 1.7, -2.6), Desmontagem.CAVALETE + Vector3(0, 0.7, 0))
-		255:
+		455:
 			foto.call("2_cavalete")
 			print("t14 holders ", oficina.desm._holders.keys(), " carregando '", oficina.desm.carregando, "'")
-		265:
+		465:
 			print("t14 acao pegar: ", oficina._acao)
 			oficina.interagir()
-		320:
+		520:
 			print("t14 carregando de novo ", oficina.desm.carregando)
 			var c: Vector3 = visual.centro_peca("PFL")
 			var lado: Vector3 = (c - carro.global_position)
 			lado.y = 0.0
 			pessoa.global_position = c + lado.normalized() * 0.6
 			pessoa.global_position.y = mapa.drops_ponto(Vector3.ZERO).y + 0.1
-		335:
+		535:
 			print("t14 acao colocar: ", oficina._acao)
 			oficina.interagir()
-		400:
+		600:
 			print("t14 fim: sem ", Dados.cfg().get("sem_pecas"), " porta ", visual.tem_peca("PFL"), " carregando '", oficina.desm.carregando, "'")
 			oficina._alvo_pintura = ""
 			oficina._mudar("cor", "#d12a6b")
-		560:
+		760:
 			cam.call(mapa.drops_local(pessoa.global_position) + Vector3(2.0, 1.7, -2.2), mapa.drops_local(pessoa.global_position) + Vector3(0, 1.0, 0))
-		575:
+		775:
 			foto.call("3_pintando")
 			cam.call(Vector3(2.5, 1.7, 12.6), Oficina.BOTOEIRA + Vector3(0, 1.2, 0))
-		590:
+		790:
 			foto.call("4_botoeira")
 			Dados.mudar("cor", "#f4f4f1")
 			get_tree().quit()

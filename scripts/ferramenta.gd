@@ -91,7 +91,7 @@ static func _particulas(pai: Node3D, tipo: String, cor: Color) -> CPUParticles3D
 
 
 ## em que mão cada ferramenta vai (depende da animação: no "Interact" e no "Idle_Torch" quem trabalha é a esquerda)
-const MAO := {"esponja": "l", "lixadeira": "l", "spotter": "l", "pistola": "l"}
+const MAO := {"esponja": "l", "lixadeira": "l", "spotter": "l", "pistola": "l", "parafusadeira": "r"}
 
 ## cria a ferramenta (pai = BoneAttachment3D da mão). Mão esquerda = espelho da direita.
 static func criar(nome: String, cor := Color.WHITE, esquerda := false) -> Node3D:
@@ -136,6 +136,16 @@ static func criar(nome: String, cor := Color.WHITE, esquerda := false) -> Node3D
 			_cil(f, 0.026, 0.05, Vector3(0.0, 0.06, 0.1), Vector3.BACK, _mat(cor, 0.0, 0.4))   # tinta dentro
 			var pt := Node3D.new(); pt.position = Vector3(0.0, 0.15, 0.03); f.add_child(pt)
 			_particulas(pt, "tinta", cor)
+		"parafusadeira":
+			# (18/12) parafusadeira de impacto: corpo amarelo pra frente (+Y), cabo pra baixo (−Z), bateria no pé,
+			# soquete de aço na ponta (é ela que solta os parafusos da dobradiça)
+			var amarelo := _mat(Color(0.95, 0.72, 0.08), 0.1, 0.45)
+			var aco := _mat(Color(0.62, 0.63, 0.66), 1.0, 0.25)
+			_cil(f, 0.028, 0.13, Vector3(0.0, 0.055, 0.035), Vector3.UP, amarelo)
+			_cil(f, 0.022, 0.03, Vector3(0.0, 0.13, 0.035), Vector3.UP, preto)
+			_cil(f, 0.011, 0.045, Vector3(0.0, 0.165, 0.035), Vector3.UP, aco)            # soquete
+			_caixa(f, Vector3(0.03, 0.04, 0.1), Vector3(0.0, 0.01, -0.025), preto)          # cabo
+			_caixa(f, Vector3(0.06, 0.08, 0.035), Vector3(0.0, 0.02, -0.085), amarelo)    # bateria
 	return f
 
 
@@ -198,6 +208,13 @@ static func som(nome: String) -> AudioStreamWAV:
 				lp += (ru - lp) * 0.5
 				lp2 += (lp - lp2) * 0.5
 				v = (lp - lp2) * 2.6        # chiado agudo do ar
+			"parafusadeira":
+				# "trrrr" de impacto: motor agudo + batidas rápidas, em rajadas (solta um parafuso, para, outro)
+				var ciclo := fmod(t, 1.0)
+				var liga := smoothstep(0.0, 0.03, ciclo) * (1.0 - smoothstep(0.62, 0.7, ciclo))
+				var bate := exp(-fmod(t, 1.0 / 38.0) * 260.0)
+				lp += (ru - lp) * 0.7
+				v = liga * (0.22 * sin(t * TAU * 420.0) + 0.1 * sin(t * TAU * 840.0) + bate * lp * 1.2)
 		var a := clampi(int(clampf(v, -1.0, 1.0) * 26000.0), -32768, 32767)
 		dados.encode_s16(i * 2, a)
 	var w := AudioStreamWAV.new()

@@ -155,6 +155,109 @@ func _pode() -> bool:
 	return of.dentro(m.carro.global_position)
 
 
+## (18/12) antes de tirar a peça: o boneco vai até a dobradiça com a parafusadeira e solta os parafusos um por
+## um (giram, saem e caem no chão), com o "trrrr" da parafusadeira. Depois roda 'fim' (o gesto de pegar a peça).
+const T_PARAFUSOS := 2.6
+func _desparafusar(v: CarroVisual, id: String, fim: Callable) -> void:
+	if m.pessoa == null or not Pessoa.e_ual(m.pessoa.modelo) or not v.pecas.has(id):
+		fim.call()
+		return
+	var piv: Node3D = v.pecas[id]
+	var cb: Basis = v.corpo.global_transform.basis.orthonormalized()
+	var dobra: Vector3 = piv.global_position
+	var porta := id.begins_with("PF") or id.begins_with("PR")
+	var lado: float = signf((v.corpo.global_transform.affine_inverse() * dobra).x)
+	var fora: Vector3 = (cb.x * lado) if porta else (cb.z if id == "PCA" else -cb.z)
+	fora.y = 0.0
+	fora = fora.normalized()
+	# parafusos: na dobradiça de cima e na de baixo (porta) ou nas duas pontas (capô / tampa)
+	var pontos := []
+	if porta:
+		for dy in [0.22, -0.2]:
+			pontos.append(dobra + Vector3.UP * dy + fora * 0.01)
+	else:
+		for dx in [-0.45, 0.45]:
+			pontos.append(dobra + cb.x * dx)
+	var parafusos := []
+	for p in pontos:
+		var b := _parafuso()
+		add_child(b)
+		b.global_position = p
+		b.look_at(p + (fora if porta else Vector3.UP), Vector3.UP if absf(fora.y) < 0.9 else Vector3.FORWARD)
+		parafusos.append(b)
+	var onde: Vector3 = dobra + fora * 0.62
+	onde.y = m.pessoa.global_position.y
+	if not porta:
+		onde = m.pessoa.global_position
+	var n := parafusos.size()
+	var prog := func(k: float) -> void:
+		for i in n:
+			var b: Node3D = parafusos[i]
+			if not is_instance_valid(b) or b.has_meta("caiu"):
+				continue
+			var ki := clampf((k - 0.12 - i * 0.42) / 0.36, 0.0, 1.0)   # um parafuso de cada vez
+			if ki <= 0.0:
+				continue
+			b.rotate_object_local(Vector3.FORWARD, 0.55)               # girando
+			b.global_position = (pontos[i] as Vector3) + (fora if porta else Vector3.UP) * 0.035 * ki   # sai da rosca
+			if ki >= 1.0:
+				b.set_meta("caiu", true)
+				_cair(b)
+	m.pessoa.trabalhar(onde, dobra, "Interact", T_PARAFUSOS, func():
+		for b in parafusos:
+			if is_instance_valid(b) and not b.has_meta("caiu"):
+				_cair(b)
+		fim.call(), prog, "parafusadeira")
+
+
+## parafuso sextavado (cabeça + rosca), visto com a ponta pra fora do carro (eixo −Z do nó = pra fora)
+func _parafuso() -> Node3D:
+	var b := Node3D.new()
+	b.name = "Parafuso"
+	var aco := StandardMaterial3D.new()
+	aco.albedo_color = Color(0.55, 0.56, 0.6)
+	aco.metallic = 1.0
+	aco.roughness = 0.3
+	var cab := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.011
+	cm.bottom_radius = 0.011
+	cm.height = 0.008
+	cm.radial_segments = 6
+	cab.mesh = cm
+	cab.material_override = aco
+	cab.rotation.x = PI / 2.0
+	cab.position = Vector3(0, 0, -0.004)
+	b.add_child(cab)
+	var rosca := MeshInstance3D.new()
+	var rm := CylinderMesh.new()
+	rm.top_radius = 0.005
+	rm.bottom_radius = 0.005
+	rm.height = 0.03
+	rosca.mesh = rm
+	rosca.material_override = aco
+	rosca.rotation.x = PI / 2.0
+	rosca.position = Vector3(0, 0, 0.015)
+	b.add_child(rosca)
+	return b
+
+
+## o parafuso solto cai, quica no chão e some depois de um tempinho
+func _cair(b: Node3D) -> void:
+	var chao: float = m.pessoa.global_position.y + 0.01 if m.pessoa else b.global_position.y - 0.8
+	var tw := create_tween()
+	var p0 := b.global_position
+	var p1 := Vector3(p0.x + randf_range(-0.08, 0.08), chao, p0.z + randf_range(-0.08, 0.08))
+	tw.tween_method(func(t: float):
+		if is_instance_valid(b):
+			b.global_position = p0.lerp(p1, t) + Vector3.UP * (sin(t * PI) * 0.06 * (1.0 - t))
+			b.rotate_object_local(Vector3.RIGHT, 0.3), 0.0, 1.0, 0.45).set_ease(Tween.EASE_IN)
+	tw.tween_interval(1.6)
+	tw.tween_callback(func():
+		if is_instance_valid(b):
+			b.queue_free())
+
+
 ## o boneco faz o gesto (pegar/soltar) olhando pro ponto e depois roda 'fim'
 func _gesto(olhar: Vector3, fim: Callable) -> void:
 	if m.pessoa and Pessoa.e_ual(m.pessoa.modelo):
@@ -171,7 +274,7 @@ func fazer(a: String) -> void:
 	var sem: Array = (Dados.cfg().get("sem_pecas", []) as Array).duplicate()
 	if a.begins_with("TIRAR") and v.tem_peca(id) and carregando == "":
 		v.fechar_tudo()
-		_gesto(v.centro_peca(id), func():
+		_desparafusar(v, id, func(): _gesto(v.centro_peca(id), func():
 			if m.visual != v or not v.tem_peca(id) or carregando != "":
 				return   # trocou de carro no meio do gesto
 			carregando = id
@@ -184,7 +287,7 @@ func fazer(a: String) -> void:
 			_segurar(h)
 			_som()
 			_dica()
-			m._montar_partes_ui())
+			m._montar_partes_ui()))
 	elif a.begins_with("GUARDAR") and carregando != "":
 		var h := _na_mao
 		_gesto((get_parent() as Node3D).global_transform * CAVALETE, func():

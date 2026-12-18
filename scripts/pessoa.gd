@@ -735,6 +735,7 @@ var _yaw_alvo := 0.0
 var _girar := false
 var _degrau_y := 0.0      # subiu degrau de uma vez: o boneco desce visualmente e "sobe" em ~0,15 s
 var _plano := 0.0
+var _dir_lisa := Vector3.ZERO   # (18/12) direção em que o boneco anda, girando aos poucos (faz curva, não "esquina")
 
 func _process(dt: float) -> void:
 	if modelo == null:
@@ -743,7 +744,7 @@ func _process(dt: float) -> void:
 	_degrau_y = lerpf(_degrau_y, 0.0, 1.0 - exp(-dt * 16.0))
 	modelo.position = _base_modelo + (pos_lisa - global_position) + Vector3(0, _degrau_y, 0)
 	if _girar:
-		var vel_giro := 10.0 if not _trab.is_empty() else 11.0
+		var vel_giro := 10.0 if not _trab.is_empty() else (14.0 if (mirando or olhar_fixo) else 7.5)
 		modelo.rotation.y = lerp_angle(modelo.rotation.y, _yaw_alvo, 1.0 - exp(-dt * vel_giro))
 	_balanco(dt, _plano)
 
@@ -758,8 +759,24 @@ func _physics_process(dt: float) -> void:
 	if not _trab.is_empty():
 		_trabalho(dt)
 	var vel := (CORRE if correndo and not carregando and not mirando else vel_anda * ((0.45 if agachado else 0.7) if mirando else 1.0)) * minf(1.0, desejo.length())
-	var alvo := desejo.normalized() * vel if desejo.length() > 0.05 else Vector3.ZERO
-	var k := 1.0 - exp(-dt * (7.0 if alvo.length() > 0.05 else 9.0))   # arranca e para com um pouco de peso
+	# (18/12) andar menos "quadrado": no teclado a direção pula de 90° em 90°. Agora o rumo gira aos poucos
+	# (faz curva como gente), mais rápido andando que correndo; meia-volta é quase na hora (não dá a volta inteira).
+	# Mirando/primeira pessoa continua na hora (anda de lado pra pintar).
+	var quer_dir := desejo.normalized() if desejo.length() > 0.05 else Vector3.ZERO
+	if quer_dir != Vector3.ZERO:
+		if _dir_lisa == Vector3.ZERO or mirando or olhar_fixo or not _trab.is_empty():
+			_dir_lisa = quer_dir
+		else:
+			var ang := _dir_lisa.signed_angle_to(quer_dir, Vector3.UP)
+			var giro_max := (5.5 if correndo else 8.0) * dt
+			if absf(ang) > 2.6:
+				giro_max *= 2.5      # meia-volta: vira rápido no lugar
+			_dir_lisa = _dir_lisa.rotated(Vector3.UP, clampf(ang, -giro_max, giro_max)).normalized()
+	var alvo := _dir_lisa * vel if quer_dir != Vector3.ZERO else Vector3.ZERO
+	if quer_dir == Vector3.ZERO and Vector2(velocity.x, velocity.z).length() < 0.05:
+		_dir_lisa = Vector3.ZERO
+	# arranca e para com peso de gente (antes 7/9: saía e parava seco)
+	var k := 1.0 - exp(-dt * (4.5 if alvo.length() > 0.05 else 6.5))
 	velocity.x = lerpf(velocity.x, alvo.x, k)
 	velocity.z = lerpf(velocity.z, alvo.z, k)
 	if not is_on_floor():
