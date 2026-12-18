@@ -39,6 +39,7 @@ var vel_anda := ANDA
 var mirando := false     # (18/12) pintando com a pistola: vira pra mira_yaw (não pra onde anda) e anda devagar
 var mira_yaw := 0.0
 var agachado := false    # (18/12) pintando a parte de baixo do carro
+var olhar_fixo := false  # (18/12) primeira pessoa: o corpo vira pra onde a câmera olha (mira_yaw), anda de lado
 var carregando := false   # (fase 2) peça/roda na mão: anda devagar com os braços pra frente (sem correr)
 var passo_anda := PASSO_ANDA
 var passo_corre := PASSO_CORRE
@@ -705,6 +706,22 @@ func dancar(sim: bool) -> void:
 		_tocar("danca")
 
 
+## (18/12) primeira pessoa: esconde o corpo (fica só a sombra). O que está na mão (peça, roda, ferramenta) continua.
+func corpo_visivel(sim: bool) -> void:
+	if modelo == null:
+		return
+	for n in modelo.find_children("*", "GeometryInstance3D", true, false):
+		var a: Node = n.get_parent()
+		var na_mao := false
+		while a and a != modelo:
+			if a is BoneAttachment3D:
+				na_mao = true
+				break
+			a = a.get_parent()
+		if not na_mao:
+			(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sim else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+
 func lisa() -> Vector3:
 	if not _tem_p:
 		return global_position
@@ -762,7 +779,7 @@ func _physics_process(dt: float) -> void:
 	_degrau_y = clampf(_degrau_y, -0.5, 0.5)
 	var plano := Vector2(velocity.x, velocity.z).length()
 	_plano = plano
-	if mirando:
+	if mirando or olhar_fixo:
 		_yaw_alvo = mira_yaw
 		_girar = true
 	elif plano > 0.3:

@@ -1,27 +1,28 @@
 class_name PinturaMao
 extends Node
-## (18/12) SIMULADOR DE PINTURA — etapa 1: PISTOLA NA MÃO.
-## Na cabine, PINTAR põe a pistola na mão do boneco e a câmera por cima do ombro (estilo GTA). O mouse mira, o
-## botão esquerdo pinta: a tinta sai em cone e cobre onde bate (CamadaTinta). Longe demais ou passada rápida =
-## tinta fina (falha); parado ou perto demais = tinta grossa (escorre). A mira fica verde na distância certa.
-## C abre as cores (paleta + misturador), M abre o menu de serviços/acabamento, ESC sai.
+## (18/12) SIMULADOR DE PINTURA — PISTOLA NA MÃO, em PRIMEIRA PESSOA.
+## Na cabine, PINTAR abre primeiro o misturador (escolhe a cor) e depois põe a pistola na mão: você vê pelos olhos
+## do pintor, com a pistola na tela. O mouse mira, o botão esquerdo pinta: a tinta sai em LEQUE (faixa achatada)
+## e cobre onde bate (CamadaTinta). Longe ou rápido = tinta fina (falha); parado ou perto = grossa (escorre).
+## A mira fica verde na distância certa. Z desfaz a última passada, R deita o leque, Q agacha, C cores, ESC sai.
 ## Ao sair: se o carro ficou todo coberto de uma cor só, vira a cor do carro; senão a tinta fica guardada.
 
 const COLISAO := 1 << 19             # camada de física só da lataria fina (raios da pistola)
 const DIST_BOA := Vector2(0.15, 0.32)  # m entre o bico e a lataria
 const ALCANCE := 0.9                 # m: mais longe que isso a tinta não chega
-const BRACO := 0.75                  # m: braço esticado + pistola; a distância do bico = ombro até a lataria - isso
-const OMBRO_EM_PE := 1.42
-const OMBRO_AGACHADO := 0.92
+const OLHO_EM_PE := 1.62
+const OLHO_AGACHADO := 1.02
+const PISTOLA_TELA := Vector3(0.21, -0.2, -0.52)   # onde a pistola fica na frente da câmera (direita, embaixo)
+const BRACO := 0.68                  # m: o pintor estica o braço; distância do bico = olho até a lataria - isso
 const RAIOS := 8                     # raios por quadro (gotas do leque)
 # LEQUE como numa pistola de verdade (HVLP): faixa achatada, ~22 cm de comprimento a 22 cm da lataria, mais carregada
 # no meio e mais fraca nas pontas (as passadas se sobrepõem pela metade pra ficar igual). Calibrado (18/12):
-# uma passada a 40 cm/s na distância certa = ~meia demão no meio da faixa; duas passadas = demão certa;
-# parado 1 s = escorre; a 45 cm = falha; a 10 cm = quase escorre numa passada só.
+# duas passadas sobrepostas a ~40 cm/s na distância certa = demão certa; parado 1 s = escorre; a 45 cm = falha.
 const LEQUE_LONGO := 0.50            # tangente do meio-ângulo no comprimento do leque (~27°)
 const LEQUE_CURTO := 0.07            # na espessura (~4°)
-const TAXA := 0.65                   # duas passadas sobrepostas = demão certa; a terceira já escorre
+const TAXA := 0.65
 const AMOSTRAS := 1600               # pontos da lataria pra medir a cobertura
+const DESFAZER_MAX := 20             # quantas passadas dá pra desfazer
 const ARQ_CORES := "user://cores_salvas.json"
 
 var of: Oficina
@@ -34,6 +35,7 @@ var camada: CamadaTinta
 var cobertura := 0.0                 # 0..1 da lataria (vista de fora) com a demão certa
 var fina := 0.0                      # com tinta, mas fina (falha)
 var escorrido := 0.0
+var teste_spray := false             # (testes automáticos) pinta sem o mouse
 var _corpos: Array[StaticBody3D] = []
 var _amostras := PackedVector3Array()
 var _medir := false
@@ -43,13 +45,17 @@ var _alvo := Vector3.ZERO
 var _tem_alvo := false
 var _dist := 99.0
 var _spray := false
+var _pintou_nesta := false           # a passada atual já jogou tinta (pra guardar o "antes" só uma vez)
 var _cobrou := false
 var _limpar_conf := 0.0
 var _cores_salvas: Array = []
-var _cam := Vector3.ZERO
-var _ponta := Vector3.ZERO           # onde está o bico da pistola (braço esticado até a lataria)
-var _jato: CPUParticles3D            # névoa de tinta em leque, sai do bico
-var teste_spray := false             # (testes automáticos) pinta sem o mouse
+var _desfazer: Array[PackedByteArray] = []
+var _ponta := Vector3.ZERO           # bico da pistola (no mundo)
+var _arma: Node3D                    # a pistola na frente da câmera
+var _bico: Node3D
+var _jato: CPUParticles3D            # névoa de tinta em leque
+var _som: AudioStreamPlayer3D
+var _vol := 0.0
 var _rng := RandomNumberGenerator.new()
 # tela
 var hud: Control
@@ -80,26 +86,27 @@ func abrir() -> void:
 		return
 	ativo = true
 	_cobrou = false
+	_desfazer.clear()
 	camada = m.visual.camada_tinta()
 	camada.mudou = false
 	var de: Vector3 = m.pessoa.global_position - m.carro.global_position
-	m.ape_yaw = atan2(de.x, de.z)       # começa de costas pra fora, olhando pro carro
-	pitch = -0.12
-	_cam = m.cam.global_position
+	m.ape_yaw = atan2(de.x, de.z)       # olhando pro carro
+	pitch = -0.15
 	m.pessoa.mirando = true
 	m.pessoa.mira_yaw = m.ape_yaw + PI
-	_pegar_pistola()
+	m.pessoa.segurar("")
+	m.pessoa.corpo_visivel(false)       # primeira pessoa: o corpo some (a sombra fica)
 	_colisao(true)
 	_carregar_cores()
 	_montar_tela()
+	_montar_pistola()
 	hud.visible = true
 	m.pe_botoes.visible = false
 	m.stick.visible = false
 	m.partes_box.visible = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_medir = false
 	_preparar_amostras.call_deferred()
-	m.toast("PINTURA NA MÃO · botão esquerdo pinta · C cores · ESC sai", 3.0)
+	_mostrar_cores(true)                # primeiro escolhe a cor, depois pinta
 
 
 func fechar() -> void:
@@ -107,9 +114,19 @@ func fechar() -> void:
 		return
 	ativo = false
 	_soltar_spray(false)
+	if _som:
+		_som.stop()
 	m.pessoa.mirando = false
 	m.pessoa.agachado = false
-	m.pessoa.segurar("")
+	m.pessoa.corpo_visivel(true)
+	if "_em_1p" in m:
+		m._em_1p = false                 # o main decide de novo se continua em primeira pessoa
+	if "ape_pitch" in m:
+		m.ape_pitch = pitch
+	if _arma:
+		_arma.queue_free()
+		_arma = null
+		_bico = null
 	_colisao(false)
 	if hud:
 		hud.visible = false
@@ -252,9 +269,9 @@ func _process(dt: float) -> void:
 		fechar()
 		return
 	m.pessoa.mira_yaw = m.ape_yaw + PI
-	_movimento()
 	_mirar()
-	var quer := (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or teste_spray) and not (painel_cor and painel_cor.visible)
+	var cores_abertas := painel_cor != null and painel_cor.visible
+	var quer := (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or teste_spray) and not cores_abertas
 	_soltar_spray(quer)
 	if quer and _tem_alvo and _dist < ALCANCE:
 		if not _cobrou and Dados.modo == "historia" and m.historia:
@@ -262,7 +279,11 @@ func _process(dt: float) -> void:
 				_soltar_spray(false)
 				return
 			_cobrou = true
+		if not _pintou_nesta:
+			_pintou_nesta = true
+			_guardar_desfazer()
 		_pintar(dt)
+	_som_ar(dt)
 	_t_tex += dt
 	if _t_tex > 1.0 / 15.0:
 		_t_tex = 0.0
@@ -276,40 +297,22 @@ func _process(dt: float) -> void:
 		_limpar_conf -= dt
 
 
-## andar com WASD: pra frente = pra onde a câmera olha (o boneco continua virado pra mira)
-func _movimento() -> void:
-	pass   # o main.gd (_a_pe) já anda pela câmera (ape_yaw); aqui só travamos a corrida (Pessoa.mirando)
+func _dir() -> Vector3:
+	var yaw: float = m.ape_yaw
+	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 
 
-## câmera por cima do ombro direito + mira no meio da tela
-func camera(dt: float) -> bool:
+## câmera nos olhos do pintor (em pé ou agachado), sem atraso: a mira responde na hora
+func camera(_dt: float) -> bool:
 	if not ativo:
 		return false
-	var yaw: float = m.ape_yaw
-	var dir := Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
-	var plano := Vector3(-sin(yaw), 0, -cos(yaw))
-	var direita := plano.cross(Vector3.UP).normalized()
-	var ombro: Vector3 = m.pessoa.lisa() + Vector3.UP * ((OMBRO_AGACHADO if m.pessoa.agachado else OMBRO_EM_PE) + 0.1) + direita * 0.42
-	# olhando pra baixo a câmera quase não sobe (senão vira vista de cima e fica difícil mirar na porta)
-	var alvo := ombro - Vector3(dir.x, dir.y * 0.35, dir.z) * 1.1 + Vector3.UP * 0.05
-	var q := PhysicsRayQueryParameters3D.create(ombro, alvo)
-	q.exclude = [m.pessoa.get_rid(), m.carro.get_rid()]
-	var hit: Dictionary = m.get_world_3d().direct_space_state.intersect_ray(q)
-	if not hit.is_empty():
-		alvo = ombro + (Vector3(hit["position"]) - ombro) * 0.85
-	_cam = _cam.lerp(alvo, 1.0 - exp(-dt * 14.0))
-	m.cam_pos = _cam
-	m.cam.global_position = _cam
-	m.cam.look_at(_cam + dir, Vector3.UP)
+	var olho: Vector3 = m.pessoa.lisa() + Vector3.UP * (OLHO_AGACHADO if m.pessoa.agachado else OLHO_EM_PE)
+	var plano := Vector3(-sin(m.ape_yaw), 0, -cos(m.ape_yaw))
+	olho += plano * 0.1
+	m.cam_pos = olho
+	m.cam.global_position = olho
+	m.cam.look_at(olho + _dir(), Vector3.UP)
 	return true
-
-
-func _bico() -> Node3D:
-	var f: Node3D = m.pessoa._ferr
-	if f == null:
-		return null
-	var p := f.find_child("particulas", true, false) as Node3D
-	return p.get_parent() as Node3D if p else null
 
 
 func _mirar() -> void:
@@ -322,25 +325,23 @@ func _mirar() -> void:
 	var hit: Dictionary = m.get_world_3d().direct_space_state.intersect_ray(q)
 	_tem_alvo = not hit.is_empty()
 	_alvo = hit["position"] if _tem_alvo else de + dir * 3.0
-	# o bico fica entre o ombro (da mão da pistola) e o ponto mirado, com o braço esticado até onde alcança
-	var ombro := _ombro()
-	var ate := _alvo - ombro
+	# o braço leva a pistola na direção da mira até onde alcança: o bico fica entre o olho e a lataria
+	var ate := _alvo - de
 	_dist = maxf(ate.length() - BRACO, 0.05) if _tem_alvo else 99.0
-	_ponta = _alvo - ate.normalized() * minf(_dist, ate.length()) if _tem_alvo else ombro + dir * BRACO
-	# a névoa em leque sai do bico na direção da mira (partículas: X = jato, Z = comprimento do leque)
+	_ponta = (_alvo - ate.normalized() * minf(_dist, ate.length())) if _tem_alvo else de + dir * BRACO
+	# a pistola aponta pro ponto mirado; a névoa em leque sai do bico (partículas: X = jato, Z = comprimento)
+	if _arma:
+		var alvo_arma := _alvo if _tem_alvo else de + dir * 2.0
+		var y := (alvo_arma - _arma.global_position).normalized()
+		var ref: Vector3 = cam.global_basis.y
+		var x := y.cross(ref).normalized()
+		var giro := _arma.global_basis.orthonormalized().slerp(Basis(x, y, x.cross(y)).orthonormalized(), 0.5)
+		_arma.global_basis = giro.scaled(Vector3.ONE * 0.75)   # (global_basis sem escala zeraria o tamanho)
 	if _jato:
 		var eixos := _eixos(_ponta)
 		var ax: Vector3 = eixos[0]
 		var longo: Vector3 = eixos[1]
 		_jato.global_transform = Transform3D(Basis(ax, longo.cross(ax).normalized(), longo), _ponta)
-
-
-## ombro do braço da pistola (mão esquerda)
-func _ombro() -> Vector3:
-	var yaw: float = m.ape_yaw
-	var plano := Vector3(-sin(yaw), 0, -cos(yaw))
-	var direita := plano.cross(Vector3.UP).normalized()
-	return m.pessoa.lisa() + Vector3.UP * (OMBRO_AGACHADO if m.pessoa.agachado else OMBRO_EM_PE) - direita * 0.18
 
 
 ## [direção do jato, comprimento do leque, espessura do leque]
@@ -354,7 +355,7 @@ func _eixos(ponta: Vector3) -> Array:
 	return [ax, cima, lado] if leque_em_pe else [ax, lado, cima]
 
 
-## as gotas: RAIOS raios num cone a partir do bico; cada um que bate deixa tinta em volta do ponto
+## as gotas: RAIOS raios em leque a partir do bico; cada um que bate deixa tinta em volta do ponto
 func _pintar(dt: float) -> void:
 	var ponta := _ponta
 	var eixos := _eixos(ponta)
@@ -386,43 +387,192 @@ func _pintar(dt: float) -> void:
 		camada.pintar(m.visual.ponto_no_carro(corpo.get_meta("malha"), hit["position"]), cor, TAXA * dt * forca, raio)
 
 
-## pistola na mão + névoa em LEQUE (faixa achatada da cor da tinta) saindo do bico
-func _pegar_pistola() -> void:
-	m.pessoa.segurar("pistola", cor)
+# ---------------------------------------------------------------- pistola, névoa e som
+## pistola de pintura na frente da câmera (como em jogo de primeira pessoa) + névoa em leque + som do ar
+func _montar_pistola() -> void:
+	if _arma:
+		_arma.queue_free()
+	_arma = Node3D.new()
+	_arma.name = "pistola_tela"
+	m.cam.add_child(_arma)
+	_arma.position = PISTOLA_TELA
+	_arma.scale = Vector3.ONE * 0.75
+	var f := Ferramenta.criar("pistola", cor, false)
+	_arma.add_child(f)
+	f.position = Vector3.ZERO
+	var pt := f.find_child("particulas", true, false) as CPUParticles3D
+	if pt:
+		_bico = pt.get_parent() as Node3D
+		pt.emitting = false
+		pt.queue_free()
+	for mi in _arma.find_children("*", "GeometryInstance3D", true, false):
+		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _jato == null:
 		var suporte := Node3D.new()
 		suporte.top_level = true
 		add_child(suporte)
-		_jato = Ferramenta._particulas(suporte, "tinta", cor)
-	var p := _jato
+		_jato = _nevoa(suporte)
+	_cor_da_nevoa()
+	if _som == null:
+		_som = AudioStreamPlayer3D.new()
+		_som.stream = _som_limpo()
+		_som.unit_size = 4.0
+		_som.volume_db = -60.0
+		add_child(_som)
+
+
+## névoa: muitas partículas pequenas e suaves (quadradinhos com degradê redondo), rápidas no bico e freando,
+## crescendo e sumindo — de perto parece a nuvem fina de uma pistola HVLP, em leque achatado
+func _nevoa(pai: Node3D) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.local_coords = false
+	p.emitting = false
+	p.amount = 420
+	p.lifetime = 0.3
+	p.explosiveness = 0.0
+	p.randomness = 0.4
 	p.direction = Vector3(1, 0, 0)
-	p.spread = 26.0
-	p.flatness = 0.92            # leque achatado (plano do jato com o comprimento do leque)
-	p.amount = 160
-	p.lifetime = 0.32
-	p.initial_velocity_min = 2.0
-	p.initial_velocity_max = 3.0
-	p.damping_min = 3.0
-	p.damping_max = 5.0
-	p.scale_amount_min = 0.35
-	p.scale_amount_max = 1.2
-	p.color = Color(cor.r, cor.g, cor.b, 0.3)
-	var sm := p.mesh as SphereMesh
-	if sm:
-		sm.radius = 0.012
-		sm.height = 0.024
+	p.spread = 30.0
+	p.flatness = 0.9                 # leque achatado: plano do jato com o comprimento do leque
+	p.gravity = Vector3(0, -0.4, 0)
+	p.initial_velocity_min = 3.2
+	p.initial_velocity_max = 4.6
+	p.damping_min = 9.0
+	p.damping_max = 13.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.3
+	var cres := Curve.new()
+	cres.add_point(Vector2(0.0, 0.25))
+	cres.add_point(Vector2(0.5, 1.0))
+	cres.add_point(Vector2(1.0, 1.8))
+	p.scale_amount_curve = cres
+	var q := QuadMesh.new()
+	q.size = Vector2(0.045, 0.045)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.no_depth_test = false
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(0.5, 0.0)
+	gt.width = 64
+	gt.height = 64
+	mat.albedo_texture = gt
+	q.material = mat
+	p.mesh = q
+	pai.add_child(p)
+	return p
+
+
+func _cor_da_nevoa() -> void:
+	if _jato == null:
+		return
+	var r := Gradient.new()
+	r.set_color(0, Color(cor.r, cor.g, cor.b, 0.0))
+	r.add_point(0.12, Color(cor.r, cor.g, cor.b, 0.42))
+	r.set_color(r.get_point_count() - 1, Color(cor.r, cor.g, cor.b, 0.0))
+	_jato.color_ramp = r
+	# a tinta dentro da caneca da pistola
+	if _arma:
+		_montar_tinta_caneca()
+
+
+func _montar_tinta_caneca() -> void:
+	for mi in _arma.find_children("*", "MeshInstance3D", true, false):
+		var mm := mi as MeshInstance3D
+		var sm := mm.material_override as StandardMaterial3D
+		if sm and mm.mesh is CylinderMesh and absf((mm.mesh as CylinderMesh).top_radius - 0.026) < 0.001:
+			sm.albedo_color = cor
+
+
+## chiado do ar comprimido, limpo: ruído só nos agudos (sem o "ronco" grave), constante e com a emenda do loop
+## sumida (cruza o fim com o começo). Liga e desliga com rampa curta (sem estalo).
+static var _som_cache: AudioStreamWAV
+static func _som_limpo() -> AudioStreamWAV:
+	if _som_cache:
+		return _som_cache
+	var taxa := 44100
+	var n := taxa * 2
+	var cruz := int(taxa * 0.25)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var amostra := PackedFloat32Array()
+	amostra.resize(n + cruz)
+	var hp := 0.0
+	var ant := 0.0
+	var lp := 0.0
+	for i in n + cruz:
+		var r := rng.randf_range(-1.0, 1.0)
+		hp = 0.92 * (hp + r - ant)        # passa-alta: tira o grave
+		ant = r
+		lp += (hp - lp) * 0.55             # passa-baixa suave: tira o chiado áspero de cima
+		amostra[i] = lp
+	var dados := PackedByteArray()
+	dados.resize(n * 2)
+	for i in n:
+		var v := amostra[i]
+		if i < cruz:                       # emenda: o começo já vem misturado com o fim
+			var t := float(i) / cruz
+			v = amostra[i] * t + amostra[n + i] * (1.0 - t)
+		dados.encode_s16(i * 2, clampi(int(v * 0.55 * 32767.0), -32768, 32767))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = taxa
+	w.data = dados
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = 0
+	w.loop_end = n
+	_som_cache = w
+	return w
+
+
+func _som_ar(dt: float) -> void:
+	if _som == null:
+		return
+	_vol = move_toward(_vol, 1.0 if _spray else 0.0, dt / 0.08)
+	if _vol > 0.0 and not _som.playing:
+		_som.play()
+	_som.global_position = _ponta
+	_som.volume_db = linear_to_db(maxf(_vol, 0.0001)) - 9.0
+	if _vol <= 0.0 and _som.playing:
+		_som.stop()
 
 
 func _soltar_spray(sim: bool) -> void:
 	if sim == _spray:
 		return
 	_spray = sim
-	var f: Node3D = m.pessoa._ferr if m.pessoa else null
-	Ferramenta.soltar(f, sim)     # som do ar
-	for pp in (f.find_children("particulas", "CPUParticles3D", true, false) if f else []):
-		(pp as CPUParticles3D).emitting = false   # a névoa é a do leque (_jato), não a da ferramenta
+	if not sim:
+		_pintou_nesta = false
 	if _jato:
 		_jato.emitting = sim
+
+
+# ---------------------------------------------------------------- desfazer
+func _guardar_desfazer() -> void:
+	_desfazer.append(camada.dados.duplicate())
+	if _desfazer.size() > DESFAZER_MAX:
+		_desfazer.remove_at(0)
+
+
+func desfazer() -> void:
+	if _desfazer.is_empty() or camada == null:
+		m.toast("NADA PRA DESFAZER", 1.0)
+		return
+	camada.dados = _desfazer.pop_back()
+	camada.sujo = true
+	camada.mudou = true
+	camada.enviar()
+	_medir_cobertura()
+	m.toast("DESFEITO (%d)" % _desfazer.size(), 0.9)
 
 
 # ---------------------------------------------------------------- mouse e teclas
@@ -432,15 +582,18 @@ func _input(e: InputEvent) -> void:
 	var cores_abertas := painel_cor != null and painel_cor.visible
 	if e is InputEventMouseMotion and not cores_abertas and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var r := (e as InputEventMouseMotion).relative
-		m.ape_yaw = wrapf(m.ape_yaw - r.x * 0.0035, -PI, PI)
-		pitch = clampf(pitch - r.y * 0.0035, -1.15, 0.9)
+		m.ape_yaw = wrapf(m.ape_yaw - r.x * 0.003, -PI, PI)
+		pitch = clampf(pitch - r.y * 0.003, -1.35, 1.2)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match (e as InputEventKey).physical_keycode:
 			KEY_C:
 				_mostrar_cores(not cores_abertas)
 				get_viewport().set_input_as_handled()
-			KEY_CTRL:
+			KEY_Z:
+				desfazer()
+				get_viewport().set_input_as_handled()
+			KEY_Q:
 				m.pessoa.agachado = not m.pessoa.agachado
 				get_viewport().set_input_as_handled()
 			KEY_R:
@@ -504,7 +657,7 @@ func _montar_tela() -> void:
 	info.add_theme_font_size_override("font_size", 15)
 	vb.add_child(info)
 	var ajuda := Label.new()
-	ajuda.text = "Mouse: mirar · Botão esquerdo: pintar\nR: leque em pé/deitado · Ctrl: agachar\nC: cores · WASD: andar · M: serviços · ESC: terminar"
+	ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer\nR: leque em pé/deitado · Q: agachar · C: cores\nWASD: andar · M: serviços · ESC: terminar"
 	ajuda.add_theme_font_size_override("font_size", 13)
 	ajuda.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 	vb.add_child(ajuda)
@@ -619,10 +772,13 @@ func _montar_cores() -> void:
 	var salvar := _botao("SALVAR COR")
 	salvar.pressed.connect(_salvar_cor)
 	hb.add_child(salvar)
+	var volta := _botao("DESFAZER (Z)")
+	volta.pressed.connect(desfazer)
+	hb.add_child(volta)
 	var limpar := _botao("LIMPAR TINTA")
 	limpar.pressed.connect(_limpar)
 	hb.add_child(limpar)
-	var pronto := _botao("PINTAR")
+	var pronto := _botao("PINTAR COM ESSA COR")
 	pronto.pressed.connect(_mostrar_cores.bind(false))
 	vb.add_child(pronto)
 
@@ -672,8 +828,7 @@ func _mostrar_preview() -> void:
 	s.bg_color = cor
 	s.set_corner_radius_all(8)
 	_preview.add_theme_stylebox_override("panel", s)
-	_pegar_pistola()   # a tinta na caneca muda de cor
-	_spray = false
+	_cor_da_nevoa()   # a névoa e a tinta na caneca mudam de cor
 
 
 func _carregar_cores() -> void:
@@ -709,5 +864,6 @@ func _limpar() -> void:
 		m.toast("Aperta LIMPAR TINTA de novo pra tirar toda a tinta da pistola", 2.4)
 		return
 	_limpar_conf = 0.0
+	_guardar_desfazer()
 	camada.limpar()
 	m.toast("TINTA TIRADA", 1.2)

@@ -122,8 +122,10 @@ func _physics_process(_dt: float) -> void:
 	match _f:
 		30:
 			mao.abrir()
-			mao.cor = Color("#1f5fd1")
-			mao._pegar_pistola()
+			mao._usar_cor(Color("#1f5fd1"))
+		40:
+			foto.call("0_cores")
+			mao._mostrar_cores(false)
 		45:
 			foto.call("0_mira")
 	# passadas: vai e volta em duas alturas (85 e 60 cm), mirando na lateral na frente do boneco
@@ -135,8 +137,11 @@ func _physics_process(_dt: float) -> void:
 		var no_lado := Vector3(cc.x + float(dados["W"]) / 2.0 - 0.05, h, pessoa.global_position.z)
 		var dcam: Vector3 = (no_lado - cam.global_position).normalized()
 		mao.pitch = asin(clampf(dcam.y, -0.99, 0.99))
+		ape_yaw = atan2(-dcam.x, -dcam.z)   # olha reto pra lateral (como o jogador faria com o mouse)
 		var dw := Vector3(0, 0, 1.0 if fase % 2 == 0 else -1.0)
 		stick_v = Vector2(dw.dot(di), -dw.dot(fr)) * (0.62 if _f < 410 else 0.0)
+		if _f == 60:
+			print("t21 dbg olho ", cam.global_position, " quer ", no_lado, " alvo ", mao._alvo, " pessoa ", pessoa.global_position, " W ", dados["W"], " caixa ", visual.caixa_lataria())
 		if _f % 30 == 0:
 			print("t21 quadro ", _f, " alvo ", mao._tem_alvo, " dist ", snappedf(mao._dist, 0.01), " z ", snappedf(pessoa.global_position.z, 0.01), " vel ", snappedf(pessoa.velocity.length(), 0.01))
 	else:
@@ -144,6 +149,8 @@ func _physics_process(_dt: float) -> void:
 	if _f == 140:
 		foto.call("1_passando")
 		print("t21 depois de 1 passada: cob ", mao.cobertura, " fina ", mao.fina, " esc ", mao.escorrido)
+	if _f == 300:
+		foto.call("1b_pintando")
 	if _f == 412:
 		print("t21 depois de 4 passadas: cob ", mao.cobertura, " fina ", mao.fina, " esc ", mao.escorrido)
 		var vals: Array = []
@@ -168,6 +175,10 @@ func _physics_process(_dt: float) -> void:
 		_cam_t.look_at(cc + Vector3(0.9, -0.05, -0.9), Vector3.UP)
 	if _f == 535:
 		foto.call("4_perto")
+	if _f == 537:
+		mao.desfazer()
+		print("t21 desfez: cob ", mao.cobertura, " fina ", mao.fina)
+		foto.call("5_desfeito")
 	if _f == 540:
 		mao.fechar()
 		print("t21 fechou: cor ", Dados.cfg().get("cor"), " arquivo ", FileAccess.file_exists("user://tinta/" + str(dados["id"]) + ".tinta"))

@@ -113,6 +113,9 @@ var xf_liso := Transform3D()
 var usar_cam_teste := false
 var cam_teste := Transform3D()                  # quanto o elevador da oficina levantou o carro
 var ape_yaw := 0.0
+var ape_pitch := -0.1       # (18/12) primeira pessoa: olhar pra cima/baixo
+var primeira_pessoa := true # (18/12) dentro da oficina a pé a câmera fica nos olhos (V troca)
+var _em_1p := false
 var stick: Control
 var stick_bola: TextureRect
 var stick_id := -1
@@ -1456,6 +1459,15 @@ func _process(dt: float) -> void:
 	if pe:
 		if oficina and oficina.camera(dt):
 			return
+		var quer_1p: bool = primeira_pessoa and oficina != null and pessoa != null and oficina.dentro(pessoa.global_position)
+		if quer_1p != _em_1p:
+			_em_1p = quer_1p
+			pessoa.olhar_fixo = quer_1p
+			pessoa.corpo_visivel(not quer_1p)
+		if _em_1p:
+			pessoa.mira_yaw = ape_yaw + PI
+			_camera_1p()
+			return
 		_camera_pe(dt)
 		return
 	var foco := xf_liso.origin + Vector3.UP * 0.9
@@ -1535,6 +1547,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif d.index == arrasto_id:
 			if pe:
 				ape_yaw = wrapf(ape_yaw - d.relative.x * 0.008, -PI, PI)
+				if _em_1p:
+					ape_pitch = clampf(ape_pitch - d.relative.y * 0.006, -1.3, 1.2)
 			else:
 				cam_yaw = wrapf(cam_yaw - d.relative.x * 0.008, -PI, PI)
 
@@ -1862,6 +1876,16 @@ func _a_pe(_dt: float) -> void:
 	(botoes["dancar"] as Button).button_pressed = pessoa.dancando
 
 
+## (18/12) primeira pessoa na oficina: câmera nos olhos, pra mexer nas peças, rodas e no carro de perto
+func _camera_1p() -> void:
+	var olho := pessoa.lisa() + Vector3.UP * (1.02 if pessoa.agachado else 1.62)
+	olho += Vector3(-sin(ape_yaw), 0, -cos(ape_yaw)) * 0.1
+	var dir := Vector3(-sin(ape_yaw) * cos(ape_pitch), sin(ape_pitch), -cos(ape_yaw) * cos(ape_pitch))
+	cam_pos = olho
+	cam.global_position = olho
+	cam.look_at(olho + dir, Vector3.UP)
+
+
 func _camera_pe(dt: float) -> void:
 	var foco := pessoa.lisa() + Vector3.UP * 1.45
 	var tras := Vector3(sin(ape_yaw), 0, cos(ape_yaw))
@@ -1905,6 +1929,9 @@ func _input(e: InputEvent) -> void:
 			else: descer()
 		elif k == KEY_E and pe and oficina:
 			oficina.interagir()
+		elif k == KEY_V and pe and not (oficina and oficina.mao and oficina.mao.ativo):
+			primeira_pessoa = not primeira_pessoa
+			toast("PRIMEIRA PESSOA NA OFICINA" if primeira_pessoa else "TERCEIRA PESSOA", 1.2)
 		elif k == KEY_ESCAPE and oficina and oficina.pintando:
 			oficina.fechar_pintura()
 		elif false and k == KEY_G and pe and pessoa:
@@ -3139,9 +3166,8 @@ func _teste_pintura() -> void:
 			pessoa.global_position = pos
 		80:
 			mao.abrir()
-			mao.cor = Color("#1f5fd1")
-			mao._pegar_pistola()
-			mao.pitch = -0.10
+			mao._usar_cor(Color("#1f5fd1"))
+			mao._mostrar_cores(false)
 		95:
 			foto.call("0_mira")
 			print("t21 amostras ", mao._amostras.size(), " grade ", mao.camada.n, " celula ", mao.camada.cel)
@@ -3157,6 +3183,7 @@ func _teste_pintura() -> void:
 		no_lado.y = mapa.drops_ponto(Vector3.ZERO).y + h
 		var dcam: Vector3 = (no_lado - cam.global_position).normalized()
 		mao.pitch = asin(clampf(dcam.y, -0.99, 0.99))
+		ape_yaw = atan2(-dcam.x, -dcam.z)   # olha reto pra lateral
 		# anda pelo "analógico" (o teclado zera o pessoa.desejo todo quadro)
 		var dw: Vector3 = carro.global_basis.z * (1.0 if fase % 2 == 0 else -1.0)
 		var fr := Vector3(sin(ape_yaw + PI), 0, cos(ape_yaw + PI))
