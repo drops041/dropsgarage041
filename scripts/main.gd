@@ -221,7 +221,9 @@ func _ambiente() -> void:
 	# reflexo da rua na lataria do seu carro (vai junto com ele)
 	sonda = ReflectionProbe.new()
 	sonda.size = Vector3(60, 20, 60)
-	sonda.update_mode = ReflectionProbe.UPDATE_ALWAYS
+	# (17/12) DESEMPENHO: antes era UPDATE_ALWAYS colado no carro = a cidade desenhada mais 6 vezes POR QUADRO
+	# (o que mais pesava). Agora tira a "foto" do reflexo só quando o carro anda uns 25 m (espalhada em 6 quadros).
+	sonda.update_mode = ReflectionProbe.UPDATE_ONCE
 	sonda.intensity = 0.9
 	sonda.max_distance = 80.0
 	if RenderingServer.get_rendering_device() != null:  # reflexo só no Forward+ (no modo compatível fica preto)
@@ -1377,6 +1379,20 @@ func _desvirar() -> void:
 
 # ---------------------------------------------------------------- câmera
 var _memf := 0
+## DROPS_TEMPOS=1: imprime a cada 2 s quanto tempo os scripts e a física gastam por quadro (pra achar o que pesa)
+var _tp := [0.0, 0.0, 0.0, 0]
+func _tempos(dt: float) -> void:
+	_tp[0] += Performance.get_monitor(Performance.TIME_PROCESS)
+	_tp[1] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+	_tp[2] += dt
+	_tp[3] += 1
+	if _tp[2] >= 2.0:
+		print("TEMPOS process=%.2fms fisica=%.2fms nos=%d objetos=%d corpos=%d" % [_tp[0] / _tp[3] * 1000.0, _tp[1] / _tp[3] * 1000.0,
+			Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT),
+			Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)])
+		_tp = [0.0, 0.0, 0.0, 0]
+
+
 func _process(dt: float) -> void:
 	_mixar_galpao()
 	if OS.has_environment("DROPS_MEM"):   # medição de desempenho (só no teste)
@@ -1428,8 +1444,10 @@ func _process(dt: float) -> void:
 	if toast_t > 0.0:
 		toast_t -= dt
 		toast_l.modulate.a = clampf(toast_t / 0.4, 0.0, 1.0)
-	if sonda and carro and sonda.is_inside_tree():
+	if sonda and carro and sonda.is_inside_tree() and sonda.global_position.distance_to(carro.global_position) > 25.0:
 		sonda.global_position = carro.global_position + Vector3.UP * 1.5
+	if OS.has_environment("DROPS_TEMPOS"):
+		_tempos(dt)
 	# a oficina agora é de andar dentro (de carro ou a pé); o menu do carro só abre pelo botão GARAGEM
 	_atualizar_hud_mapa(dt)
 	if foto:
@@ -3669,6 +3687,55 @@ func marcar_gps(p) -> void:
 		gps_feixe.global_position = (gps as Vector3) + Vector3.UP * 20.0
 
 
+## (17/12) seta que guia: SÓ aparece quando tem destino marcado no mapa (GPS). Antes a seta da clandestina
+## já vinha ligada assim que o jogo abria. Vermelha quando o destino é a clandestina, rosa nos outros.
+var seta_gps: MeshInstance3D
+
+
+func _atualizar_seta_gps() -> void:
+	var mostra: bool = gps != null and carro != null and not pe
+	if not mostra:
+		if seta_gps:
+			seta_gps.visible = false
+		return
+	if seta_gps == null:
+		seta_gps = MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(1.1, 1.3, 0.3)
+		seta_gps.mesh = pm
+		var sm := StandardMaterial3D.new()
+		sm.emission_enabled = true
+		sm.emission_energy_multiplier = 1.4
+		sm.no_depth_test = true
+		sm.render_priority = 10
+		seta_gps.material_override = sm
+		seta_gps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cabo := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.42, 0.8, 0.3)
+		cabo.mesh = bm
+		cabo.material_override = sm
+		cabo.position = Vector3(0, -0.95, 0)
+		cabo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		seta_gps.add_child(cabo)
+		add_child(seta_gps)
+	var alvo := gps as Vector3
+	var p := carro.global_position
+	var dir := Vector3(alvo.x - p.x, 0, alvo.z - p.z)
+	seta_gps.visible = dir.length() > 15.0
+	var cl = historia.clandestina if historia else null
+	var vermelha: bool = cl != null and cl.ativa and Vector2(alvo.x, alvo.z).distance_to(Vector2(cl.ponto_largada().x, cl.ponto_largada().z)) < 30.0
+	var cor := Color(1, 0.22, 0.16) if vermelha else Color("ff3df2")
+	var sm2 := seta_gps.material_override as StandardMaterial3D
+	sm2.albedo_color = cor
+	sm2.emission = cor
+	seta_gps.global_position = p + Vector3.UP * (2.9 + sin(Time.get_ticks_msec() / 260.0) * 0.12)
+	if dir.length() > 0.1:
+		seta_gps.look_at(seta_gps.global_position + dir, Vector3.UP)
+		seta_gps.rotate_object_local(Vector3.RIGHT, -PI / 2.0)   # ponta pro alvo
+		seta_gps.rotate_object_local(Vector3.UP, PI / 2.0)       # em pé (triângulo de lado)
+
+
 func _montar_mapa_ui() -> void:
 	mapa_ui = Control.new()
 	mapa_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3867,6 +3934,7 @@ func _atualizar_hud_mapa(dt: float) -> void:
 	if gps != null and carro and Vector2(gps.x - carro.global_position.x, gps.z - carro.global_position.z).length() < 14.0:
 		toast("CHEGOU NO DESTINO")
 		marcar_gps(null)
+	_atualizar_seta_gps()
 	vel_label.text = "%d km/h" % int(absf(carro.linear_velocity.dot(carro.global_basis.z)) * 3.6)
 	rua_t -= dt
 	if rua_t <= 0.0:

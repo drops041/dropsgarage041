@@ -239,12 +239,12 @@ func _escada(subir: bool) -> void:
 	else:
 		pts = [[Vector3(-0.32, Y + 0.12, 11.8), 0.7], [pe_esc + Vector3(0, 0.02, 0), 2.4], [ESC_BAIXO + Vector3(0, 0.05, 0), 0.4]]
 	p._tocar("anda")
-	if p.anim:
-		p.anim.speed_scale = 0.75
+	p.ritmo(0.75)
 	var tw := create_tween()
 	for q in pts:
 		tw.tween_property(p, "global_position", xf * (q[0] as Vector3), float(q[1]))
 	tw.tween_callback(func():
 		p.set_physics_process(true)
+		p.ritmo(1.0)
 		p.velocity = Vector3.ZERO
 		subindo = false)

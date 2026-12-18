@@ -523,7 +523,7 @@ func _transito() -> void:
 			m.policia.vestir(cv)
 		if Dados.leve():
 			Dados.juntar(cv.corpo)
-		cv.alcance(320.0 if av else 150.0)
+		cv.alcance(240.0 if av else 150.0)   # (17/12) 320 -> 240 m nas avenidas
 		var corpo := AnimatableBody3D.new()
 		var col := CollisionShape3D.new()
 		var box := BoxShape3D.new()

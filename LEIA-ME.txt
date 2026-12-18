@@ -105,6 +105,19 @@ Novidades (fase 1 e começo da fase 2, no ramo fase-1 do GitHub)
   TIRAR aparece perto da beirada da peça (porta grande da Fortão não dava); dá pra tirar/pôr peça com
   o carro parado em qualquer lugar da oficina. G5 Cross sem as rodas velhas do modelo (os "dentes"
   brancos em volta do pneu) e caixa de roda preta; Fortão 150 sem os pedaços brancos atrás das rodas.
+- REVISÃO 17/12 (Godot 4.8):
+  * SETA: só aparece quando tem destino marcado no mapa (GPS). Antes a seta da clandestina já vinha ligada ao abrir
+    o jogo. MARCAR NO MAPA no PC da oficina marca o GPS na largada (seta vermelha); outros destinos, seta rosa.
+  * ANDAR: o protagonista mistura parado/andar/trotar/correr pela velocidade (AnimationTree com BlendSpace1D),
+    arranca e para com peso e inclina um pouco na curva. Teste: testes/teste_andar.tscn.
+  * OFICINA: piso de epóxi com reflexo e marcas de uso, paredes pretas de concreto pintado, corredor de placas de
+    concreto (shader scripts/shaders/drops_real.gdshader). Móveis do pacote Auto Workshop no corredor: estante de
+    pneus, bancada vermelha com painel de ferramentas, prateleira com galões, tambor de óleo e pôster
+    (modelos/cenario/oficina_props). Reflexo do piso (sonda) no gráfico ALTO. Teste: testes/teste_oficina.tscn.
+  * DESEMPENHO: o reflexo do carro (ReflectionProbe) era refeito todo quadro = cidade desenhada mais 6 vezes por
+    quadro. Agora só quando o carro anda 25 m. Carros da loja sem sombra e com menos detalhe; trânsito das avenidas
+    some a 240 m (era 320); sombra suave do sol um nível abaixo. DROPS_TEMPOS=1 mostra o tempo por quadro.
+  * Godot 4.8: "specular" de material virou "metallic_specular" (o nome antigo não funciona mais).
 - OFICINA NOVA NA GARAGEM (22/11): o pacote Auto Workshop que você mandou (Garage_OBJ + textures.zip + .blend)
   virou a sala da garagem: parede de concreto, porta de enrolar, vala com tampa, prateleira vermelha com galões,
   suporte de pneus, balanceadora, tambor de óleo, bancada vermelha e calhas de lâmpada. Arquivo:

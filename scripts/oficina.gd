@@ -66,6 +66,7 @@ func _ready() -> void:
 	_sons()
 	_caixa_som()
 	_sala_gamer()
+	_enfeitar()
 	_ui()
 	# (v40) laje em cima da casa, com sinuca
 	laje = Laje.new()
@@ -261,6 +262,60 @@ func _cromo(cor: Color, aspereza: float) -> Material:
 
 
 ## (v33) sala gamer no fundo da oficina (modelo que o dono mandou), com colisão nos móveis
+## (17/12) oficina mais realista: móveis do pacote Auto Workshop no corredor (bancada vermelha com painel de
+## ferramentas, estante de pneus, prateleira com galões, tambor de óleo e pôster) + reflexo de verdade no piso.
+## [grupo, posição local (encostado na parede), giro em graus]. O corredor tem 5,4 m: sobra uns 4,5 m pro carro.
+const PROPS := "res://modelos/cenario/oficina_props/oficina_props.glb"
+const ENFEITES := [
+	["estante_pneus", Vector3(4.6, 0, 3.2), -90.0],          # depois da folha do portão aberta (ela vai até z 2)
+	["bancada", Vector3(4.6, 0, 7.15), 180.0],
+	["prateleira_vermelha", Vector3(4.6, 0, 11.0), -90.0],
+	["tambor", Vector3(4.15, 0, 12.6), 0.0],
+	["poster", Vector3(-0.8, 0, 5.3), 90.0],                 # na parede da casa (lado direito do corredor)
+]
+
+func _enfeitar() -> void:
+	if not ResourceLoader.exists(PROPS):
+		return
+	var cena: Node3D = load(PROPS).instantiate()
+	for e in ENFEITES:
+		var g := cena.find_child(e[0], true, false) as Node3D
+		if g == null:
+			continue
+		var no := g.duplicate() as Node3D
+		no.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(e[2])), e[1])
+		raiz.add_child(no)
+		# caixa de colisão do tamanho do móvel (pessoa e carro não atravessam)
+		var cx := AABB()
+		var primeiro := true
+		for mi in no.find_children("*", "MeshInstance3D", true, false):
+			var mm := mi as MeshInstance3D
+			mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if e[0] == "poster" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			var a := (no.global_transform.affine_inverse() * mm.global_transform) * mm.get_aabb()
+			cx = a if primeiro else cx.merge(a)
+			primeiro = false
+		if e[0] != "poster" and not primeiro:
+			var corpo := StaticBody3D.new()
+			var cs := CollisionShape3D.new()
+			var bs := BoxShape3D.new()
+			bs.size = cx.size
+			cs.shape = bs
+			cs.position = cx.get_center()
+			corpo.add_child(cs)
+			no.add_child(corpo)
+	cena.free()
+	# reflexo do piso de epóxi e das latarias dentro da oficina (atualiza uma vez só: quase de graça)
+	if Dados.grafico_alto():
+		var rp := ReflectionProbe.new()
+		rp.size = Vector3(10.4, 3.6, 15.4)
+		rp.position = Vector3(-0.2, 1.8, 21.0)
+		rp.box_projection = true
+		rp.interior = true
+		rp.update_mode = ReflectionProbe.UPDATE_ONCE
+		rp.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
+		raiz.add_child(rp)
+
+
 func _sala_gamer() -> void:
 	var arq := "res://modelos/cenario/sala_gamer.glb"
 	if not ResourceLoader.exists(arq):

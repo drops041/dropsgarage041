@@ -889,6 +889,7 @@ func _aba_clandestina() -> void:
 		Dados.historia["clandestina_marcada"] = true
 		Dados.salvar()
 		clandestina.ativar()
+		m.marcar_gps(m.mapa.no_chao(clandestina.ponto_largada(), 0.0))   # a seta só aparece com o GPS marcado
 		pc_painel.visible = false
 		m.toast("CLANDESTINA MARCADA: Av. Juscelino (siga a seta vermelha)", 3.5))
 	_pc_conteudo.add_child(b)

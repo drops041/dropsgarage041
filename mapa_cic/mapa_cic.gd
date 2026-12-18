@@ -447,7 +447,7 @@ static func _variantes_arvore() -> Array:
 					# sem normal map (a malha remontada não tem tangentes -> ficava preta) e sem brilho
 					var sm := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 					sm.normal_enabled = false
-					sm.specular = 0.15
+					sm.metallic_specular = 0.15
 					sm.roughness = 0.95
 					if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 						sm.albedo_color = Color(0.95, 0.97, 0.93)   # folhas (textura já corrigida pro verde)
@@ -654,6 +654,9 @@ func _criar_drops() -> void:
 			var mat := m.mesh.surface_get_material(i) as StandardMaterial3D
 			if mat:
 				mat.vertex_color_use_as_albedo = true
+				var real := _drops_real(mat.resource_name)
+				if real:
+					m.set_surface_override_material(i, real)
 	portao_e = drops.find_child("PortaoEsquerdo", true, false) as Node3D
 	portao_d = drops.find_child("PortaoDireito", true, false) as Node3D
 	# luzes da oficina (tubos brancos), da cabine e do corredor
@@ -667,6 +670,53 @@ func _criar_drops() -> void:
 		l.light_color = lz[3]
 		l.shadow_enabled = false
 		drops.add_child(l)
+
+
+## (17/12) materiais "de verdade" pra Drops: piso de epóxi com reflexo, paredes pretas de concreto pintado,
+## corredor de placas de concreto. Fotos PBR em texturas/ (painted_concrete_02 da Poly Haven; concreto_parede e
+## placas_concreto do pacote Auto Workshop). UVS = metros por unidade de UV de cada material no gerador.
+const DROPS_UVS := {"epoxi": Vector2(3, 3), "cor": Vector2(1, 1), "reboco": Vector2(4, 4), "parede": Vector2(3.5, 2.9), "laje": Vector2(4, 4)}
+## média (linear) das texturas antigas de cada material: a foto nova fica no mesmo tom
+const DROPS_TOM := {"epoxi": Vector3(0.36, 0.365, 0.375), "reboco": Vector3(0.52, 0.51, 0.49), "parede": Vector3(0.677, 0.672, 0.641), "laje": Vector3(0.406, 0.393, 0.364)}
+var _drops_cache := {}
+
+
+func _drops_real(nome: String) -> Material:
+	if not DROPS_UVS.has(nome) or not ResourceLoader.exists("res://texturas/concreto_parede_diff.jpg"):
+		return null
+	if _drops_cache.has(nome):
+		return _drops_cache[nome]
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://scripts/shaders/drops_real.gdshader")
+	var foto := func(lado: String, arq: String, media: Vector3, metros: float, rug: float) -> void:
+		sm.set_shader_parameter("tex_" + lado, load("res://texturas/%s_diff.jpg" % arq))
+		sm.set_shader_parameter("arm_" + lado, load("res://texturas/%s_arm.jpg" % arq))
+		sm.set_shader_parameter("nor_" + lado, load("res://texturas/%s_nor.jpg" % arq))
+		sm.set_shader_parameter("media_" + lado, media)
+		sm.set_shader_parameter("m_" + lado, metros)
+		sm.set_shader_parameter("rug_" + lado, rug)
+	var parede_m := Vector3(0.354, 0.354, 0.354)
+	match nome:
+		"epoxi":   # piso da oficina: epóxi cinza com brilho (reflete as luzes) e marcas de uso
+			foto.call("chao", "garage_floor", Vector3(0.18, 0.18, 0.18), 3.6, 0.5)   # manchas de uso, pneu, óleo
+			foto.call("par", "concreto_parede", parede_m, 2.5, 1.0)
+			sm.set_shader_parameter("contraste", 0.75)
+			sm.set_shader_parameter("relevo", 0.3)
+		"cor":     # só as paredes/teto pretos: grafite de concreto pintado (o resto da "cor" fica igual)
+			foto.call("chao", "concreto_parede", parede_m, 2.5, 1.6)
+			foto.call("par", "concreto_parede", parede_m, 2.5, 1.6)
+			sm.set_shader_parameter("so_escuro", true)
+			sm.set_shader_parameter("contraste", 0.7)
+			sm.set_shader_parameter("relevo", 0.9)
+		_:         # corredor e paredes de reboco: placas de concreto no chão, concreto nas paredes
+			foto.call("chao", "placas_concreto", Vector3(0.1, 0.096, 0.091), 2.4, 1.0)
+			foto.call("par", "concreto_parede", parede_m, 2.5, 1.0)
+			sm.set_shader_parameter("contraste", 0.8)
+			sm.set_shader_parameter("relevo", 0.8)
+	sm.set_shader_parameter("uvs", DROPS_UVS[nome])
+	sm.set_shader_parameter("tom", DROPS_TOM.get(nome, Vector3.ONE))
+	_drops_cache[nome] = sm
+	return sm
 
 
 ## ponto local da Drops (x pra esquerda de quem olha da rua, z pra dentro do lote) -> mundo

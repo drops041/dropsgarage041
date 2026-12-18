@@ -76,7 +76,8 @@ func _ready() -> void:
 		var k := float(ficha.get("altura", 1.76)) / UAL_ALTURA
 		passo_anda = UAL_PASSO_ANDA * k
 		passo_corre = UAL_PASSO_CORRE * k
-		vel_anda = 1.45   # passo normal de gente (a animação do kit é mais calma que a antiga)
+		vel_anda = 1.35   # passo normal de gente (a animação do kit é mais calma que a antiga)
+		_montar_arvore()
 		_tocar("parado")
 	elif anim:
 		var esq := modelo.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -485,7 +486,88 @@ static func _chave_osso(n: String) -> String:
 	return s
 
 
+## (17/12) andar sem "robô": em vez de trocar seco entre parado / andar / correr, uma AnimationTree mistura as três
+## pela velocidade de verdade (BlendSpace1D com os passos sincronizados). Ao acelerar, o passo vai alongando aos
+## poucos; ao parar, desacelera. As outras animações (trabalho, dança, sentar, carregar) entram por cima com
+## transição suave de 0,25 s. Só no protagonista do kit novo (esqueleto UAL).
+var arvore: AnimationTree
+var _bt: AnimationNodeBlendTree
+var _slot := 0
+var _inclina := 0.0
+var _giro_ant := 0.0
+const LOCO := ["parado", "anda", "corre"]
+
+
+func _montar_arvore() -> void:
+	if anim == null or not anim.has_animation("drops/Idle") or not anim.has_animation("drops/Walk"):
+		return
+	_bt = AnimationNodeBlendTree.new()
+	var bs := AnimationNodeBlendSpace1D.new()
+	bs.sync = true
+	bs.min_space = 0.0
+	bs.max_space = 8.0
+	for par in [["drops/Idle", 0.0], ["drops/Walk", passo_anda], ["drops/Jog_Fwd", passo_corre], ["drops/Sprint", passo_corre * 1.45]]:
+		if not anim.has_animation(par[0]):
+			continue
+		var an := AnimationNodeAnimation.new()
+		an.animation = par[0]
+		bs.add_blend_point(an, par[1])
+	_bt.add_node("loco", bs, Vector2(0, 0))
+	for n in ["a", "b"]:
+		var an := AnimationNodeAnimation.new()
+		an.animation = "drops/Idle"
+		_bt.add_node(n, an, Vector2(0, 200))
+	var tr := AnimationNodeTransition.new()
+	tr.xfade_time = 0.25
+	for n in ["loco", "a", "b"]:
+		tr.add_input(n)
+	for i in 3:
+		tr.set_input_reset(i, i > 0)   # animação de trabalho/sentar começa do começo
+	_bt.add_node("tr", tr, Vector2(300, 0))
+	_bt.add_node("ts", AnimationNodeTimeScale.new(), Vector2(500, 0))
+	_bt.connect_node("tr", 0, "loco")
+	_bt.connect_node("tr", 1, "a")
+	_bt.connect_node("tr", 2, "b")
+	_bt.connect_node("ts", 0, "tr")
+	_bt.connect_node("output", 0, "ts")
+	arvore = AnimationTree.new()
+	arvore.name = "Andar"
+	arvore.tree_root = _bt
+	anim.get_parent().add_child(arvore)
+	arvore.root_node = arvore.get_path_to(anim.get_node(anim.root_node))
+	arvore.anim_player = arvore.get_path_to(anim)
+	arvore.active = true
+	arvore.set("parameters/ts/scale", 1.0)
+
+
+## ritmo da animação (1 = normal). Com a árvore, quem manda é o TimeScale dela.
+func ritmo(v: float) -> void:
+	if arvore:
+		arvore.set("parameters/ts/scale", v)
+	elif anim:
+		anim.speed_scale = v
+
+
 func _tocar(qual: String) -> void:
+	if arvore:
+		if qual == atual:
+			return
+		if qual in LOCO:
+			# força a mistura pro lugar certo (quem anda sem física, ex.: escada da laje)
+			arvore.set("parameters/loco/blend_position", [0.0, passo_anda, passo_corre][LOCO.find(qual)])
+			if not (atual in LOCO):
+				arvore.set("parameters/tr/transition_request", "loco")
+			atual = qual
+			return
+		var nome2 := "drops/" + qual
+		if not anim.has_animation(nome2):
+			return
+		_slot = 1 - _slot
+		var slot := "a" if _slot == 0 else "b"
+		(_bt.get_node(slot) as AnimationNodeAnimation).animation = nome2
+		arvore.set("parameters/tr/transition_request", slot)
+		atual = qual
+		return
 	if anim == null or qual == atual:
 		return
 	var nome := ""
@@ -561,8 +643,7 @@ func _trabalho(dt: float) -> void:
 			yaw += sin(float(tb["t"]) * 2.4) * 0.38
 		modelo.rotation.y = lerp_angle(modelo.rotation.y, yaw, 1.0 - exp(-dt * 10.0))
 	_tocar(str(tb["anim"]))
-	if anim:
-		anim.speed_scale = 1.0
+	ritmo(1.0)
 	tb["t"] += dt
 	var k := clampf(float(tb["t"]) / maxf(float(tb["dur"]), 0.01), 0.0, 1.0)
 	if (tb["prog"] as Callable).is_valid():
@@ -574,6 +655,20 @@ func _trabalho(dt: float) -> void:
 		_tocar("parado")
 		if fim.is_valid():
 			fim.call()
+
+
+## corpo inclina um pouquinho pra dentro da curva e pra frente quando corre (tira a cara de boneco duro)
+func _balanco(dt: float, plano: float) -> void:
+	if modelo == null:
+		return
+	var giro := modelo.rotation.y
+	var w := wrapf(giro - _giro_ant, -PI, PI) / maxf(dt, 0.001)
+	_giro_ant = giro
+	var lado := clampf(-w * plano * 0.025, -0.14, 0.14) if _trab.is_empty() and not dancando else 0.0
+	_inclina = lerpf(_inclina, lado, 1.0 - exp(-dt * 8.0))
+	var frente := clampf((plano - 2.0) * 0.025, 0.0, 0.08) if not carregando else 0.0
+	modelo.rotation.z = _inclina
+	modelo.rotation.x = lerpf(modelo.rotation.x, frente, 1.0 - exp(-dt * 6.0))
 
 
 func dancar(sim: bool) -> void:
@@ -606,7 +701,7 @@ func _physics_process(dt: float) -> void:
 		_trabalho(dt)
 	var vel := (CORRE if correndo and not carregando else vel_anda) * minf(1.0, desejo.length())
 	var alvo := desejo.normalized() * vel if desejo.length() > 0.05 else Vector3.ZERO
-	var k := 1.0 - exp(-dt * 10.0)
+	var k := 1.0 - exp(-dt * (7.0 if alvo.length() > 0.05 else 9.0))   # arranca e para com um pouco de peso
 	velocity.x = lerpf(velocity.x, alvo.x, k)
 	velocity.z = lerpf(velocity.z, alvo.z, k)
 	if not is_on_floor():
@@ -630,12 +725,21 @@ func _physics_process(dt: float) -> void:
 		correndo = false
 		if plano > 0.15:
 			_tocar("Walk_Carry")
-			anim.speed_scale = clampf(plano / passo_anda, 0.6, 1.4)
+			ritmo(clampf(plano / passo_anda, 0.6, 1.4))
 		else:
 			_tocar("Carry_Idle" if anim.has_animation("drops/Carry_Idle") else "Walk_Carry")
-			anim.speed_scale = 1.0
+			ritmo(1.0)
 	elif dancando:
 		_tocar("danca")
+	elif arvore:
+		# mistura contínua parado -> andar -> trotar -> correr pela velocidade de verdade
+		var bp := float(arvore.get("parameters/loco/blend_position"))
+		arvore.set("parameters/loco/blend_position", lerpf(bp, plano, 1.0 - exp(-dt * 12.0)))
+		if not (atual in LOCO):
+			arvore.set("parameters/tr/transition_request", "loco")
+		atual = "corre" if plano > 2.6 else ("anda" if plano > 0.15 else "parado")
+		# acima do passo do trote, a perna acelera junto (não patina); andando devagar, o passo fica natural
+		ritmo(clampf(plano / passo_corre, 1.0, 1.35) if plano > passo_corre else 1.0)
 	else:
 		_tocar("corre" if plano > 2.6 else ("anda" if plano > 0.3 else "parado"))
 		# ritmo da perna = velocidade de verdade (pé não patina nem fica frenético)
@@ -645,3 +749,4 @@ func _physics_process(dt: float) -> void:
 			anim.speed_scale = clampf(plano / passo_corre, 0.85, 1.4)
 		elif anim:
 			anim.speed_scale = 1.0
+	_balanco(dt, plano)

@@ -144,7 +144,6 @@ func ativar() -> void:
 	ativa = true
 	_feixe.visible = true
 	_feixe.global_position = m.mapa.no_chao(ponto_largada(), 0.0) + Vector3.UP * 20.0
-	_seta.visible = true
 	_por_rival_parado()
 
 
@@ -225,7 +224,9 @@ func _process(dt: float) -> void:
 		var alvo := ponto_largada()
 		_seta.global_position = p + Vector3.UP * (2.9 + sin(Time.get_ticks_msec() / 260.0) * 0.12)
 		var dir := Vector3(alvo.x - p.x, 0, alvo.z - p.z)
-		_seta.visible = dir.length() > 15.0 and not m.pe
+		# (17/12) a seta própria da clandestina não aparece mais sozinha: quem guia é a seta do GPS do main
+		# (só quando o jogador marca no mapa ou aperta MARCAR NO MAPA no PC)
+		_seta.visible = false
 		if dir.length() > 0.1:
 			_seta.look_at(_seta.global_position + dir, Vector3.UP)
 			_seta.rotate_object_local(Vector3.RIGHT, -PI / 2.0)   # ponta pra frente (pro alvo)
