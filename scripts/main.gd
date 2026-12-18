@@ -114,7 +114,7 @@ var usar_cam_teste := false
 var cam_teste := Transform3D()                  # quanto o elevador da oficina levantou o carro
 var ape_yaw := 0.0
 var ape_pitch := -0.1       # (18/12) primeira pessoa: olhar pra cima/baixo
-var primeira_pessoa := true # (18/12) dentro da oficina a pé a câmera fica nos olhos (V troca)
+var primeira_pessoa := false # (18/12) a pé: terceira pessoa; V troca pra primeira (pintando é sempre primeira)
 var _em_1p := false
 var stick: Control
 var stick_bola: TextureRect
@@ -1458,7 +1458,7 @@ func _process(dt: float) -> void:
 	if pe:
 		if oficina and oficina.camera(dt):
 			return
-		var quer_1p: bool = primeira_pessoa and oficina != null and pessoa != null and oficina.dentro(pessoa.global_position)
+		var quer_1p: bool = primeira_pessoa and pessoa != null
 		if quer_1p != _em_1p:
 			_em_1p = quer_1p
 			pessoa.olhar_fixo = quer_1p
@@ -1938,7 +1938,7 @@ func _input(e: InputEvent) -> void:
 			oficina.interagir()
 		elif k == KEY_V and pe and not (oficina and oficina.mao and oficina.mao.ativo):
 			primeira_pessoa = not primeira_pessoa
-			toast("PRIMEIRA PESSOA NA OFICINA" if primeira_pessoa else "TERCEIRA PESSOA", 1.2)
+			toast("PRIMEIRA PESSOA (V volta)" if primeira_pessoa else "TERCEIRA PESSOA (V troca)", 1.2)
 		elif k == KEY_ESCAPE and oficina and oficina.pintando:
 			oficina.fechar_pintura()
 		elif false and k == KEY_G and pe and pessoa:

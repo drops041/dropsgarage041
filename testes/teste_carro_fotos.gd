@@ -50,6 +50,10 @@ func _ready() -> void:
 	add_child(visual)
 	visual.montar(dados, cfg, true)
 	visual.atualizar(cfg)
+	if OS.has_environment("DROPS_ABRIR"):   # abre as peças (portas, capô...) pra conferir
+		for k in visual.partes:
+			visual.abrir(k)
+			visual.partes[k]["t"] = 0.98   # já quase aberto (a foto sai em poucos quadros)
 	cam = Camera3D.new()
 	cam.fov = 45.0
 	add_child(cam)
