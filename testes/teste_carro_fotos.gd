@@ -63,6 +63,29 @@ func _ready() -> void:
 	for id in cfg.get("sem_pecas", []):
 		if visual.pecas.has(str(id)):
 			(visual.pecas[str(id)] as Node3D).visible = false
+	# (19/12) reforma: carro acabado (amassados, tinta velha), contorno do martelinho e uma faixa lixada
+	if OS.has_environment("DROPS_SUCATA"):
+		var s := visual.gerar_sucata()
+		visual.c["amassados"] = s["amassados"]
+		visual.c["desgaste"] = s["desgaste"]
+		visual._aplicar_cores_pecas()
+		print("sucata: ", s["amassados"].size(), " amassados")
+	if OS.has_environment("DROPS_DENTES"):
+		visual.mostrar_dentes(true)
+	if OS.has_environment("DROPS_LIXA"):
+		# lixa uma faixa na lateral esquerda (porta da frente) como se tivesse passado a lixadeira
+		var lx := visual.camada_lixa()
+		var cx := visual.caixa_lataria()
+		for mm in visual.malhas_pintadas():
+			var t: Transform3D = visual.repouso(mm)
+			for sfc in mm.mesh.get_surface_count():
+				var vs: PackedVector3Array = mm.mesh.surface_get_arrays(sfc)[Mesh.ARRAY_VERTEX]
+				for i in range(0, vs.size(), 3):
+					var p := t * vs[i]
+					if p.x < cx.get_center().x - cx.size.x * 0.4 and absf(p.z - cx.get_center().z - 0.4) < 0.55 and p.y > cx.position.y + cx.size.y * 0.25:
+						lx.pintar(p, Color.WHITE, 1.2, 0.09)
+		lx.enviar()
+		visual._usar_reforma()
 	_cfg = cfg
 	if OS.has_environment("DROPS_SEM_VIDRO"):   # esconde os vidros (pra ver o que tem atrás)
 		for mi in visual.find_children("*", "MeshInstance3D", true, false):

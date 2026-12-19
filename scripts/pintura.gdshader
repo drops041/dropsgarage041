@@ -15,6 +15,19 @@ uniform float ferrugem : hint_range(0.0, 1.0) = 0.0;
 uniform float sujeira : hint_range(0.0, 1.0) = 0.0;
 uniform float amassado : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 semente = vec3(0.0);
+// (19/12) REFORMA: tinta velha (queimada de sol, sem brilho, verniz descascando) e AMASSADOS de verdade:
+// até 12 pontos no espaço do corpo do carro (xyz = centro, w = raio em m) com a fundura (m) de cada um.
+// Valem igual pra lataria e pras peças (todas usam o mesmo espaço do corpo), em qualquer carro.
+uniform float velha : hint_range(0.0, 1.0) = 0.0;
+uniform int n_dentes = 0;
+uniform vec4 dentes[12];
+uniform float dentes_fundo[12];
+uniform bool mostrar_dentes = false;   // martelinho na mão: contorno amarelo em volta de cada amassado
+// lixa: grade 3D igual à da tinta (R = quanto foi lixado, 0..1)
+uniform bool tem_lixa = false;
+uniform sampler3D lixa : filter_linear, repeat_disable;
+uniform vec3 lixa_min = vec3(0.0);
+uniform vec3 lixa_tam = vec3(1.0);
 // (visual 2, padrão CSR) PBR de verdade: o motor faz o reflexo (céu HDR do estúdio / sonda da rua) com fresnel,
 // verniz por cima e oclusão. Ligado por carro (carros.json "visual": 2); os outros seguem no modo antigo.
 uniform bool pbr = false;
@@ -70,12 +83,34 @@ float campo_amassado(vec3 p) {
 	return smoothstep(0.55, 0.74, fbm(p * 1.35 + semente * 3.7));
 }
 
+// amassados de verdade: soma das "covas" (m pra dentro). anel = contorno pra mostrar onde bater
+float campo_dentes(vec3 p, out float anel) {
+	float h = 0.0;
+	anel = 0.0;
+	for (int i = 0; i < 12; i++) {
+		if (i >= n_dentes) break;
+		float r = dentes[i].w;
+		float d = distance(p, dentes[i].xyz) / r;
+		if (d < 1.0) {
+			float k = 1.0 - d * d;
+			// cova lisa no meio + um vinco (dobra) perto da borda, como lata amassada de verdade
+			h += (k * k + 0.18 * sin(d * 9.0) * k) * dentes_fundo[i];
+			anel = max(anel, smoothstep(0.8, 0.9, d) * (1.0 - smoothstep(0.96, 1.0, d)) * step(0.002, dentes_fundo[i]));
+		}
+	}
+	return h;
+}
+
 void vertex() {
 	p_local = VERTEX;
 	vec4 v4 = vec4(VERTEX, 1.0);
 	p_carro = vec3(dot(rep0, v4), dot(rep1, v4), dot(rep2, v4));
 	if (amassado > 0.001) {
 		VERTEX -= NORMAL * campo_amassado(VERTEX) * amassado * 0.045;   // até 4,5 cm pra dentro
+	}
+	if (n_dentes > 0) {
+		float an;
+		VERTEX -= NORMAL * campo_dentes(p_carro, an);
 	}
 }
 
@@ -96,6 +131,21 @@ void fragment() {
 		if (abs(det) > 1e-9) {
 			vec3 grad = (dFdx(h) * r1 + dFdy(h) * r2) / det;
 			NORMAL = normalize(NORMAL - grad * 0.22);
+		}
+	}
+	// amassados de verdade: a luz mostra a cova (a malha do carro nem sempre tem detalhe pra afundar)
+	float anel_dente = 0.0;
+	float h_dente = 0.0;
+	if (n_dentes > 0) {
+		h_dente = campo_dentes(p_carro, anel_dente);
+		vec3 dpdx = dFdx(VERTEX);
+		vec3 dpdy = dFdy(VERTEX);
+		vec3 r1 = cross(dpdy, NORMAL);
+		vec3 r2 = cross(NORMAL, dpdx);
+		float det = dot(dpdx, r1);
+		if (abs(det) > 1e-12) {
+			vec3 grad = (dFdx(-h_dente) * r1 + dFdy(-h_dente) * r2) / det;
+			NORMAL = normalize(NORMAL - grad * 2.5);   // exagera um pouco: amassado de 1-2 cm aparece bem
 		}
 	}
 	vec3 n_m = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -139,6 +189,34 @@ void fragment() {
 		base = mix(base, base * 0.75 + vec3(0.05), sujeira * 0.45);   // tinta queimada de sol
 	}
 	vec3 suj_cor = vec3(0.30, 0.26, 0.20);
+	// tinta velha: desbota (fica clara e sem cor), perde o brilho e o verniz descasca em placas em cima
+	float n_m_y = n_m.y;
+	float casca = 0.0;
+	if (velha > 0.001) {
+		float lumv = dot(base, vec3(0.299, 0.587, 0.114));
+		vec3 desb = mix(vec3(lumv), base, 0.5) * 0.85 + vec3(0.09);
+		base = mix(base, desb, velha * 0.75);
+		float topo = smoothstep(0.35, 0.85, n_m_y);
+		casca = smoothstep(0.62, 0.66, fbm(p_carro * 4.0 + semente) + topo * 0.25 * velha) * velha;
+		base = mix(base, base * 0.85 + vec3(0.12), casca);   // verniz descascado: mancha esbranquiçada
+	}
+	// amassado: a tinta trinca e esfola no fundo da cova
+	if (h_dente > 0.004) {
+		float esf = smoothstep(0.004, 0.02, h_dente) * smoothstep(0.45, 0.7, ruido(p_carro * 160.0));
+		base = mix(base, base * 0.55 + vec3(0.06), esf * 0.6);
+	}
+	// lixa: tira o brilho e a tinta velha; onde tinha ferrugem chega no metal
+	float lx = 0.0;
+	if (tem_lixa) {
+		float l = texture(lixa, (p_carro - lixa_min) / lixa_tam).a * 2.0;   // A: 0,5 = uma passada
+		lx = smoothstep(0.12, 0.75, l + (ruido(p_carro * 220.0) - 0.5) * 0.25);
+		float lumv = dot(base, vec3(0.299, 0.587, 0.114));
+		vec3 lixada = mix(vec3(lumv) * 0.7 + vec3(0.2), vec3(0.58, 0.59, 0.6), m_fer);   // tinta fosca / aço
+		base = mix(base, lixada, lx);
+		m_fer *= 1.0 - lx;
+		m_suj *= 1.0 - lx;
+		casca *= 1.0 - lx;
+	}
 	// (18/12) tinta da pistola por cima: fina deixa falha (manchado), na medida cobre liso, demais escorre
 	float tinta = 0.0;
 	if (tem_camada) {
@@ -162,7 +240,10 @@ void fragment() {
 		base = mix(base, cor_tf, tinta);
 		m_fer *= 1.0 - tinta;
 		m_suj *= 1.0 - tinta;
+		lx *= 1.0 - tinta;
+		casca *= 1.0 - tinta;
 	}
+	float gasta = clamp(velha * (1.0 - lx) * (1.0 - tinta) * 0.85 + lx, 0.0, 1.0);   // 1 = sem verniz nenhum
 	float lisa = (1.0 - m_fer) * (1.0 - m_suj);   // onde a tinta ainda está boa (brilho, verniz e reflexo)
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	if (pbr) {
@@ -202,12 +283,13 @@ void fragment() {
 		// (19/12) era até 0,85: cor escura/forte ficava quase só reflexo e, embaixo do paralama (que reflete o
 		// chão escuro), virava mancha preta. Tinta metálica de verdade é cor + flocos + verniz por cima
 		float met = metal >= 0.97 ? 1.0 : metal * mix(0.5, 0.2, smoothstep(0.35, 0.85, lum));   // cromado continua espelho
-		METALLIC = clamp(met + brilho_floco * 0.6, 0.0, 1.0) * lisa;
+		METALLIC = clamp(met + brilho_floco * 0.6, 0.0, 1.0) * lisa * (1.0 - gasta * 0.6);
 		ROUGHNESS = mix(clamp(mix(0.42, 0.24, metal) + aspereza * 0.3 - brilho_floco * 0.25, 0.08, 1.0), 0.92, 1.0 - lisa);
+		ROUGHNESS = mix(ROUGHNESS, 0.75, gasta);
 		SPECULAR = 0.5;
-		CLEARCOAT = verniz * lisa * (1.0 - sujeira * 0.6);
+		CLEARCOAT = verniz * lisa * (1.0 - sujeira * 0.6) * (1.0 - gasta) * (1.0 - casca);
 		CLEARCOAT_ROUGHNESS = clamp(0.02 + aspereza * 0.15 + sujeira * 0.3, 0.0, 1.0);
-		EMISSION = vec3(0.0);
+		EMISSION = vec3(1.0, 0.82, 0.1) * anel_dente * (mostrar_dentes ? 1.5 : 0.0);
 	} else {
 #endif
 	// a luz da cena faz o difuso e o brilho das lâmpadas; o "metal" de verdade vem do reflexo (EMISSION)
@@ -216,12 +298,13 @@ void fragment() {
 	alb = mix(alb, cor_fer, m_fer);
 	ALBEDO = alb;
 	METALLIC = metal * 0.25 * lisa;
-	ROUGHNESS = mix(aspereza, 0.92, 1.0 - lisa);
-	CLEARCOAT = verniz * lisa * (1.0 - sujeira * 0.6);
+	ROUGHNESS = mix(mix(aspereza, 0.92, 1.0 - lisa), 0.75, gasta);
+	CLEARCOAT = verniz * lisa * (1.0 - sujeira * 0.6) * (1.0 - gasta) * (1.0 - casca);
 	CLEARCOAT_ROUGHNESS = 0.04 + sujeira * 0.3;
 	vec3 cor_metal = amb_borrado * base * metal * (0.6 + floco * 1.2);
-	vec3 brilho_verniz = amb_nitido * f * verniz * (1.0 - sujeira * 0.7);
-	EMISSION = (cor_metal + brilho_verniz + amb_borrado * base * 0.05) * forca_reflexo * lisa;
+	vec3 brilho_verniz = amb_nitido * f * verniz * (1.0 - sujeira * 0.7) * (1.0 - gasta) * (1.0 - casca);
+	EMISSION = (cor_metal * (1.0 - gasta * 0.7) + brilho_verniz + amb_borrado * base * 0.05) * forca_reflexo * lisa;
+	EMISSION += vec3(1.0, 0.82, 0.1) * anel_dente * (mostrar_dentes ? 1.5 : 0.0);
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	}
 #endif

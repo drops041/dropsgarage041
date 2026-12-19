@@ -58,6 +58,15 @@ var _som: AudioStreamPlayer3D
 var _vol := 0.0
 var _rng := RandomNumberGenerator.new()
 # tela
+var ferramenta := "pistola"          # (19/12) "pistola" | "martelo" (tirar amassado) | "lixa" (lixadeira orbital)
+var lixa_c: CamadaTinta              # grade do que já foi lixado (A = quanto)
+var lixado := 0.0                    # 0..1 da lataria (vista de fora) já lixada
+var _golpe := 0.0                    # martelinho: tempo do golpe (>0 = no meio da batida)
+var _bateu := false
+var _som_bate: AudioStreamPlayer3D
+var _no_dente := -1                  # índice do amassado na mira (-1 = nenhum)
+var _tit: Label
+var _ajuda: Label
 var hud: Control
 var mira: Panel
 var mira_txt: Label
@@ -76,9 +85,10 @@ func _init(oficina: Oficina) -> void:
 
 
 # ---------------------------------------------------------------- abrir / fechar
-func abrir() -> void:
+func abrir(qual := "pistola") -> void:
 	if ativo or m.carro == null or m.visual == null:
 		return
+	ferramenta = qual
 	if m.pessoa == null or m.pessoa.ocupado():
 		return
 	if m.pessoa.global_position.distance_to(m.carro.global_position) > 30.0:
@@ -89,6 +99,10 @@ func abrir() -> void:
 	_desfazer.clear()
 	camada = m.visual.camada_tinta()
 	camada.mudou = false
+	lixa_c = m.visual.camada_lixa() if ferramenta == "lixa" else null
+	if lixa_c:
+		lixa_c.mudou = false
+	m.visual.mostrar_dentes(ferramenta == "martelo")
 	var de: Vector3 = m.pessoa.global_position - m.carro.global_position
 	m.ape_yaw = atan2(de.x, de.z)       # olhando pro carro
 	pitch = -0.15
@@ -109,7 +123,11 @@ func abrir() -> void:
 	m.partes_box.visible = false
 	_medir = false
 	_preparar_amostras.call_deferred()
-	_mostrar_cores(true)                # primeiro escolhe a cor, depois pinta
+	_textos_ferramenta()
+	if ferramenta == "pistola":
+		_mostrar_cores(true)                # primeiro escolhe a cor, depois pinta
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func fechar() -> void:
@@ -136,6 +154,14 @@ func fechar() -> void:
 	if painel_cor:
 		painel_cor.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	m.visual.mostrar_dentes(false)
+	if ferramenta != "pistola":
+		_terminar_ferramenta()
+		if camada and camada.vazia() and m.visual.camada == camada and not FileAccess.file_exists(CamadaTinta._arq(str(m.visual.d["id"]))):
+			m.visual.descartar_camada()
+		camada = null
+		m._estilo_ar()
+		return
 	_terminar()
 	m._estilo_ar()
 
@@ -151,6 +177,7 @@ func _terminar() -> void:
 		var hexa := "#" + unica.to_html(false)
 		m.visual.camada = camada   # (ainda é a mesma; o atualizar abaixo descarta ela porque a cor mudou)
 		Dados.mudar("cores_pecas", {})
+		of.pintura_nova()   # (19/12) carro todo pintado: a tinta velha, a ferrugem e a lixa somem
 		Dados.mudar("cor", hexa)
 		m.cfg = Dados.cfg()
 		m.visual.atualizar(m.cfg)
@@ -273,6 +300,9 @@ func _process(dt: float) -> void:
 		return
 	m.pessoa.mira_yaw = m.ape_yaw + PI
 	_mirar()
+	if ferramenta != "pistola":
+		_processar_ferramenta(dt)
+		return
 	var cores_abertas := painel_cor != null and painel_cor.visible
 	var quer := (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or teste_spray) and not cores_abertas
 	_soltar_spray(quer)
@@ -396,6 +426,9 @@ static func borrifar(esp: PhysicsDirectSpaceState3D, visual: CarroVisual, camada
 # ---------------------------------------------------------------- pistola, névoa e som
 ## pistola de pintura na frente da câmera (como em jogo de primeira pessoa) + névoa em leque + som do ar
 func _montar_pistola() -> void:
+	if ferramenta != "pistola":
+		_montar_ferramenta()
+		return
 	if _arma:
 		_arma.queue_free()
 	_arma = Node3D.new()
@@ -421,10 +454,11 @@ func _montar_pistola() -> void:
 	_cor_da_nevoa()
 	if _som == null:
 		_som = AudioStreamPlayer3D.new()
-		_som.stream = _som_limpo()
 		_som.unit_size = 4.0
 		_som.volume_db = -60.0
 		add_child(_som)
+	if _som.stream == null or _som.stream.get_meta("lixadeira", false):
+		_som.stream = _som_limpo()
 
 
 ## névoa: muitas partículas pequenas e suaves (quadradinhos com degradê redondo), rápidas no bico e freando,
@@ -593,6 +627,22 @@ func _input(e: InputEvent) -> void:
 		m.ape_yaw = wrapf(m.ape_yaw - r.x * 0.003, -PI, PI)
 		pitch = clampf(pitch - r.y * 0.003, -1.35, 1.2)
 		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and e.pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT \
+			and ferramenta == "martelo" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		bater()
+		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and not e.echo and ferramenta != "pistola":
+		match (e as InputEventKey).physical_keycode:
+			KEY_Q:
+				m.pessoa.agachado = not m.pessoa.agachado
+				get_viewport().set_input_as_handled()
+			KEY_M:
+				fechar()
+				of.abrir_pintura("funilaria")
+				get_viewport().set_input_as_handled()
+			KEY_ESCAPE:
+				fechar()
+				get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match (e as InputEventKey).physical_keycode:
 			KEY_C:
@@ -656,6 +706,7 @@ func _montar_tela() -> void:
 	tit.add_theme_font_size_override("font_size", 22)
 	tit.add_theme_color_override("font_color", Oficina.AMARELO)
 	vb.add_child(tit)
+	_tit = tit
 	barra_cob = ProgressBar.new()
 	barra_cob.custom_minimum_size = Vector2(260, 18)
 	barra_cob.max_value = 100
@@ -669,6 +720,7 @@ func _montar_tela() -> void:
 	ajuda.add_theme_font_size_override("font_size", 13)
 	ajuda.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 	vb.add_child(ajuda)
+	_ajuda = ajuda
 
 
 func _fundo() -> StyleBoxFlat:
@@ -962,3 +1014,258 @@ func _limpar() -> void:
 	_guardar_desfazer()
 	camada.limpar()
 	m.toast("TINTA TIRADA", 1.2)
+
+
+# ================================================================ (19/12) FUNILARIA NA MÃO: martelinho e lixa
+## Mesmo esquema da pistola (primeira pessoa, mira no meio da tela), com outra ferramenta na mão:
+##  - MARTELINHO: os amassados aparecem com contorno amarelo; mira em um e clica pra bater. Cada batida
+##    levanta a lata um pouco; uns 3-4 golpes e ele some.
+##  - LIXA (lixadeira orbital): segura o botão e passa na lataria. Onde passa a tinta velha e a ferrugem
+##    saem (fica fosco / no metal); a barra mostra quanto do carro já foi lixado.
+const MARTELO_ALCANCE := 0.85
+const LIXA_RAIO := 0.085
+const LIXA_TAXA := 1.7
+
+func _textos_ferramenta() -> void:
+	if _tit == null:
+		return
+	match ferramenta:
+		"martelo":
+			_tit.text = "MARTELINHO (DESAMASSAR)"
+			_ajuda.text = "Mouse: mirar no contorno amarelo · Clique: bater\nQ: agachar · WASD: andar · M: serviços · ESC: terminar"
+		"lixa":
+			_tit.text = "LIXA (TIRAR TINTA VELHA E FERRUGEM)"
+			_ajuda.text = "Mouse: mirar · Segura o botão esquerdo: lixar\nQ: agachar · WASD: andar · M: serviços · ESC: terminar"
+		_:
+			_tit.text = "PINTURA NA MÃO"
+			_ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer\nR: leque em pé/deitado · Q: agachar · C: cores\nWASD: andar · M: serviços · ESC: terminar"
+
+
+## onde a mira bate na lataria: [ponto no mundo, ponto no espaço do corpo] ou [] se não bate
+func _alvo_lataria() -> Array:
+	var cam: Camera3D = m.cam
+	var centro := get_viewport().get_visible_rect().size / 2.0
+	var de := cam.project_ray_origin(centro)
+	var q := PhysicsRayQueryParameters3D.create(de, de + cam.project_ray_normal(centro) * 6.0)
+	q.collision_mask = COLISAO
+	var hit: Dictionary = m.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return []
+	var b := hit["collider"] as Node
+	if b == null or not b.has_meta("malha"):
+		return []
+	return [hit["position"], m.visual.ponto_no_carro(b.get_meta("malha"), hit["position"])]
+
+
+func _dente_perto(p: Vector3) -> int:
+	var lista: Array = m.visual.c.get("amassados", [])
+	var melhor := -1
+	var dist := INF
+	for i in lista.size():
+		var a: Array = lista[i]
+		var d := p.distance_to(Vector3(float(a[0]), float(a[1]), float(a[2]))) / float(a[3])
+		if d < 1.15 and d < dist:
+			dist = d
+			melhor = i
+	return melhor
+
+
+func _processar_ferramenta(dt: float) -> void:
+	var alvo := _alvo_lataria()
+	var perto := not alvo.is_empty() and _dist < (MARTELO_ALCANCE if ferramenta == "martelo" else ALCANCE)
+	var cor_m := Color(1, 1, 1, 0.5)
+	var txt := ""
+	if ferramenta == "martelo":
+		_no_dente = _dente_perto(alvo[1]) if perto else -1
+		if not alvo.is_empty() and not perto:
+			txt = "CHEGA MAIS PERTO"
+		elif _no_dente >= 0:
+			cor_m = Color(0.3, 1, 0.4)
+			txt = "BATE AQUI"
+		elif perto:
+			cor_m = Color(1, 0.85, 0.25)
+			txt = "SEM AMASSADO AQUI"
+		# golpe: o martelo sobe e desce rápido; a batida conta no meio do caminho
+		if _golpe > 0.0:
+			_golpe -= dt
+			if not _bateu and _golpe < 0.09:
+				_bateu = true
+				_impacto(alvo, perto)
+		if _arma:
+			var k := 0.0
+			if _golpe > 0.0:
+				var f := 1.0 - _golpe / 0.18
+				k = sin(f * PI)
+			_arma.rotation = Vector3(-0.35 - k * 0.9, 0.2, 0.0)
+		var n := (m.visual.c.get("amassados", []) as Array).size()
+		info.text = ("Amassados: %d" % n) if n > 0 else "SEM AMASSADO! Agora é lixar e pintar."
+		barra_cob.value = 100.0 * (1.0 - minf(n / 8.0, 1.0))
+	else:
+		var quer := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or teste_spray
+		var lixando := quer and perto
+		if lixando:
+			cor_m = Color(0.3, 1, 0.4)
+			lixa_c.pintar(alvo[1], Color.WHITE, LIXA_TAXA * dt, LIXA_RAIO)
+		elif not alvo.is_empty() and not perto:
+			txt = "CHEGA MAIS PERTO"
+		elif perto:
+			cor_m = Color(0.3, 1, 0.4)
+		_spray = lixando
+		if _arma:
+			# a lixadeira treme quando liga e encosta na lataria
+			var tremor := Vector3(randf() - 0.5, randf() - 0.5, 0.0) * (0.006 if lixando else 0.0)
+			_arma.position = PISTOLA_TELA + Vector3(0.0, 0.03, 0.04) + tremor
+		if _bico:
+			var pt := _bico.get_node_or_null("po") as CPUParticles3D
+			if pt:
+				pt.emitting = lixando
+		_som_ar(dt)
+		_t_tex += dt
+		if _t_tex > 1.0 / 15.0:
+			_t_tex = 0.0
+			lixa_c.enviar()
+		_t_cob += dt
+		if _t_cob > 0.5 and _medir:
+			_t_cob = 0.0
+			_medir_lixa()
+		info.text = ("Lixado: %d%% da lataria" % roundi(lixado * 100.0)) if _medir else "Medindo a lataria..."
+		barra_cob.value = lixado * 100.0
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(cor_m.r, cor_m.g, cor_m.b, 0.25)
+	s.border_color = cor_m
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(9)
+	mira.add_theme_stylebox_override("panel", s)
+	mira_txt.text = txt
+	mira_txt.add_theme_color_override("font_color", cor_m)
+
+
+func bater() -> void:
+	if ferramenta != "martelo" or _golpe > 0.0:
+		return
+	_golpe = 0.18
+	_bateu = false
+
+
+func _impacto(alvo: Array, perto: bool) -> void:
+	if alvo.is_empty() or not perto:
+		return
+	if _som_bate:
+		_som_bate.global_position = alvo[0]
+		_som_bate.pitch_scale = randf_range(0.92, 1.1)
+		_som_bate.play()
+	var i := _dente_perto(alvo[1])
+	if i < 0:
+		return
+	var lista: Array = (m.visual.c.get("amassados", []) as Array).duplicate(true)
+	var a: Array = lista[i]
+	# bater perto do meio levanta mais; na beirada levanta pouco
+	var d := (alvo[1] as Vector3).distance_to(Vector3(float(a[0]), float(a[1]), float(a[2]))) / float(a[3])
+	a[4] = float(a[4]) * lerpf(0.5, 0.8, clampf(d, 0.0, 1.0)) - 0.001
+	if float(a[4]) < 0.0025:
+		lista.remove_at(i)
+		m.toast("AMASSADO TIRADO! Faltam %d" % lista.size() if lista.size() > 0 else "TODOS OS AMASSADOS TIRADOS!", 1.6)
+	else:
+		lista[i] = a
+	m.visual.c["amassados"] = lista
+	m.visual._usar_reforma()
+	Dados.mudar("amassados", lista)
+	if Dados.modo == "historia" and m.historia and lista.is_empty():
+		Dados.salvar()
+
+
+func _medir_lixa() -> void:
+	if lixa_c == null or _amostras.is_empty():
+		return
+	var ok := 0
+	for p in _amostras:
+		if float(lixa_c.ler(p)[0]) >= 0.6:
+			ok += 1
+	lixado = ok / float(_amostras.size())
+
+
+func _terminar_ferramenta() -> void:
+	if ferramenta == "lixa" and lixa_c:
+		lixa_c.enviar()
+		_medir_lixa()
+		if lixa_c.mudou:
+			m.visual.salvar_lixa()
+			m.visual.c["lixado"] = lixado
+			Dados.mudar("lixado", lixado)
+			m.toast("Lixado %d%% da lataria. Agora é pintar." % roundi(lixado * 100.0), 2.4)
+	elif ferramenta == "martelo":
+		Dados.salvar()
+	lixa_c = null
+
+
+## martelinho de funileiro ou lixadeira orbital na frente da câmera (no lugar da pistola)
+func _montar_ferramenta() -> void:
+	if _arma:
+		_arma.queue_free()
+	_bico = null
+	_arma = Node3D.new()
+	_arma.name = "ferramenta_tela"
+	m.cam.add_child(_arma)
+	_arma.position = PISTOLA_TELA + Vector3(0.0, 0.03, 0.04)
+	if ferramenta == "martelo":
+		_arma.add_child(Ferramenta.martelo())
+		if _som_bate == null:
+			_som_bate = AudioStreamPlayer3D.new()
+			_som_bate.stream = _som_martelo()
+			_som_bate.unit_size = 4.0
+			_som_bate.volume_db = -4.0
+			add_child(_som_bate)
+	else:
+		var lx := Ferramenta.lixadeira_tela()
+		_arma.add_child(lx)
+		_bico = lx.get_node("ponta") as Node3D
+		if _som == null:
+			_som = AudioStreamPlayer3D.new()
+			_som.unit_size = 4.0
+			_som.volume_db = -60.0
+			add_child(_som)
+		_som.stream = _som_lixadeira()
+		_som.stream.set_meta("lixadeira", true)
+	for mi in _arma.find_children("*", "GeometryInstance3D", true, false):
+		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## "tóc" de martelo na lata: duas notas metálicas que somem rápido + estalo
+func _som_martelo() -> AudioStreamWAV:
+	var hz := 22050
+	var n := int(hz * 0.32)
+	var b := PackedByteArray()
+	b.resize(n * 2)
+	for i in n:
+		var t := float(i) / hz
+		var env := exp(-t * 26.0)
+		var v := sin(t * TAU * 1180.0) * 0.45 + sin(t * TAU * 2710.0) * 0.25 + sin(t * TAU * 430.0) * 0.3 * exp(-t * 12.0)
+		v = v * env + randf_range(-1, 1) * exp(-t * 160.0) * 0.6
+		b.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 24000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = hz
+	w.data = b
+	return w
+
+
+## zumbido da lixadeira orbital (motor + chiado da lixa), em loop
+func _som_lixadeira() -> AudioStreamWAV:
+	var hz := 22050
+	var n := hz   # 1 s
+	var b := PackedByteArray()
+	b.resize(n * 2)
+	var r := 0.0
+	for i in n:
+		var t := float(i) / hz
+		r += (randf_range(-1, 1) - r) * 0.35
+		var v := sin(t * TAU * 200.0) * 0.25 + sin(t * TAU * 400.0) * 0.12 + r * 0.45
+		v *= 0.85 + 0.15 * sin(t * TAU * 10.0)
+		b.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 16000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = hz
+	w.data = b
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_end = n
+	return w

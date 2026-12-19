@@ -76,7 +76,7 @@ static func custo_pintura(d: Dictionary) -> int:
 
 ## custo de um serviço da cabine ("s" lavar, "f" lixar, "a" desamassar)
 static func custo_servico(chave: String, so_peca := false) -> int:
-	var c: int = {"s": CUSTO_LAVAR, "f": CUSTO_LIXAR, "a": CUSTO_DESAMASSAR}.get(chave, 0)
+	var c: int = {"s": CUSTO_LAVAR, "f": CUSTO_LIXAR, "a": CUSTO_DESAMASSAR, "d": CUSTO_DESAMASSAR}.get(chave, 0)
 	return int(round(c * (PECA_FRACAO if so_peca else 1.0)))
 
 
@@ -96,6 +96,7 @@ var configs := {}            # id do carro -> configuração
 var dinheiro := 1000000
 var recordes := {}
 var modo := "livre"          # "livre" (tudo liberado, como sempre foi) ou "historia"
+var reforma := true          # (19/12) carro novo na sua mão chega acabado pra reformar (amassado, tinta velha)
 var historia := {}           # (modo história) {"etapa", "garagem": [ids dos carros que você tem], "nivel", "xp"}
 var _livre := {}             # guarda o modo livre enquanto joga a história
 var _voltar_historia := false
@@ -230,6 +231,7 @@ func _ready() -> void:
 			recordes = salvo.get("recordes", {})
 			volume_musica = clampf(float(salvo.get("volume_musica", 0.8)), 0.0, 1.0)
 			graficos = str(salvo.get("graficos", "alto"))
+			reforma = bool(salvo.get("reforma", true))
 			sala_garagem = str(salvo.get("sala_garagem", "nova"))
 			tutorial_feito = bool(salvo.get("tutorial", false))
 			dicas = salvo.get("dicas", {}) if salvo.get("dicas", {}) is Dictionary else {}
@@ -407,7 +409,7 @@ func salvar() -> void:
 	var lv := _livre if modo == "historia" else {"idx": idx, "configs": configs, "dinheiro": dinheiro}
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"v31": true, "v43": true, "v44": true, "v45": true, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo}))
+		f.store_string(JSON.stringify({"v31": true, "v43": true, "v44": true, "v45": true, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
 	if modo == "historia":
 		var h := FileAccess.open(ARQUIVO_HISTORIA, FileAccess.WRITE)
 		if h:

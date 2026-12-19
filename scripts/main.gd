@@ -1025,6 +1025,8 @@ func _criar_carro(pos: Vector3, giro: float) -> void:
 	_tem_xf = false
 	corpo_vis.add_child(visual)
 	visual.montar(dados, cfg, false)
+	visual.garantir_sucata()   # (19/12) carro na sua mão chega acabado pra reformar
+	cfg = visual.c
 	for i in 4:
 		var frente := i < 2
 		var lado := -1.0 if i % 2 == 0 else 1.0
@@ -2655,6 +2657,74 @@ func _teste14() -> void:
 			get_tree().quit()
 
 
+## (19/12) REFORMA: carro chega acabado (amassados + tinta velha), martelinho na mão tira os amassados,
+## lixa na mão lixa um pedaço, boneco lixa o resto, pintura nova limpa tudo; modo livre "deixar novo"
+func _teste_reforma() -> void:
+	match _f:
+		5:
+			intro = 0.0
+			for i in Dados.carros.size():
+				if Dados.carros[i]["id"] == "astrag":
+					Dados.idx = i
+			Dados.mudar("amassados", null)
+			Dados.configs[Dados.carro()["id"]].erase("amassados")
+			Dados.mudar("desgaste", {})
+			_criar_carro(carro.global_position + Vector3.UP * 0.8, carro.rotation.y)
+		20:
+			print("tr chegou: amassados ", (visual.c.get("amassados", []) as Array).size(), " desgaste ", visual.c.get("desgaste"),
+				" salvo ", (Dados.cfg().get("amassados", []) as Array).size())
+			var mid := (float(dados["axF"]) + float(dados["axR"])) / 2.0
+			var c := mapa.drops_ponto(Oficina.ELEV)
+			var ez: Vector3 = mapa.drops_xf.basis * Oficina.ELEV_EIXO
+			teletransportar(c - ez * mid, atan2(ez.x, ez.z))
+		70:
+			descer()
+		90:
+			oficina.mao.abrir("martelo")
+			print("tr martelo ativo ", oficina.mao.ativo, " ferramenta ", oficina.mao.ferramenta, " contorno ", visual.vendo_dentes)
+		100:
+			# bate em cada amassado até sumir (sem precisar mirar: o mesmo que o clique faz no ponto)
+			var golpes := 0
+			while not (visual.c.get("amassados", []) as Array).is_empty() and golpes < 80:
+				var a: Array = visual.c["amassados"][0]
+				var pc := Vector3(float(a[0]), float(a[1]), float(a[2]))
+				oficina.mao._impacto([visual.corpo.global_transform * pc, pc], true)
+				golpes += 1
+			print("tr martelo: ", golpes, " golpes, sobrou ", (visual.c.get("amassados", []) as Array).size(), " salvo ", (Dados.cfg().get("amassados", []) as Array).size())
+		110:
+			oficina.mao.fechar()
+			print("tr fechou martelo: contorno ", visual.vendo_dentes)
+		120:
+			oficina.mao.abrir("lixa")
+		150:
+			var lx: CamadaTinta = oficina.mao.lixa_c
+			var cx := visual.caixa_lataria()
+			var am: PackedVector3Array = oficina.mao._amostras
+			print("tr amostras ", am.size(), " caixa ", cx)
+			for k in range(0, am.size(), 2):   # metade da lataria
+				lx.pintar(am[k], Color.WHITE, 1.2, 0.09)
+			oficina.mao._medir_lixa()
+			print("tr lixa na mão: lixado ", oficina.mao.lixado)
+		160:
+			oficina.mao.fechar()
+			print("tr fechou lixa: cfg lixado ", Dados.cfg().get("lixado"), " arquivo ", FileAccess.file_exists("user://tinta/astrag_lixa.tinta"))
+		170:
+			oficina._fazer_servico("carro", "f", "LIXAR")
+		760:
+			print("tr boneco lixou: lixado ", Dados.cfg().get("lixado"), " desgaste ", Dados.cfg().get("desgaste"), " ocupado ", pessoa.ocupado())
+			oficina._pintando_ja = true
+			oficina._mudar("cor", "#1f6fd1")
+			oficina._pintando_ja = false
+			print("tr pintou: desgaste ", Dados.cfg().get("desgaste"), " lixa ", visual.lixa != null, " lixado ", Dados.cfg().get("lixado"))
+		770:
+			# de novo acabado e o modo livre deixa novo na hora
+			Dados.mudar("amassados", [[0.0, 0.5, 0.0, 0.1, 0.02]])
+			visual.c["amassados"] = [[0.0, 0.5, 0.0, 0.1, 0.02]]
+			oficina.restaurar_carro()
+			print("tr restaurado: amassados ", Dados.cfg().get("amassados"), " desgaste ", Dados.cfg().get("desgaste"))
+			get_tree().quit()
+
+
 func _teste13() -> void:
 	# (fase 2) boneco trabalhando: G3 velha no elevador, lava a porta, desamassa o carro, pinta
 	var ft := OS.get_environment("DROPS_FOTO")
@@ -3800,6 +3870,9 @@ func _roteiro_teste() -> void:
 		return
 	if OS.get_environment("DROPS_TESTE") == "pintura":
 		_teste_pintura()
+		return
+	if OS.get_environment("DROPS_TESTE") == "reforma":
+		_teste_reforma()
 		return
 	if OS.get_environment("DROPS_TESTE") == "7":
 		_teste7()

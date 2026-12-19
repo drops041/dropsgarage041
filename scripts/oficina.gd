@@ -1328,7 +1328,9 @@ func _encher_pecas() -> void:
 
 
 ## (fase 2) serviço de funilaria antes da tinta: lavar, lixar a ferrugem, desamassar (do carro todo ou de uma peça)
-const SERVICOS := [["s", "Sujeira", "LAVAR"], ["f", "Ferrugem", "LIXAR"], ["a", "Amassado", "DESAMASSAR"]]
+## (19/12) VISTORIA da reforma: amassados (martelinho), tinta velha e ferrugem (lixa), sujeira (lavar) e batida
+## leve. Cada um dá pra fazer NA MÃO (primeira pessoa) ou mandar o boneco fazer sozinho.
+const SERVICOS := [["s", "Sujeira", "LAVAR"], ["f", "Ferrugem", "LIXAR"], ["a", "Amassado da batida", "DESAMASSAR"]]
 
 func _servico(v: CarroVisual) -> void:
 	var alvo := "carro" if _alvo_pintura == "" else _alvo_pintura
@@ -1338,33 +1340,92 @@ func _servico(v: CarroVisual) -> void:
 			var dp := v.desgaste(id)
 			for k in dg:
 				dg[k] = maxf(dg[k], dp[k])
-	if dg["f"] + dg["s"] + dg["a"] < 0.01:
+	var dentes: Array = v.c.get("amassados", [])
+	var lixado := float(v.c.get("lixado", 0.0)) if v.lixa else 0.0
+	var velha := float(dg.get("v", 0.0)) * (1.0 - lixado)
+	var fer := float(dg["f"]) * (1.0 - lixado)
+	var tem: bool = dg["s"] > 0.01 or dg["a"] > 0.01 or velha > 0.01 or fer > 0.01 or (alvo == "carro" and not dentes.is_empty())
+	if not tem:
 		return
-	_titulo("Serviço" + ("" if _alvo_pintura == "" else ": " + v.nome_peca(_alvo_pintura).to_lower()))
-	for sv in SERVICOS:
-		var val: float = dg[sv[0]]
-		if val < 0.01:
-			continue
+	_titulo("Vistoria" + ("" if _alvo_pintura == "" else ": " + v.nome_peca(_alvo_pintura).to_lower()))
+	var ordem := Label.new()
+	ordem.text = "Ordem da funilaria: lavar → desamassar → lixar → pintar"
+	ordem.add_theme_font_size_override("font_size", 13)
+	ordem.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8))
+	_conteudo.add_child(ordem)
+	var linhas: Array = []
+	if dg["s"] > 0.01:
+		linhas.append(["Sujeira %d%%" % roundi(dg["s"] * 100.0), dg["s"], [["LAVAR", _fazer_servico.bind(alvo, "s", "LAVAR")]]])
+	if alvo == "carro" and not dentes.is_empty():
+		linhas.append(["Amassados: %d" % dentes.size(), minf(dentes.size() / 6.0, 1.0),
+			[["MARTELINHO (NA MÃO)", func(): fechar_pintura(); mao.abrir("martelo")],
+			["BONECO FAZ", _fazer_servico.bind("carro", "d", "DESAMASSAR")]]])
+	if dg["a"] > 0.01:
+		linhas.append(["Amassado da batida %d%%" % roundi(dg["a"] * 100.0), dg["a"], [["SPOTTER", _fazer_servico.bind(alvo, "a", "DESAMASSAR")]]])
+	if velha > 0.01 or fer > 0.01:
+		var txt := ""
+		if velha > 0.01:
+			txt = "Tinta velha %d%%" % roundi(velha * 100.0)
+		if fer > 0.01:
+			txt += ("  ·  " if txt != "" else "") + "Ferrugem %d%%" % roundi(fer * 100.0)
+		var bs: Array = [["BONECO FAZ", _fazer_servico.bind(alvo, "f", "LIXAR")]]
+		if alvo == "carro":
+			bs.push_front(["LIXA (NA MÃO)", func(): fechar_pintura(); mao.abrir("lixa")])
+		linhas.append([txt, maxf(velha, fer), bs])
+	for ln in linhas:
 		var linha := HBoxContainer.new()
-		linha.add_theme_constant_override("separation", 10)
+		linha.add_theme_constant_override("separation", 8)
 		_conteudo.add_child(linha)
 		var lb := Label.new()
-		lb.text = "%s %d%%" % [sv[1], roundi(val * 100.0)]
+		lb.text = ln[0]
 		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lb.add_theme_font_size_override("font_size", 17)
-		lb.add_theme_color_override("font_color", Color(1, 0.55, 0.35) if val > 0.5 else Color(1, 0.85, 0.5))
+		lb.add_theme_font_size_override("font_size", 16)
+		lb.add_theme_color_override("font_color", Color(1, 0.55, 0.35) if float(ln[1]) > 0.5 else Color(1, 0.85, 0.5))
 		linha.add_child(lb)
-		var b := Button.new()
-		b.text = sv[2]
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(150, 44)
-		b.add_theme_font_size_override("font_size", 16)
-		var s: StyleBoxFlat = m._estilo(AMARELO, AMARELO)
-		b.add_theme_stylebox_override("normal", s)
-		b.add_theme_stylebox_override("hover", s)
-		b.add_theme_color_override("font_color", Color.BLACK)
-		b.pressed.connect(_fazer_servico.bind(alvo, str(sv[0]), str(sv[2])))
-		linha.add_child(b)
+		for bt in ln[2]:
+			var b := Button.new()
+			b.text = bt[0]
+			b.focus_mode = Control.FOCUS_NONE
+			b.custom_minimum_size = Vector2(0, 42)
+			b.add_theme_font_size_override("font_size", 14)
+			var s: StyleBoxFlat = m._estilo(AMARELO, AMARELO)
+			b.add_theme_stylebox_override("normal", s)
+			b.add_theme_stylebox_override("hover", s)
+			b.add_theme_color_override("font_color", Color.BLACK)
+			b.pressed.connect(bt[1])
+			linha.add_child(b)
+	# modo livre: dá pra pular a reforma
+	if Dados.modo == "livre" and alvo == "carro":
+		var nv := Button.new()
+		nv.text = "DEIXAR NOVO AGORA (MODO LIVRE)"
+		nv.focus_mode = Control.FOCUS_NONE
+		nv.custom_minimum_size = Vector2(0, 40)
+		nv.add_theme_font_size_override("font_size", 14)
+		nv.pressed.connect(restaurar_carro)
+		_conteudo.add_child(nv)
+
+
+## (19/12) modo livre: carro reformado na hora (sem amassado, tinta velha, ferrugem, sujeira nem lixa)
+func restaurar_carro() -> void:
+	m.visual.restaurar()
+	Dados.mudar("amassados", [])
+	Dados.mudar("lixado", 0.0)
+	_mudar("desgaste", {})
+	m.toast("CARRO RESTAURADO!", 1.6)
+
+
+## (19/12) carro todo pintado (pistola cobriu tudo ou cor nova pelo menu): tinta velha, ferrugem e lixa somem
+func pintura_nova() -> void:
+	var dg: Dictionary = (Dados.cfg().get("desgaste", {}) as Dictionary).duplicate(true)
+	for k in dg:
+		(dg[k] as Dictionary)["v"] = 0.0
+		(dg[k] as Dictionary)["f"] = 0.0
+	Dados.mudar("desgaste", dg)
+	Dados.mudar("lixado", 0.0)
+	m.visual.c["desgaste"] = dg
+	m.visual.c["lixado"] = 0.0
+	m.visual.descartar_lixa()
+	m.visual._aplicar_cores_pecas()
 
 
 ## onde o boneco fica pra mexer numa peça (ou no carro todo): do lado de fora, virado pra ela
@@ -1394,8 +1455,8 @@ func _posto_de_trabalho(alvo: String) -> Array:
 var _pintando_ja := false
 
 ## serviço: [animação, segundos, texto, ferramenta na mão]
-const ANIM_SERVICO := {"s": ["Interact", 5.0, "LAVANDO", "esponja"], "f": ["Interact", 5.0, "LIXANDO", "lixadeira"],
-	"a": ["Idle_Torch", 5.0, "PUXANDO O AMASSADO", "spotter"]}
+const ANIM_SERVICO := {"s": ["Interact", 5.0, "LAVANDO", "esponja"], "f": ["Interact", 6.0, "LIXANDO", "lixadeira"],
+	"a": ["Idle_Torch", 5.0, "PUXANDO O AMASSADO", "spotter"], "d": ["TreeChopping", 6.0, "BATENDO O MARTELINHO", "martelo"]}
 
 func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 	if m.pessoa and m.pessoa.ocupado():
@@ -1408,7 +1469,10 @@ func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 	var v: CarroVisual = m.visual
 	var antes: Dictionary = (Dados.cfg().get("desgaste", {}) as Dictionary).duplicate(true)
 	var dg: Dictionary = antes.duplicate(true)
-	if alvo == "carro":
+	var dentes0: Array = (v.c.get("amassados", []) as Array).duplicate(true)
+	if chave == "d":
+		pass   # (19/12) amassados de verdade: o desgaste não muda, os pontos somem
+	elif alvo == "carro":
 		# carro todo: zera aquilo no corpo e em todas as peças
 		for k in dg.keys():
 			(dg[k] as Dictionary)[chave] = 0.0
@@ -1422,7 +1486,22 @@ func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 		if _som_chave:
 			_som_chave.global_position = _centro_carro()
 			_som_chave.play()
-		m.toast({"LAVAR": "LAVADO! ", "LIXAR": "FERRUGEM LIXADA! ", "DESAMASSAR": "DESAMASSADO! "}.get(nome, "") + "Agora é só pintar.", 1.6)
+		m.toast({"LAVAR": "LAVADO! ", "LIXAR": "LIXADO! ", "DESAMASSAR": "DESAMASSADO! "}.get(nome, "") + "Agora é só pintar.", 1.6)
+		if chave == "d":
+			v.c["amassados"] = []
+			Dados.mudar("amassados", [])
+		elif chave == "f" and alvo == "carro":
+			# lixou o carro todo: tinta velha e ferrugem saem, fica fosco esperando a tinta
+			var lx := v.camada_lixa()
+			for i in range(3, lx.dados.size(), 4):
+				lx.dados[i] = 255
+			lx.sujo = true
+			lx.mudou = true
+			lx.enviar()
+			v.salvar_lixa()
+			v._usar_reforma()
+			Dados.mudar("lixado", 1.0)
+			v.c["lixado"] = 1.0
 		_mudar("desgaste", dg)
 	if m.pessoa == null or not Pessoa.e_ual(m.pessoa.modelo):
 		fim.call()
@@ -1438,6 +1517,11 @@ func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 		passo[0] = n
 		var meio := _misturar_desgaste(antes, dg, k)
 		v.c["desgaste"] = meio
+		if chave == "d":
+			var dd: Array = dentes0.duplicate(true)
+			for a in dd:
+				a[4] = float(a[4]) * (1.0 - k)
+			v.c["amassados"] = dd
 		v._aplicar_cores_pecas()
 		m.toast("%s... %d%%" % [an[2], roundi(k * 100.0)], 0.6)
 	m.pessoa.trabalhar(posto[0], posto[1], str(an[0]), float(an[1]), fim, prog, str(an[3]))
@@ -1540,6 +1624,8 @@ func _mudar(chave: String, valor) -> void:
 		chave = "cores_pecas"
 		valor = cp
 	Dados.mudar(chave, valor)
+	if chave == "cor":
+		pintura_nova()   # (19/12) carro todo pintado de cor nova: sai a tinta velha e a ferrugem
 	m.cfg = Dados.cfg()
 	m.visual.atualizar(m.cfg)
 	if chave in ["cor_roda", "borda"] and "rodas_vis" in m:

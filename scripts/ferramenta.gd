@@ -118,6 +118,11 @@ static func criar(nome: String, cor := Color.WHITE, esquerda := false) -> Node3D
 			_cil(f, 0.012, 0.25, Vector3(-0.03, -0.14, 0.0), Vector3.UP, preto)   # fio
 			var pt := Node3D.new(); pt.position = Vector3(0.06, 0.0, 0.0); f.add_child(pt)
 			_particulas(pt, "po", cor)
+		"martelo":
+			# (19/12) martelinho de funileiro na mão do boneco: cabo pra frente (+Y) e cabeça em cima
+			var m2 := martelo()
+			m2.rotation.x = PI / 2.0      # o cabo sai pelo lado do polegar (+Z), a cabeça pra fora da mão
+			f.add_child(m2)
 		"spotter":
 			# pistola do spotter (repuxador): corpo pra frente (+Y), cabo pra baixo (−Z), ponta de cobre
 			_cil(f, 0.03, 0.2, Vector3(0.0, 0.06, 0.03), Vector3.UP, _mat(Color(0.75, 0.08, 0.08), 0.2, 0.45))
@@ -222,3 +227,40 @@ static func som(nome: String) -> AudioStreamWAV:
 	w.loop_end = n
 	_sons[nome] = w
 	return w
+
+
+## (19/12) MARTELINHO DE FUNILEIRO: cabo de madeira (Y = do punho pra cabeça) e cabeça de aço com uma face
+## redonda de bater (−Z) e uma ponta fina do outro lado
+static func martelo() -> Node3D:
+	var r := Node3D.new()
+	r.name = "martelo"
+	var madeira := _mat(Color(0.55, 0.36, 0.18), 0.0, 0.55)
+	var aco := _mat(Color(0.7, 0.71, 0.74), 1.0, 0.25)
+	var borracha := _mat(Color(0.08, 0.08, 0.09), 0.0, 0.8)
+	_cil(r, 0.013, 0.3, Vector3(0.0, 0.12, 0.0), Vector3.UP, madeira, 0.011)
+	_cil(r, 0.016, 0.1, Vector3(0.0, 0.02, 0.0), Vector3.UP, borracha)       # empunhadura
+	_cil(r, 0.019, 0.06, Vector3(0.0, 0.27, -0.03), Vector3.FORWARD, aco)    # cabeça (lado de bater)
+	_cil(r, 0.021, 0.008, Vector3(0.0, 0.27, -0.063), Vector3.FORWARD, aco) # face de bater
+	_cil(r, 0.014, 0.07, Vector3(0.0, 0.27, 0.035), Vector3.FORWARD, aco, 0.004)   # ponta fina
+	return r
+
+
+## (19/12) lixadeira orbital pra primeira pessoa: o disco olha pra +Y (pra onde a mira aponta), corpo
+## amarelo atrás, punho em cima. Filho "ponta" com o pó ("po")
+static func lixadeira_tela() -> Node3D:
+	var r := Node3D.new()
+	r.name = "lixadeira"
+	var amarelo := _mat(Color(0.95, 0.72, 0.08), 0.1, 0.45)
+	var preto := _mat(Color(0.05, 0.05, 0.055), 0.2, 0.5)
+	_cil(r, 0.075, 0.03, Vector3(0.0, 0.11, 0.0), Vector3.UP, preto)                                  # base
+	_cil(r, 0.076, 0.006, Vector3(0.0, 0.128, 0.0), Vector3.UP, _mat(Color(0.82, 0.62, 0.38), 0.0, 1.0))   # disco de lixa
+	_cil(r, 0.055, 0.09, Vector3(0.0, 0.05, 0.0), Vector3.UP, amarelo, 0.065)                       # motor
+	_cil(r, 0.03, 0.05, Vector3(0.0, -0.01, 0.0), Vector3.UP, preto)                                # punho de cima
+	_caixa(r, Vector3(0.02, 0.012, 0.03), Vector3(0.0, 0.03, -0.06), preto)                       # botão
+	var pt := Node3D.new()
+	pt.name = "ponta"
+	pt.position = Vector3(0.0, 0.135, 0.0)
+	r.add_child(pt)
+	var p := _particulas(pt, "po", Color.WHITE)
+	p.name = "po"
+	return r

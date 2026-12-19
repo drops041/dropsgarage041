@@ -191,6 +191,13 @@ func _carro() -> void:
 	add_child(visual)
 	visual.montar(dados, cfg, true)
 	visual.atualizar(cfg)
+	if OS.has_environment("DROPS_SUCATA"):   # (19/12) carro chegando pra reforma
+		var s := visual.gerar_sucata()
+		visual.c["amassados"] = s["amassados"]
+		visual.c["desgaste"] = s["desgaste"]
+		visual._aplicar_cores_pecas()
+	if OS.has_environment("DROPS_DENTES"):
+		visual.mostrar_dentes(true)
 	# em cima do elevador (baixado), comprido no eixo do elevador
 	var xf := mapa.drops_xf
 	visual.global_position = xf * Oficina.ELEV

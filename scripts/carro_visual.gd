@@ -57,6 +57,7 @@ func montar(dados: Dictionary, cfg: Dictionary, rodas_paradas := true) -> void:
 	_ajustar_detalhe()
 	_registrar_repouso()
 	_carregar_camada(cfg)
+	_carregar_lixa()
 	neon_luz = OmniLight3D.new()
 	neon_luz.omni_range = 3.2
 	neon_luz.omni_attenuation = 1.4
@@ -173,7 +174,8 @@ var _mats_peca := {}
 func desgaste(id: String) -> Dictionary:
 	var dg: Dictionary = c.get("desgaste", {})
 	var base: Dictionary = dg.get("carro", {})
-	var r := {"f": float(base.get("f", 0.0)), "s": float(base.get("s", 0.0)), "a": float(base.get("a", 0.0))}
+	var r := {"f": float(base.get("f", 0.0)), "s": float(base.get("s", 0.0)), "a": float(base.get("a", 0.0)),
+		"v": float(base.get("v", 0.0))}
 	if id != "carro" and dg.has(id):
 		var p: Dictionary = dg[id]
 		for k in r:
@@ -186,6 +188,7 @@ func _usar_desgaste(mat: ShaderMaterial, dg: Dictionary, semente: Vector3) -> vo
 	mat.set_shader_parameter("ferrugem", dg["f"])
 	mat.set_shader_parameter("sujeira", dg["s"])
 	mat.set_shader_parameter("amassado", dg["a"])
+	mat.set_shader_parameter("velha", float(dg.get("v", 0.0)))
 	mat.set_shader_parameter("semente", semente)
 
 
@@ -288,6 +291,7 @@ func descartar_camada() -> void:
 
 func _aplicar_cores_pecas() -> void:
 	_usar_desgaste(mat_pintura, desgaste("carro"), Vector3.ZERO)
+	_usar_reforma()
 	if pecas.is_empty():
 		return
 	var cp: Dictionary = c.get("cores_pecas", {})
@@ -313,6 +317,161 @@ func _aplicar_cores_pecas() -> void:
 				var o := mm.get_surface_override_material(i)
 				if o == mat_pintura or (o is ShaderMaterial and (o as ShaderMaterial).shader == mat_pintura.shader):
 					mm.set_surface_override_material(i, mat)
+	_usar_reforma()
+
+
+# ---------------------------------------------------------------- (19/12) REFORMA: amassados, tinta velha e lixa
+## Todo carro chega pra reformar: uns amassados aqui e ali (não a lataria toda), tinta velha queimada de sol,
+## ferrugem e sujeira. Os amassados são pontos no espaço do corpo (cfg "amassados": [[x, y, z, raio, fundura]]):
+## o shader afunda a lataria em volta (qualquer carro, sem modelo amassado de fora) e o martelinho tira um por um.
+const MAX_DENTES := 12
+var lixa: CamadaTinta            # quanto já foi lixado (R da grade, igual à tinta)
+var vendo_dentes := false        # contorno amarelo dos amassados (martelinho na mão)
+
+
+func _usar_reforma() -> void:
+	var lista: Array = c.get("amassados", [])
+	var pos := PackedVector4Array()
+	var fundo := PackedFloat32Array()
+	for i in MAX_DENTES:
+		if i < lista.size():
+			var a: Array = lista[i]
+			pos.append(Vector4(float(a[0]), float(a[1]), float(a[2]), float(a[3])))
+			fundo.append(float(a[4]))
+		else:
+			pos.append(Vector4(0, 0, 0, 1))
+			fundo.append(0.0)
+	var mats: Array = [mat_pintura]
+	mats.append_array(_mats_peca.values())
+	for mt in mats:
+		var sm := mt as ShaderMaterial
+		sm.set_shader_parameter("n_dentes", mini(lista.size(), MAX_DENTES))
+		sm.set_shader_parameter("dentes", pos)
+		sm.set_shader_parameter("dentes_fundo", fundo)
+		sm.set_shader_parameter("mostrar_dentes", vendo_dentes)
+		sm.set_shader_parameter("tem_lixa", lixa != null)
+		if lixa:
+			sm.set_shader_parameter("lixa", lixa.tex)
+			sm.set_shader_parameter("lixa_min", lixa.origem)
+			sm.set_shader_parameter("lixa_tam", lixa.tam)
+
+
+func mostrar_dentes(sim: bool) -> void:
+	vendo_dentes = sim
+	_usar_reforma()
+
+
+## a grade da lixa (cria vazia se ainda não tem)
+func camada_lixa() -> CamadaTinta:
+	if lixa == null:
+		lixa = CamadaTinta.nova(caixa_lataria())
+		_usar_reforma()
+	return lixa
+
+
+func _carregar_lixa() -> void:
+	lixa = CamadaTinta.carregar(str(d["id"]) + "_lixa")
+	_usar_reforma()
+
+
+func salvar_lixa() -> void:
+	if lixa:
+		if lixa.vazia():
+			descartar_lixa()
+		else:
+			lixa.salvar(str(d["id"]) + "_lixa")
+
+
+func descartar_lixa() -> void:
+	lixa = null
+	CamadaTinta.apagar(str(d["id"]) + "_lixa")
+	_usar_reforma()
+
+
+## carro novo na sua mão: ainda não passou pela regra da reforma? Chega acabado (salva no carro).
+## Só pro carro do jogador (carro da rua, do encontro e da loja continua bonito).
+func garantir_sucata() -> void:
+	if c.has("amassados") or not Dados.reforma or Dados.indice_de(str(d["id"])) < 0:
+		return
+	var s := gerar_sucata()
+	c["amassados"] = s["amassados"]
+	c["desgaste"] = s["desgaste"]
+	Dados.mudar("amassados", s["amassados"])
+	Dados.mudar("desgaste", s["desgaste"])
+	_aplicar_cores_pecas()
+
+
+## sorteia (pelo id do carro, sempre igual) uns amassados em lugares que amassam de verdade: portas e
+## para-lamas (lado), para-choques (frente/trás) e às vezes um no capô; e o desgaste da tinta
+func gerar_sucata() -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(d["id"]) + "sucata")
+	var cx := caixa_lataria()
+	var meio := cx.get_center()
+	var lados: Array = []
+	var pontas: Array = []
+	var cima: Array = []
+	for mm in _repouso:
+		var mi := mm as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var t: Transform3D = _repouso[mm]
+		for s in mi.mesh.get_surface_count():
+			var o := mi.get_surface_override_material(s)
+			if not (o is ShaderMaterial and (o as ShaderMaterial).shader == mat_pintura.shader):
+				continue
+			var arr := mi.mesh.surface_get_arrays(s)
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			if ns.size() != vs.size():
+				continue
+			var passo := maxi(1, vs.size() / 1500)
+			for i in range(0, vs.size(), passo):
+				var p := t * vs[i]
+				var n := (t.basis * ns[i]).normalized()
+				var hy := (p.y - cx.position.y) / maxf(cx.size.y, 0.1)
+				if absf(n.x) > 0.75 and absf(p.x - meio.x) > cx.size.x * 0.4 and hy > 0.18 and hy < 0.6:
+					lados.append(p)
+				elif absf(n.z) > 0.75 and absf(p.z - meio.z) > cx.size.z * 0.42 and hy > 0.12 and hy < 0.45:
+					pontas.append(p)
+				elif absf(n.y) > 0.85 and hy > 0.45 and p.z - meio.z > cx.size.z * 0.18:
+					cima.append(p)
+	var dentes: Array = []
+	var escolher := func(lista: Array, quantos: int) -> void:
+		var tent := 0
+		while quantos > 0 and not lista.is_empty() and tent < 200:
+			tent += 1
+			var p: Vector3 = lista[rng.randi_range(0, lista.size() - 1)]
+			var longe := true
+			for dd in dentes:
+				if p.distance_to(Vector3(dd[0], dd[1], dd[2])) < 0.45:
+					longe = false
+					break
+			if not longe:
+				continue
+			var r := rng.randf_range(0.08, 0.17)
+			dentes.append([p.x, p.y, p.z, r, rng.randf_range(0.013, 0.026) * (r / 0.12)])
+			quantos -= 1
+	escolher.call(lados, 5)
+	escolher.call(pontas, 2)
+	if rng.randf() < 0.6:
+		escolher.call(cima, 1)
+	var dg := {"carro": {"f": rng.randf_range(0.3, 0.55), "s": rng.randf_range(0.45, 0.7), "a": 0.0,
+		"v": rng.randf_range(0.6, 0.85)}}
+	# uma ou duas peças piores (porta que pegou mais sol, capô descascado)
+	var ids := pecas.keys()
+	for k in mini(ids.size(), rng.randi_range(1, 2)):
+		var id: String = ids[rng.randi_range(0, ids.size() - 1)]
+		dg[id] = {"v": rng.randf_range(0.85, 1.0), "f": rng.randf_range(0.5, 0.75)}
+	return {"amassados": dentes, "desgaste": dg}
+
+
+## restaurado (modo livre: "deixar novo" sem fazer o serviço)
+func restaurar() -> void:
+	c["amassados"] = []
+	c["desgaste"] = {}
+	descartar_lixa()
+	_aplicar_cores_pecas()
 
 
 ## todas as peças daquela parte ("portas", "frente", "tras") foram tiradas
