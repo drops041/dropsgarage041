@@ -351,6 +351,7 @@ func _preparar(no: Node) -> void:
 				if tem("drops_garage"):
 					sm.set_shader_parameter("furo_a", Projection(xf("drops_garage").affine_inverse()))
 					sm.set_shader_parameter("lim_a", Vector4(-5.15, 0.3, 4.55, 28.45))   # oficina (piso de epóxi/concreto)
+					sm.set_shader_parameter("lim_a2", Vector4(4.4, 13.3, 8.15, 28.45))   # anexo (18/12 noite)
 				if tem("barracao"):
 					sm.set_shader_parameter("furo_b", Projection(xf("barracao").affine_inverse()))
 					sm.set_shader_parameter("lim_b", Vector4(-7.9, -29.9, 7.9, -0.1))
@@ -467,7 +468,7 @@ func _arvores_reais(no: Node, lista: Array) -> void:
 	for q in lista:
 		if drops != null:   # nenhuma árvore dentro/encostada na Drops (a copa furava o telhado da oficina)
 			var dl := drops_local(Vector3(float(q[0]), float(q[1]), float(q[2])))
-			if dl.x > -7.5 and dl.x < 7.5 and dl.z > -3.0 and dl.z < 33.0:
+			if dl.x > -7.5 and dl.x < 11.5 and dl.z > -3.0 and dl.z < 33.0:   # (18/12 noite) + anexo da esquerda
 				continue
 		var v := int(absf(float(q[0]) * 7.31 + float(q[2]) * 3.17)) % vars.size()
 		var chave := "%d_%d_%d" % [int(q[4]), int(q[5]), v]
@@ -569,6 +570,7 @@ uniform bool tem_grama = false;
 // (v35) dentro da Drops e do barracão o chão do bloco some (o piso de lá fica 2-3 cm acima e brigava com ele)
 uniform mat4 furo_a = mat4(0.0);
 uniform vec4 lim_a = vec4(0.0);
+uniform vec4 lim_a2 = vec4(0.0);
 uniform mat4 furo_b = mat4(0.0);
 uniform vec4 lim_b = vec4(0.0);
 varying vec3 wpos;
@@ -578,7 +580,7 @@ bool no_furo(mat4 f, vec4 l) {
 	return l.z > l.x && q.x > l.x && q.x < l.z && q.z > l.y && q.z < l.w;
 }
 void fragment() {
-	if (no_furo(furo_a, lim_a) || no_furo(furo_b, lim_b)) discard;
+	if (no_furo(furo_a, lim_a) || no_furo(furo_a, lim_a2) || no_furo(furo_b, lim_b)) discard;
 	vec3 c = texture(mapa, UV).rgb;
 	// o que é cada pedaço do chão, pela cor da textura do bloco
 	vec3 s = pow(c, vec3(1.0 / 2.2));
@@ -657,12 +659,30 @@ func _criar_drops() -> void:
 				var real := _drops_real(mat.resource_name)
 				if real:
 					m.set_surface_override_material(i, real)
+	# (18/12 noite) anexo: a oficina cresceu pro terreno da esquerda e ficou mais alta (gerador/drops_anexo.py)
+	if ResourceLoader.exists(pasta + "blocos/drops_anexo.glb"):
+		var anexo: Node3D = load(pasta + "blocos/drops_anexo.glb").instantiate()
+		anexo.name = "DropsAnexo"
+		drops.add_child(anexo)
+		for mi in anexo.find_children("*", "MeshInstance3D", true, false):
+			var m2 := mi as MeshInstance3D
+			if m2.mesh == null:
+				continue
+			for i in m2.mesh.get_surface_count():
+				var mat2 := m2.mesh.surface_get_material(i) as StandardMaterial3D
+				if mat2:
+					mat2.vertex_color_use_as_albedo = true
+					var real2 := _drops_real(mat2.resource_name)
+					if real2:
+						m2.set_surface_override_material(i, real2)
 	portao_e = drops.find_child("PortaoEsquerdo", true, false) as Node3D
 	portao_d = drops.find_child("PortaoDireito", true, false) as Node3D
 	# luzes da oficina (tubos brancos), da cabine e do corredor
-	for lz in [[Vector3(1.6, 2.9, 16.8), 1.8, 9.0, Color(0.92, 0.97, 1.0)], [Vector3(3.6, 2.9, 20.5), 1.5, 8.0, Color(0.92, 0.97, 1.0)],
+	# (18/12 noite) pé-direito 4,5 m: luzes da oficina mais altas, com mais alcance, e 2 no anexo
+	for lz in [[Vector3(1.6, 3.9, 16.8), 2.0, 10.0, Color(0.92, 0.97, 1.0)], [Vector3(3.6, 3.9, 20.5), 1.7, 9.0, Color(0.92, 0.97, 1.0)],
 			[Vector3(-3.4, 2.5, 18.0), 1.4, 7.0, Color(1, 1, 1)], [Vector3(2.0, 2.6, 8.0), 0.9, 8.0, Color(1.0, 0.9, 0.75)],
-			[Vector3(0.5, 2.9, 25.8), 1.5, 8.5, Color(0.92, 0.97, 1.0)]]:   # fundo novo da oficina
+			[Vector3(0.5, 3.9, 25.8), 1.7, 9.5, Color(0.92, 0.97, 1.0)],   # fundo da oficina
+			[Vector3(6.4, 3.9, 18.0), 1.8, 9.0, Color(0.92, 0.97, 1.0)], [Vector3(6.4, 3.9, 24.5), 1.8, 9.0, Color(0.92, 0.97, 1.0)]]:   # anexo
 		var l := OmniLight3D.new()
 		l.position = lz[0]
 		l.light_energy = lz[1]

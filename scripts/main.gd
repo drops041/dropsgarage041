@@ -3523,7 +3523,7 @@ func _teste8() -> void:
 			print("t8 no elevador: ", oficina.carro_no_elevador())
 			descer()
 		70:
-			pessoa.global_position = mapa.drops_ponto(Vector3(3.2, 0.1, 17.5))
+			pessoa.global_position = mapa.drops_ponto(Vector3(Oficina.PAREDE_X - 1.0, 0.1, 17.5))   # (parede das rodas mudou de lugar)
 			ape_yaw = atan2(-mapa.drops_xf.basis.x.x, -mapa.drops_xf.basis.x.z)
 		90:
 			print("t8 acao rack: ", oficina._acao)

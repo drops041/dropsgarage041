@@ -12,7 +12,7 @@ const ELEV := Vector3(-2.55, 0.0, 18.0)         # centro do elevador. v41: GIRAD
 const ELEV_EIXO := Vector3(1, 0, 0)              # direção do comprimento do carro em cima do elevador
 const CAB_MIN := Vector2(-5.05, 13.7)            # cabine de pintura (sala branca): x, z
 const CAB_MAX := Vector2(-0.35, 23.3)            # (fase 2) cabine aumentada: a parede foi 1,4 m pra dentro da oficina
-const PAREDE_X := 4.58                           # parede preta da esquerda (a das rodas)
+const PAREDE_X := 8.18                           # parede preta da esquerda (a das rodas). (18/12 noite) era 4,58: a oficina cresceu pro terreno do lado
 const RACK_Z0 := 14.2
 const RACK_Z1 := 26.4                           # v31: oficina mais funda -> prateleira mais comprida
 const CAIXA_SOM := Vector3(4.28, 1.42, 27.3)     # (v33) em cima do gaveteiro vermelho, do lado da sala gamer
@@ -318,8 +318,8 @@ func _enfeitar() -> void:
 	# reflexo do piso de epóxi e das latarias dentro da oficina (atualiza uma vez só: quase de graça)
 	if Dados.grafico_alto():
 		var rp := ReflectionProbe.new()
-		rp.size = Vector3(10.4, 3.6, 15.4)
-		rp.position = Vector3(-0.2, 1.8, 21.0)
+		rp.size = Vector3(13.8, 4.6, 15.4)
+		rp.position = Vector3(1.5, 2.3, 21.0)
 		rp.box_projection = true
 		rp.interior = true
 		rp.update_mode = ReflectionProbe.UPDATE_ONCE
@@ -398,7 +398,7 @@ func _caixa_som() -> void:
 ## pessoa/carro dentro da Drops (pra abaixar a música do jogo e ouvir o som da oficina)
 func dentro(p: Vector3) -> bool:
 	var l := local(p)
-	return l.z > 6.0 and l.z < 29.0 and absf(l.x) < 5.5 and absf(l.y) < 4.0
+	return l.z > 6.0 and l.z < 29.0 and l.x > -5.5 and l.x < 8.6 and absf(l.y) < 5.0
 
 
 func _sons() -> void:

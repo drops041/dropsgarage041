@@ -5,6 +5,7 @@ var visual: CarroVisual
 var cam: Camera3D
 var _f := 0
 var _vistas: Array = []
+var _cfg: Dictionary
 
 
 func _ready() -> void:
@@ -53,6 +54,7 @@ func _ready() -> void:
 	add_child(visual)
 	visual.montar(dados, cfg, true)
 	visual.atualizar(cfg)
+	_cfg = cfg
 	if OS.has_environment("DROPS_SEM_VIDRO"):   # esconde os vidros (pra ver o que tem atrás)
 		for mi in visual.find_children("*", "MeshInstance3D", true, false):
 			var mm := mi as MeshInstance3D
@@ -104,6 +106,9 @@ func _process(_dt: float) -> void:
 	_f += 1
 	var k := int(_f / 12)
 	if _f % 12 == 1 and k < _vistas.size():
+		if OS.has_environment("DROPS_TODAS_RODAS"):   # cada vista é uma roda (nome da vista = id da roda)
+			_cfg["roda"] = _vistas[k][0]
+			visual.atualizar(_cfg)
 		cam.global_position = _vistas[k][1]
 		cam.look_at(_vistas[k][2], Vector3.UP)
 	if _f % 12 == 11 and k < _vistas.size():

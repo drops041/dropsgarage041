@@ -712,8 +712,11 @@ func _cor_aro(aro: Node) -> void:
 				m.set_surface_override_material(i, borda)
 			elif nome == "BARREL":
 				m.set_surface_override_material(i, tambor)
-			elif mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture:
-				# raios desenhados em textura (BBS trançada): mesma tinta, com recorte e relevo
+			elif mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture \
+					and (mat as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				# raios desenhados em textura (BBS trançada): mesma tinta, com recorte e relevo.
+				# (18/12 noite) só quando o material é transparente de verdade: nas outras a transparência da
+				# textura não é recorte, e a borda do aro saía picotada em pontas (DJ 76, Calota, Volt Aero...)
 				var rm := raio_m.duplicate() as ShaderMaterial
 				rm.set_shader_parameter("usa_mascara", true)
 				rm.set_shader_parameter("mascara", (mat as BaseMaterial3D).albedo_texture)
