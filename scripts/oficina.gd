@@ -1129,12 +1129,27 @@ func _atualizar_barra() -> void:
 	_btn_elev.icon = _ico_descer if carro_alto else _ico_subir
 	_btn_elev.text = "DESCER" if carro_alto else "SUBIR"
 	_btn_elev.disabled = subindo != 0
+	_atualizar_barra_pos()
+
+
+func _atualizar_barra_pos() -> void:
 	# embaixo, no meio-esquerda (o canto direito é dos botões de ação / entrar no carro)
 	var t: Vector2 = m.get_viewport().get_visible_rect().size
 	var mg: float = 18.0 + m._margem_segura()
 	barra_elev.reset_size()
-	var x := maxf(mg + 250.0, (t.x - barra_elev.size.x) * 0.5)   # no meio (à esquerda fica o direcional)
-	barra_elev.position = Vector2(x, t.y - mg - barra_elev.size.y)
+	# (18/12 noite) encostada no direcional (à esquerda); se for bater nos botões da direita (ação / entrar no carro),
+	# sobe e fica em cima deles, alinhada à direita
+	var w := barra_elev.size.x
+	var h := barra_elev.size.y
+	var x := mg + 240.0
+	var y := t.y - mg - h
+	var pb: Control = m.pe_botoes
+	if pb and pb.visible:
+		var r := pb.get_global_rect()
+		if r.size.x > 1.0 and x + w > r.position.x - 12.0 and y + h > r.position.y:
+			x = t.x - mg - w
+			y = r.position.y - h - 12.0
+	barra_elev.position = Vector2(x, y)
 
 
 func _encher_rodas(c: Dictionary) -> void:

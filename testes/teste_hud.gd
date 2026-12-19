@@ -23,9 +23,19 @@ func _ready() -> void:
 		cima.add_child(b)
 	var baixo := HBoxContainer.new()
 	baixo.add_theme_constant_override("separation", 8)
-	baixo.position = Vector2(930, 630)
+	var tt := get_viewport().get_visible_rect().size
 	hud.add_child(baixo)
-	for par in [["DANÇAR", "danca"], ["ENTRAR NO CARRO", "entrar"]]:
+	pe_botoes = baixo
+	var ac := Button.new()
+	ac.text = "PINTAR"
+	ac.custom_minimum_size = Vector2(220, 52)
+	var sa := StyleBoxFlat.new()
+	sa.bg_color = Color("ffd400")
+	sa.set_corner_radius_all(10)
+	ac.add_theme_stylebox_override("normal", sa)
+	ac.add_theme_color_override("font_color", Color.BLACK)
+	baixo.add_child(ac)
+	for par in [["ENTRAR NO CARRO", "entrar"]]:
 		var b := Button.new()
 		b.text = par[0]
 		b.icon = load("res://imagens/icones/%s.svg" % par[1])
@@ -50,9 +60,10 @@ func _ready() -> void:
 	of.barra_elev.visible = true
 	for i in 6:
 		await get_tree().process_frame
-	of.barra_elev.reset_size()
-	var t := get_viewport().get_visible_rect().size
-	of.barra_elev.position = Vector2(maxf(268.0, (t.x - of.barra_elev.size.x) * 0.5) - 150, t.y - 18.0 - of.barra_elev.size.y)
+	baixo.reset_size()
+	baixo.position = Vector2(tt.x - 26 - baixo.size.x, tt.y - 26 - 80)
+	await get_tree().process_frame
+	of._atualizar_barra_pos()
 	of._btn_elev.text = "SUBIR"
 	for i in 120:
 		await get_tree().process_frame
