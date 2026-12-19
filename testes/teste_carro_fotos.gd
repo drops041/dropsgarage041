@@ -19,6 +19,9 @@ func _ready() -> void:
 			cfg[k] = Dados.cfg()[k]
 	cfg["desgaste"] = {}
 	cfg["cores_pecas"] = {}
+	cfg["cor_interior"] = OS.get_environment("DROPS_COR_INTERIOR")
+	if OS.has_environment("DROPS_SEM_LOD"):
+		get_viewport().mesh_lod_threshold = 0.0
 	var chao := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(40, 40)
@@ -50,6 +53,16 @@ func _ready() -> void:
 	add_child(visual)
 	visual.montar(dados, cfg, true)
 	visual.atualizar(cfg)
+	if OS.has_environment("DROPS_SEM_VIDRO"):   # esconde os vidros (pra ver o que tem atrás)
+		for mi in visual.find_children("*", "MeshInstance3D", true, false):
+			var mm := mi as MeshInstance3D
+			for si in mm.mesh.get_surface_count():
+				var mt := mm.mesh.surface_get_material(si)
+				if mt and mt.resource_name.begins_with(OS.get_environment("DROPS_SEM_VIDRO") if OS.get_environment("DROPS_SEM_VIDRO") != "1" else "GLASS"):
+					mm.visible = false
+	if OS.has_environment("DROPS_SEM_PORTAS"):   # tira as portas (como na oficina)
+		for id in ["PFL", "PFR", "PRL", "PRR"]:
+			visual.mostrar_peca(id, false)
 	if OS.has_environment("DROPS_ABRIR"):   # abre as peças (portas, capô...) pra conferir
 		for k in visual.partes:
 			visual.abrir(k)
@@ -88,5 +101,67 @@ func _process(_dt: float) -> void:
 		cam.look_at(_vistas[k][2], Vector3.UP)
 	if _f % 12 == 11 and k < _vistas.size():
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO") % _vistas[k][0])
-	if k >= _vistas.size():
+		if OS.has_environment("DROPS_RAIOS"):   # "x,y;x,y": que malha/superfície aparece nesse pixel
+			_raios()
+	if k >= _vistas.size() and not _raios_rodando:
 		get_tree().quit()
+
+
+var _corpos_raio := {}
+var _raios_rodando := false
+func _raios() -> void:
+	_raios_rodando = true
+	if _corpos_raio.is_empty():
+		for mi in visual.find_children("*", "MeshInstance3D", true, false):
+			var mm := mi as MeshInstance3D
+			if mm.mesh == null or not mm.is_visible_in_tree():
+				continue
+			var b := StaticBody3D.new()
+			b.collision_layer = 1 << 20
+			var cs := CollisionShape3D.new()
+			var sh := mm.mesh.create_trimesh_shape()
+			if sh == null:
+				continue
+			sh.backface_collision = true
+			cs.shape = sh
+			b.add_child(cs)
+			mm.add_child(b)
+			_corpos_raio[b] = mm
+			print("corpo ", mm.name, " ", Time.get_ticks_msec())
+		print("corpos prontos ", _corpos_raio.size())
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+	var esp := get_world_3d().direct_space_state
+	for par in OS.get_environment("DROPS_RAIOS").split(";"):
+		var xy := par.split_floats(",")
+		var de := cam.project_ray_origin(Vector2(xy[0], xy[1]))
+		var q := PhysicsRayQueryParameters3D.create(de, de + cam.project_ray_normal(Vector2(xy[0], xy[1])) * 20.0, 1 << 20)
+		var h := esp.intersect_ray(q)
+		if h.is_empty():
+			print("raio ", par, ": nada")
+			continue
+		if OS.has_environment("DROPS_RAIO_TODOS"):
+			var ex := []
+			var hh := h
+			while not hh.is_empty() and ex.size() < 8:
+				var mmx: MeshInstance3D = _corpos_raio.get(hh["collider"])
+				var sm0 := mmx.mesh.surface_get_material(0)
+				print("   ", par, " -> ", mmx.name, " ", sm0.resource_name if sm0 else "-", " sup0 de ", mmx.mesh.get_surface_count(), " dist ", snappedf(de.distance_to(hh["position"]), 0.001), " pos ", (hh["position"] as Vector3).snapped(Vector3.ONE * 0.01), " n ", (hh["normal"] as Vector3).snapped(Vector3.ONE * 0.01))
+				ex.append(hh["rid"])
+				q.exclude = ex
+				hh = esp.intersect_ray(q)
+			q.exclude = []
+		var mm: MeshInstance3D = _corpos_raio.get(h["collider"])
+		var fi: int = h["face_index"]
+		var s := 0
+		var acum := 0
+		for i in mm.mesh.get_surface_count():
+			var n: int = mm.mesh.surface_get_array_index_len(i)
+			n = (n if n > 0 else mm.mesh.surface_get_array_len(i)) / 3
+			if fi < acum + n:
+				s = i
+				break
+			acum += n
+		var mat := mm.mesh.surface_get_material(s)
+		print("raio ", par, ": ", mm.get_path().get_concatenated_names().right(60), " sup ", s, " mat ", mat.resource_name if mat else "-", " face ", fi - acum, " pos ", h["position"], " normal ", h["normal"])
+	_raios_rodando = false

@@ -20,7 +20,7 @@ const RAIOS := 8                     # raios por quadro (gotas do leque)
 # duas passadas sobrepostas a ~40 cm/s na distância certa = demão certa; parado 1 s = escorre; a 45 cm = falha.
 const LEQUE_LONGO := 0.50            # tangente do meio-ângulo no comprimento do leque (~27°)
 const LEQUE_CURTO := 0.07            # na espessura (~4°)
-const TAXA := 0.65
+const TAXA := 2.2                    # (18/12) era 0.65: precisava de mais de 6 demãos pra cobrir
 const AMOSTRAS := 1600               # pontos da lataria pra medir a cobertura
 const DESFAZER_MAX := 20             # quantas passadas dá pra desfazer
 const ARQ_CORES := "user://cores_salvas.json"
@@ -96,7 +96,10 @@ func abrir() -> void:
 	m.pessoa.mira_yaw = m.ape_yaw + PI
 	m.pessoa.segurar("")
 	m.pessoa.corpo_visivel(false)       # primeira pessoa: o corpo some (a sombra fica)
+	var t0 := Time.get_ticks_msec()
 	_colisao(true)
+	if OS.has_environment("DROPS_TESTE"):
+		print("pintura: colisao em ", Time.get_ticks_msec() - t0, " ms")
 	_carregar_cores()
 	_montar_tela()
 	_montar_pistola()
@@ -383,7 +386,7 @@ func _pintar(dt: float) -> void:
 		var forca := clampf(pow(0.24 / maxf(dist, 0.05), 2.0), 0.08, 2.5)
 		# bolinha de pelo menos ~2 células: a tinta fica numa "casca" grossa o bastante pra leitura suave do
 		# shader não misturar com as células vazias de dentro/fora da lataria (senão fica manchado)
-		var raio := maxf(0.065, 0.03 + dist * 0.12)
+		var raio := maxf(0.08, 0.035 + dist * 0.16)
 		camada.pintar(m.visual.ponto_no_carro(corpo.get_meta("malha"), hit["position"]), cor, TAXA * dt * forca, raio)
 
 
@@ -719,12 +722,15 @@ func _montar_cores() -> void:
 	painel_cor = PanelContainer.new()
 	painel_cor.add_theme_stylebox_override("panel", _fundo())
 	painel_cor.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	painel_cor.position = Vector2(-430, -260)
+	painel_cor.position = Vector2(-820, -300)
 	hud.add_child(painel_cor)
+	var colunas := HBoxContainer.new()   # (18/12) duas colunas: misturador + paleta | acabamento + suas cores
+	colunas.add_theme_constant_override("separation", 18)
+	painel_cor.add_child(colunas)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	vb.custom_minimum_size = Vector2(380, 0)
-	painel_cor.add_child(vb)
+	colunas.add_child(vb)
 	var tit := Label.new()
 	tit.text = "MISTURADOR DE TINTA"
 	tit.add_theme_font_size_override("font_size", 22)
@@ -755,8 +761,49 @@ func _montar_cores() -> void:
 	g.add_theme_constant_override("h_separation", 6)
 	g.add_theme_constant_override("v_separation", 6)
 	vb.add_child(g)
-	for c in Dados.CORES:
+	for c in Dados.CORES_TINTA:
 		g.add_child(_botao_cor(Color(str(c[1])), str(c[0])))
+	# (18/12) acabamento (vale pro carro todo, na hora) e cor do reflexo do perolizado / camaleão
+	vb = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	vb.custom_minimum_size = Vector2(380, 0)
+	colunas.add_child(vb)
+	var la := Label.new()
+	la.text = "Acabamento"
+	la.add_theme_font_size_override("font_size", 14)
+	vb.add_child(la)
+	var ga := GridContainer.new()
+	ga.columns = 3
+	ga.add_theme_constant_override("h_separation", 6)
+	ga.add_theme_constant_override("v_separation", 6)
+	vb.add_child(ga)
+	_botoes_acab.clear()
+	for o in Dados.ACABAMENTOS_TINTA:
+		var b := _botao(str(o[1]))
+		b.custom_minimum_size = Vector2(0, 36)
+		b.add_theme_font_size_override("font_size", 13)
+		var id: String = o[0]
+		b.pressed.connect(func(): _acabamento(id))
+		ga.add_child(b)
+		_botoes_acab[id] = b
+	_rot_reflexo = Label.new()
+	_rot_reflexo.text = "Cor do reflexo (perolizado / camaleão)"
+	_rot_reflexo.add_theme_font_size_override("font_size", 14)
+	vb.add_child(_rot_reflexo)
+	_grade_reflexo = GridContainer.new()
+	_grade_reflexo.columns = 6
+	_grade_reflexo.add_theme_constant_override("h_separation", 6)
+	_grade_reflexo.add_theme_constant_override("v_separation", 6)
+	vb.add_child(_grade_reflexo)
+	for c2 in Dados.CORES2:
+		var b2 := _botao_cor(Color(str(c2[1])), str(c2[0]))
+		b2.custom_minimum_size = Vector2(52, 28)
+		var hx: String = c2[1]
+		for cn in b2.pressed.get_connections():
+			b2.pressed.disconnect(cn["callable"])
+		b2.pressed.connect(func(): _reflexo(hx))
+		_grade_reflexo.add_child(b2)
+	_marcar_acab()
 	var ls := Label.new()
 	ls.text = "Suas cores"
 	ls.add_theme_font_size_override("font_size", 14)
@@ -781,6 +828,49 @@ func _montar_cores() -> void:
 	var pronto := _botao("PINTAR COM ESSA COR")
 	pronto.pressed.connect(_mostrar_cores.bind(false))
 	vb.add_child(pronto)
+
+
+var _botoes_acab := {}
+var _rot_reflexo: Label
+var _grade_reflexo: GridContainer
+
+func _acabamento(id: String) -> void:
+	if Dados.modo == "historia" and m.historia and not _cobrou:
+		if not m.historia.anotar_pintura(""):
+			return
+		_cobrou = true
+	Dados.mudar("acabamento", id)
+	m.cfg = Dados.cfg()
+	m.visual.atualizar(m.cfg)
+	if m.visual.camada != camada and camada:
+		m.visual.camada = camada   # a tinta da pistola continua no carro
+		m.visual._usar_camada()
+	_marcar_acab()
+
+
+func _reflexo(hx: String) -> void:
+	Dados.mudar("cor2", hx)
+	m.cfg = Dados.cfg()
+	m.visual.atualizar(m.cfg)
+	if m.visual.camada != camada and camada:
+		m.visual.camada = camada
+		m.visual._usar_camada()
+
+
+func _marcar_acab() -> void:
+	var atual := str(Dados.cfg().get("acabamento", "metal"))
+	for id in _botoes_acab:
+		var b: Button = _botoes_acab[id]
+		var s := StyleBoxFlat.new()
+		s.bg_color = Oficina.AMARELO if id == atual else Color(0.12, 0.12, 0.14, 0.95)
+		s.set_corner_radius_all(6)
+		b.add_theme_stylebox_override("normal", s)
+		b.add_theme_stylebox_override("hover", s)
+		b.add_theme_color_override("font_color", Color.BLACK if id == atual else Color.WHITE)
+	var com_reflexo := atual in ["perola", "camaleao"]
+	if _rot_reflexo:
+		_rot_reflexo.visible = com_reflexo
+		_grade_reflexo.visible = com_reflexo
 
 
 func _botao(t: String) -> Button:

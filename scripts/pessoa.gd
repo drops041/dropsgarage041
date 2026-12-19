@@ -269,7 +269,41 @@ static func vestir(mod: Node, visual: Dictionary) -> void:
 			if m0 is StandardMaterial3D:
 				var m: StandardMaterial3D = m0.duplicate()
 				m.albedo_color = cor
+				if n.begins_with("roupa_") and n != "roupa_tenis" and n != "roupa_sola":
+					_tecido(m, n)
 				mi.material_override = m
+
+
+## (18/12) cara de pano: fosco, trama + dobras no relevo, brilho de tecido na beirada, os dois lados aparecem
+## (antes era a cor lisa em cima do corpo e parecia gente pelada pintada)
+static var _relevo_pano: Dictionary = {}
+static func _tecido(m: StandardMaterial3D, n: String) -> void:
+	m.roughness = 0.93
+	m.metallic = 0.0
+	m.metallic_specular = 0.25
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.rim_enabled = true
+	m.rim = 0.35
+	m.rim_tint = 0.65
+	var jeans := n == "roupa_calca" or n == "roupa_bermuda"
+	var k := "jeans" if jeans else "malha"
+	if not _relevo_pano.has(k):
+		var ns := FastNoiseLite.new()
+		ns.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		ns.frequency = 0.012 if jeans else 0.008      # dobras largas, não pelo
+		ns.fractal_octaves = 2
+		var tx := NoiseTexture2D.new()
+		tx.width = 512
+		tx.height = 512
+		tx.seamless = true
+		tx.as_normal_map = true
+		tx.bump_strength = 2.5
+		tx.noise = ns
+		_relevo_pano[k] = tx
+	m.normal_enabled = true
+	m.normal_texture = _relevo_pano[k]
+	m.normal_scale = 0.35 if jeans else 0.3
+	m.uv1_scale = Vector3(2, 2, 1)
 
 
 ## personagem dançando (festinha/encontro): a dança do dançarino passada pro esqueleto dele, já tocando

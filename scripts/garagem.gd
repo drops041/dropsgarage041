@@ -55,6 +55,23 @@ func _ready() -> void:
 			_mudar("som", "trio")
 			print("conta: cobrar abre janela=", _cobrar(func(): print("conta: depois")))
 			get_tree().quit())
+	if OS.has_environment("DROPS_TESTE_RODA"):   # teste: muda a cor da roda e confere a tinta no aro
+		get_tree().create_timer(2.0).timeout.connect(func():
+			var tinta := func() -> Array:
+				var out := []
+				for r in visual.rodas:
+					for mi in (r as Node).find_children("*", "MeshInstance3D", true, false):
+						var m := mi as MeshInstance3D
+						for i in m.mesh.get_surface_count():
+							var o := m.get_surface_override_material(i)
+							if o is ShaderMaterial and (o as ShaderMaterial).get_shader_parameter("tinta") != null:
+								out.append(str((o as ShaderMaterial).get_shader_parameter("tinta")))
+				return out.slice(0, 2)
+			print("roda antes: cfg=", Dados.cfg().get("cor_roda"), " rodas=", visual.rodas.size(), " tinta=", tinta.call(), " modo=", Dados.modo)
+			_mudar("cor_roda", "#d12a2a")
+			await get_tree().process_frame
+			print("roda depois: cfg=", Dados.cfg().get("cor_roda"), " rodas=", visual.rodas.size(), " tinta=", tinta.call())
+			get_tree().quit())
 	if OS.has_environment("DROPS_CAM"):   # testes: "pitch,dist"
 		pitch = float(OS.get_environment("DROPS_CAM").get_slice(",", 0))
 		dist = float(OS.get_environment("DROPS_CAM").get_slice(",", 1))
@@ -1111,7 +1128,7 @@ func _montar_aba() -> void:
 			_linha("Recuo traseiro", "recuo_tras", 0.5, -6.0, 8.0, c, "%.1f cm", "rodas de trás: + = pra dentro, − = pra fora")
 		"pintura":
 			_titulo("Cor")
-			_cores(Dados.CORES, "cor", str(c["cor"]))
+			_cores(Dados.CORES_TINTA, "cor", str(c["cor"]))
 			_titulo("Acabamento")
 			_opcoes(Dados.ACABAMENTOS, "acabamento", str(c.get("acabamento", "metal")), 3)
 			if c.get("acabamento", "") in ["perola", "camaleao"]:

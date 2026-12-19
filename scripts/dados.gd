@@ -4,8 +4,24 @@ extends Node
 const CORES := [["Branco", "#f1f0ec"], ["Prata", "#b9bdc2"], ["Preto", "#111214"], ["Cinza Quartzo", "#58625f"],
 	["Azul Petróleo", "#3b6470"], ["Azul Marinho", "#1b2a48"], ["Vermelho", "#b5121b"], ["Amarelo Drops", "#ffcf00"],
 	["Verde Limão", "#76cc2a"], ["Roxo", "#5a2a88"], ["Laranja", "#e8641c"], ["Rosa", "#e45a9c"]]
-const CORES2 := [["Roxo", "#c99cf0"], ["Azul", "#6ea6ff"], ["Verde", "#5ff0b0"], ["Rosa", "#ff7ad1"], ["Dourado", "#f0c45a"], ["Ciano", "#2be7ff"]]
+## (18/12) paleta grande da pistola de pintura (as do menu antigo + as de oficina de verdade)
+const CORES_TINTA := [["Branco", "#f1f0ec"], ["Branco Gelo", "#e6e8e8"], ["Branco Pérola", "#f4efe6"], ["Prata", "#b9bdc2"],
+	["Cinza Platinum", "#8e9399"], ["Cinza Quartzo", "#58625f"], ["Grafite", "#3a3d42"], ["Preto", "#111214"],
+	["Vermelho", "#b5121b"], ["Vermelho Ferrari", "#d40000"], ["Vinho", "#5c0f1e"], ["Laranja", "#e8641c"],
+	["Amarelo Drops", "#ffcf00"], ["Amarelo Ouro", "#d9a400"], ["Verde Limão", "#76cc2a"], ["Verde Militar", "#4b5a35"],
+	["Verde Água", "#3fbfa0"], ["Verde Escuro", "#15402b"], ["Azul Bebê", "#8fc3ea"], ["Azul Royal", "#1f4fd1"],
+	["Azul Petróleo", "#3b6470"], ["Azul Marinho", "#1b2a48"], ["Roxo", "#5a2a88"], ["Lilás", "#a98bd6"],
+	["Rosa", "#e45a9c"], ["Rosa Bebê", "#f2b6cf"], ["Pink", "#ff2f92"], ["Bege", "#cdb894"],
+	["Marrom", "#5a3b25"], ["Bronze", "#8a5a2b"], ["Cobre", "#b0643a"], ["Champanhe", "#d8c59e"]]
+## acabamento da tinta: [id, nome, cor do reflexo padrão]
+const ACABAMENTOS_TINTA := [["metal", "Metálico"], ["brilho", "Sólido (brilho)"], ["perola", "Perolizado"],
+	["camaleao", "Camaleão"], ["fosco", "Fosco"], ["cromado", "Cromado"]]
+const CORES2 := [["Roxo", "#c99cf0"], ["Azul", "#6ea6ff"], ["Verde", "#5ff0b0"], ["Rosa", "#ff7ad1"], ["Dourado", "#f0c45a"], ["Ciano", "#2be7ff"],
+	["Vermelho", "#ff4a4a"], ["Laranja", "#ff9a3c"], ["Prata", "#e8ecf2"], ["Pérola Rosa", "#ffc2e2"], ["Verde-Roxo", "#7dffb5"], ["Lilás", "#d8b8ff"]]
 const ACABAMENTOS := [["metal", "Metálico"], ["brilho", "Brilho"], ["perola", "Pérola"], ["fosco", "Fosco"], ["camaleao", "Camaleão"], ["cromado", "Cromado"]]
+const CORES_INTERIOR := [["Preto", "#1a1a1c"], ["Grafite", "#3c3e42"], ["Cinza", "#7a7d82"], ["Bege", "#cdb894"],
+	["Caramelo", "#a8682f"], ["Marrom", "#5a3b25"], ["Vermelho", "#a3161d"], ["Vinho", "#561020"], ["Branco", "#ecebe6"],
+	["Azul", "#22427a"], ["Roxo", "#5a2a88"], ["Rosa", "#d95b97"]]
 const CORES_RODA := [["Prata", "#c9ccd1"], ["Grafite", "#4a4d52"], ["Preto fosco", "#16171a"], ["Branco fosco", "#f2f2ef"],
 	["Dourado", "#c9a14a"], ["Bronze", "#7a5a36"], ["Roxo", "#7650cf"], ["Vermelho", "#b5121b"], ["Azul", "#2f64d8"]]
 const NEONS := {"off": "", "roxo": "#9b4dff", "azul": "#2b8cff", "ciano": "#2be7ff", "verde": "#3dff7a", "rosa": "#ff3bd4", "vermelho": "#ff2a3a", "amarelo": "#ffd400"}

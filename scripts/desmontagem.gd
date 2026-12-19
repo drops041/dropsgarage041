@@ -14,6 +14,7 @@ const COMPRIMENTO := 2.5
 const ALTURA_BARRA := 1.05
 const DIST_PECA := 0.95          # quão perto da BEIRADA da peça a pessoa precisa estar (antes era do meio: porta grande não dava)
 const DIST_CAVALETE := 1.7       # quão perto do cavalete
+const DIST_COLOCAR := 1.6        # (18/12) com a peça na mão o COLOCAR aparece de mais longe (antes era o mesmo 0.95 e o povo não achava)
 const T_VOO := 0.35              # segundos da peça indo da mão pro lugar (e vice-versa)
 const T_GESTO := 0.85            # o gesto de pegar/soltar
 
@@ -98,7 +99,7 @@ func acao(p: Vector3) -> String:
 		_alvo = carregando
 		if no_cavalete:
 			return "GUARDAR " + v.nome_peca(carregando)
-		if _pode() and v.pecas.has(carregando) and _dist_peca(p, carregando) < DIST_PECA:
+		if _pode() and v.pecas.has(carregando) and _dist_peca(p, carregando) < DIST_COLOCAR:
 			return "COLOCAR " + v.nome_peca(carregando)
 		return ""
 	# tirar do carro
@@ -323,6 +324,87 @@ func fazer(a: String) -> void:
 			_reorganizar())
 
 
+## (18/12) botão COLOCAR do painel do carro: o boneco busca a peça (no cavalete ou já na mão), anda sozinho até
+## o lugar dela e monta. É o jeito garantido de pôr de volta, sem precisar achar o ponto exato.
+func tem_fora(id: String) -> bool:
+	return carregando == id or _holders.has(id)
+
+
+func colocar_direto(id: String) -> void:
+	var v: CarroVisual = m.visual
+	if v == null or not v.pecas.has(id) or v.tem_peca(id) or m.pessoa == null or m.pessoa.ocupado() or not _pode():
+		return
+	if carregando != "" and carregando != id:
+		guardar_ja()   # outra peça na mão: vai pro cavalete antes
+	if carregando == id:
+		_ir_montar(v, id)
+		return
+	if not _holders.has(id) or _voando_id(id):
+		return
+	var h: Node3D = _holders[id]
+	var cav: Vector3 = (get_parent() as Node3D).global_transform * CAVALETE
+	var ida: Vector3 = (get_parent() as Node3D).global_transform * (CAVALETE + Vector3(0.3, 0, -1.1))
+	ida.y = m.pessoa.global_position.y
+	m.pessoa.trabalhar(ida, cav, "PickUp_Table", T_GESTO, func():
+		if m.visual != v or not is_instance_valid(h) or _holders.get(id) != h or carregando != "":
+			return
+		carregando = id
+		_holders.erase(id)
+		_segurar(h)
+		_som()
+		_reorganizar()
+		_ir_montar(v, id))
+
+
+## (18/12) menu PEÇAS do elevador: tira sem precisar achar o ponto (o boneco vai sozinho até a dobradiça)
+func tirar_direto(id: String) -> void:
+	var v: CarroVisual = m.visual
+	if v == null or not v.tem_peca(id) or m.pessoa == null or m.pessoa.ocupado() or not _pode():
+		if not _pode():
+			m.toast("DESCE O ELEVADOR PRA TIRAR AS PEÇAS", 2.0)
+		return
+	if carregando != "":
+		guardar_ja()
+	_alvo = id
+	fazer("TIRAR " + v.nome_peca(id))
+
+
+## leva a peça da mão até o cavalete e guarda
+func guardar_direto() -> void:
+	if carregando == "" or m.pessoa == null or m.pessoa.ocupado():
+		return
+	var id := carregando
+	var cav: Vector3 = (get_parent() as Node3D).global_transform * CAVALETE
+	var ida: Vector3 = (get_parent() as Node3D).global_transform * (CAVALETE + Vector3(0.3, 0, -1.1))
+	ida.y = m.pessoa.global_position.y
+	m.pessoa.trabalhar(ida, cav, "Carry_Idle", 0.05, func():
+		if carregando != id:
+			return
+		_alvo = id
+		fazer("GUARDAR " + (m.visual as CarroVisual).nome_peca(id)))
+
+
+## anda até o lugar da peça com ela na mão e coloca
+func _ir_montar(v: CarroVisual, id: String) -> void:
+	var c := v.centro_peca(id)
+	var cl := v.global_transform.affine_inverse() * c
+	var fora: Vector3
+	if id == "PCA":
+		fora = v.global_basis.z
+	elif id == "PTR":
+		fora = -v.global_basis.z
+	else:
+		fora = v.global_basis.x * signf(cl.x)
+	fora.y = 0.0
+	var onde := c + fora.normalized() * (1.0 if id in ["PCA", "PTR"] else 0.75)
+	onde.y = m.pessoa.global_position.y
+	m.pessoa.trabalhar(onde, c, "Carry_Idle", 0.05, func():
+		if m.visual != v or carregando != id:
+			return
+		_alvo = id
+		fazer("COLOCAR " + v.nome_peca(id)))
+
+
 # ======================================================================= peça na mão
 ## a peça vai pra frente do peito do boneco e gira junto com ele
 func _segurar(h: Node3D) -> void:
@@ -505,6 +587,8 @@ func _sincronizar() -> void:
 			h.global_transform = _lugar(h, i)
 			_holders[str(id)] = h
 		i += 1
+	if not _holders.is_empty():
+		m._montar_partes_ui()   # aparece o botão COLOCAR das peças que estão no cavalete
 
 
 ## (conserto) confere se o cavalete, a mão e o carro batem com o que está salvo, e arruma sozinho.

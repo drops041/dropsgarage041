@@ -617,6 +617,7 @@ func atualizar(cfg: Dictionary) -> void:
 		m.albedo_texture = _brilho()
 		neon_chao.material_override = m
 	_som()
+	_aplicar_interior()
 	if Acessorios.LIGADO:
 		Acessorios.montar(self)   # body kit e acessórios (lip, saias, aerofólio, santo antônio, capota, rack)
 
@@ -651,8 +652,19 @@ func nova_roda(lado: float, i: int = -1, frente := true) -> Node3D:
 		if lado < 0:
 			aro.rotation.y = PI
 		_cor_aro(aro)
+		aro.set_meta("aro", true)
 		gira.add_child(aro)
 	return r
+
+
+## (18/12) pinta de novo os aros já montados (rodas do carro no jogo, que não são refeitas no atualizar)
+func recolorir_rodas(lista: Array) -> void:
+	for r in lista:
+		if not is_instance_valid(r):
+			continue
+		for n in (r as Node).find_children("*", "Node3D", true, false):
+			if n.has_meta("aro"):
+				_cor_aro(n)
 
 
 func _cor_aro(aro: Node) -> void:
@@ -709,6 +721,86 @@ func _cor_aro(aro: Node) -> void:
 				m.set_surface_override_material(i, rm)
 			else:
 				m.set_surface_override_material(i, raio_m)
+
+
+## (18/12) INTERIOR: bancos, painel, forros, volante e carpete pintados de outra cor (c["cor_interior"], "" = original).
+## O que é interior se descobre pela posição (dentro da cabine, entre os eixos e abaixo do teto), não pelo nome
+## do material, que muda de modelo pra modelo. Lataria, vidro, luz e cromo ficam de fora.
+var _interior: Array = []      # [MeshInstance3D, superfície, material de antes]
+var _interior_pronto := false
+var _mat_interior: ShaderMaterial
+
+func superficies_interior() -> Array:
+	if _interior_pronto or modelo == null:
+		return _interior
+	var cx := caixa_lataria()
+	if cx.size.x < 0.5:
+		return _interior   # lataria ainda não medida: tenta de novo depois
+	_interior_pronto = true
+	var aF := float(d["axF"])
+	var aR := float(d["axR"])
+	var s := signf(aF - aR)
+	var z_frente := aF - s * 0.55
+	var z_tras := aR - s * 0.45
+	var zmin := minf(z_frente, z_tras)
+	var zmax := maxf(z_frente, z_tras)
+	var xmax := cx.size.x * 0.5 - 0.06
+	var ymin := cx.position.y + 0.1
+	var ymax := cx.position.y + cx.size.y * 0.78
+	for n in modelo.find_children("*", "MeshInstance3D", true, false):
+		var mm := n as MeshInstance3D
+		if mm.mesh == null:
+			continue
+		var t := _ate_corpo(mm)
+		for i in mm.mesh.get_surface_count():
+			var o := mm.get_surface_override_material(i)
+			if o is ShaderMaterial and (o as ShaderMaterial).shader == mat_pintura.shader:
+				continue
+			var base := mm.mesh.surface_get_material(i)
+			var cl := classe_material(base, mm.name)
+			if cl in ["pintura", "vidro", "lanterna", "farol", "cromo", "pneu", "aro", "mascara", "refletor", "refletor_tras", "lente", "pisca", "re"]:
+				continue
+			if o is ShaderMaterial and cl != "interior":
+				continue   # já tem um efeito próprio (plástico do para-choque, etc.)
+			var nm := (base.resource_name if base else "").to_lower()
+			if "carpet" in nm or "carpete" in nm or "tapete" in nm or "floor" in nm or "seatbelt" in nm:
+				continue   # carpete do chão e cinto ficam como vieram
+			var vs: PackedVector3Array = mm.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			if vs.size() < 12:
+				continue
+			var passo := maxi(1, vs.size() / 300)
+			var dentro := 0
+			var total := 0
+			for k in range(0, vs.size(), passo):
+				var p := t * vs[k]
+				total += 1
+				if absf(p.x) < xmax and p.y > ymin and p.y < ymax and p.z > zmin and p.z < zmax:
+					dentro += 1
+			if total > 0 and (float(dentro) / total > 0.85 or (cl == "interior" and float(dentro) / total > 0.5)):
+				_interior.append([mm, i, o])
+	return _interior
+
+
+func _aplicar_interior() -> void:
+	var hx := str(c.get("cor_interior", ""))
+	if hx == "" and not _interior_pronto:
+		return   # nunca mexeu: nem procura
+	for it in superficies_interior():
+		var mm: MeshInstance3D = it[0]
+		if not is_instance_valid(mm):
+			continue
+		var i: int = it[1]
+		if hx == "":
+			mm.set_surface_override_material(i, it[2])
+			continue
+		var base := mm.mesh.surface_get_material(i)
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://scripts/shaders/interior.gdshader")
+		sm.set_shader_parameter("cor", Color(hx))
+		if base is BaseMaterial3D and (base as BaseMaterial3D).albedo_texture:
+			sm.set_shader_parameter("tex", (base as BaseMaterial3D).albedo_texture)
+			sm.set_shader_parameter("tem_tex", true)
+		mm.set_surface_override_material(i, sm)
 
 
 ## pneu em forma de anel (lado arredondado), eixo em X

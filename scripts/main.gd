@@ -1844,6 +1844,22 @@ func _estilo_ar() -> void:
 func _montar_partes_ui() -> void:
 	for n in partes_box.get_children():
 		n.queue_free()
+	# (18/12) peça tirada na oficina: botão COLOCAR (o boneco busca no cavalete e monta sozinho)
+	if oficina and oficina.desm:
+		for id in visual.pecas:
+			if visual.tem_peca(id) or not oficina.desm.tem_fora(id):
+				continue
+			var bc := Button.new()
+			bc.text = "COLOCAR " + visual.nome_peca(id)
+			bc.focus_mode = Control.FOCUS_NONE
+			bc.custom_minimum_size = Vector2(0, 56)
+			bc.add_theme_font_size_override("font_size", 18)
+			var nc := _estilo(Color(0.1, 0.32, 0.12, 0.75), Color(0.6, 1, 0.6, 0.6))
+			bc.add_theme_stylebox_override("normal", nc)
+			bc.add_theme_stylebox_override("hover", nc)
+			var pid: String = id
+			bc.pressed.connect(func(): oficina.desm.colocar_direto(pid))
+			partes_box.add_child(bc)
 	for k in visual.partes:
 		if visual.parte_fora(k):
 			continue   # (fase 2) peça tirada na oficina: não tem o que abrir
@@ -2492,6 +2508,41 @@ func _teste14() -> void:
 		_cam_t.look_at(mapa.drops_ponto(para))
 	var ir := func(local: Vector3) -> void:
 		pessoa.global_position = mapa.drops_ponto(local) + Vector3.UP * 0.1
+	if OS.has_environment("DROPS_T14_BOTAO") and _f > 400:
+		match _f:
+			401:
+				print("t14b barra: visivel ", oficina.barra_elev.visible if oficina.barra_elev else null, " no elevador ", oficina.carro_no_elevador(), " dist ", pessoa.global_position.distance_to(oficina._centro_carro()))
+				oficina.desm.guardar_ja()
+				oficina._barra_clique("interior")
+				print("t14b interior: painel ", oficina.painel_pintura.visible, " titulo ", oficina._tit_painel.text, " itens ", oficina._conteudo.get_child_count())
+				oficina._mudar("cor_interior", "#a3161d")
+				print("t14b interior: superficies ", visual.superficies_interior().size(), " cfg ", Dados.cfg().get("cor_interior"))
+				for sec in ["rodas", "funilaria", "pecas", "pintura"]:
+					oficina.abrir_pintura(sec)
+					await get_tree().process_frame
+					print("t14b secao ", sec, ": ", oficina._tit_painel.text, " itens ", oficina._conteudo.get_child_count(), " pistola ", oficina._btn_pistola.visible)
+				oficina.fechar_pintura()
+				oficina._mudar("cor_interior", "")
+			405:
+				oficina.desm.guardar_ja()
+				_montar_partes_ui()
+				print("t14b botoes ", partes_box.get_children().map(func(b): return b.text), " holders ", oficina.desm._holders.keys())
+			410:
+				oficina._mudar("cor_roda", "#d12a2a")
+				var tt := []
+				for mi in (rodas_vis[0] as Node).find_children("*", "MeshInstance3D", true, false):
+					for si in (mi as MeshInstance3D).mesh.get_surface_count():
+						var o = (mi as MeshInstance3D).get_surface_override_material(si)
+						if o is ShaderMaterial and o.get_shader_parameter("tinta") != null:
+							tt.append(str(o.get_shader_parameter("tinta")))
+				print("t14b roda tinta ", tt.slice(0, 2))
+			420:
+				oficina.desm.colocar_direto("PFL")
+			440, 520, 600, 680, 760:
+				print("t14b ", _f, " carreg '", oficina.desm.carregando, "' ocupado ", pessoa.ocupado(), " porta ", visual.tem_peca("PFL"), " sem ", Dados.cfg().get("sem_pecas"))
+			780:
+				get_tree().quit()
+		return
 	match _f:
 		5:
 			intro = 0.0
@@ -2533,29 +2584,46 @@ func _teste14() -> void:
 			var h: Node3D = oficina.desm._na_mao
 			print("t14 carregando ", oficina.desm.carregando, " anim ", pessoa.atual, " sem ", Dados.cfg().get("sem_pecas"),
 				" peça ", (h.global_position - pessoa.global_position) if h else Vector3.INF, " pai ", h.get_parent().name if h else "-", " vis ", h.is_visible_in_tree() if h else false)
-			ir.call(Oficina.ELEV * 0.0 + Desmontagem.CAVALETE + Vector3(0.3, 0, -1.1))
+			if OS.has_environment("DROPS_T14_DIRETO"):   # põe de volta direto, sem passar no cavalete
+				var c: Vector3 = visual.centro_peca("PFL")
+				var lado: Vector3 = (c - carro.global_position)
+				lado.y = 0.0
+				pessoa.global_position = c + lado.normalized() * 0.7
+				pessoa.global_position.y = mapa.drops_ponto(Vector3.ZERO).y + 0.1
+			else:
+				ir.call(Oficina.ELEV * 0.0 + Desmontagem.CAVALETE + Vector3(0.3, 0, -1.1))
+		405, 410, 414:
+			if OS.has_environment("DROPS_T14_DIRETO"):
+				print("t14d acao ", oficina._acao, " dist ", oficina.desm._dist_peca(pessoa.global_position, "PFL"), " pode ", oficina.desm._pode(),
+					" ocupado ", pessoa.ocupado(), " of.seg '", oficina.segurando, "' alvo ", oficina.desm._alvo, " carreg ", oficina.desm.carregando,
+					" tem ", visual.tem_peca("PFL"), " pessoa ", pessoa.global_position, " centro ", visual.centro_peca("PFL"))
 		415:
 			print("t14 acao cavalete: ", oficina._acao)
 			oficina.interagir()
 		440:
 			cam.call(Desmontagem.CAVALETE + Vector3(1.8, 1.7, -2.6), Desmontagem.CAVALETE + Vector3(0, 0.7, 0))
-		455:
+		485:
 			foto.call("2_cavalete")
 			print("t14 holders ", oficina.desm._holders.keys(), " carregando '", oficina.desm.carregando, "'")
-		465:
-			print("t14 acao pegar: ", oficina._acao)
+		495:
+			print("t14 acao pegar: ", oficina._acao, " ocupado ", pessoa.ocupado(), " rack ", oficina._alvo_rack, " desm alvo ", oficina.desm._alvo)
 			oficina.interagir()
-		520:
+		560:
 			print("t14 carregando de novo ", oficina.desm.carregando)
 			var c: Vector3 = visual.centro_peca("PFL")
 			var lado: Vector3 = (c - carro.global_position)
 			lado.y = 0.0
 			pessoa.global_position = c + lado.normalized() * 0.6
 			pessoa.global_position.y = mapa.drops_ponto(Vector3.ZERO).y + 0.1
-		535:
+		580:
 			print("t14 acao colocar: ", oficina._acao)
 			oficina.interagir()
-		600:
+		660:
+			if OS.has_environment("DROPS_T14_BOTAO"):   # tira de novo, guarda e usa o botão COLOCAR
+				print("t14b tirando de novo: ", oficina._acao)
+		600, 615, 630, 700:
+			print("t14 depois ", _f, ": porta ", visual.tem_peca("PFL"), " voando ", oficina.desm._voando.size(), " ocupado ", pessoa.ocupado(), " anim ", pessoa.atual, " vis pivo ", (visual.pecas["PFL"] as Node3D).visible)
+		650:
 			print("t14 fim: sem ", Dados.cfg().get("sem_pecas"), " porta ", visual.tem_peca("PFL"), " carregando '", oficina.desm.carregando, "'")
 			oficina._alvo_pintura = ""
 			oficina._mudar("cor", "#d12a6b")

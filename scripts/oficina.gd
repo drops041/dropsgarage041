@@ -509,8 +509,11 @@ func na_cabine(p: Vector3) -> bool:
 
 func _process(dt: float) -> void:
 	if m.carro == null:
+		if barra_elev:
+			barra_elev.visible = false
 		return
 	_mover_elevador(dt)
+	_atualizar_barra()
 	if pintando or (mao and mao.ativo) or (laje and (laje.sinuca.ativo or laje.subindo)):
 		_acao = ""
 		_mostrar_botao()
@@ -848,9 +851,12 @@ func _conferir_jogo_incompleto() -> void:
 
 
 # ======================================================================= pintura
-func abrir_pintura() -> void:
+func abrir_pintura(secao := "pintura") -> void:
 	if m.carro == null:
 		return
+	_secao = secao
+	if desm and desm.carregando != "" and secao != "pecas":
+		desm.guardar_ja()   # peça na mão vai pro cavalete antes de abrir o menu
 	if m.pessoa.global_position.distance_to(m.carro.global_position) > 30.0:
 		m.toast("TRAZ O CARRO PRA OFICINA PRA PINTAR", 2.2)
 		return
@@ -862,6 +868,8 @@ func abrir_pintura() -> void:
 	if painel_pintura == null:
 		_montar_painel()
 	painel_pintura.visible = true
+	_tit_painel.text = str(SECOES.get(_secao, ["CABINE DE PINTURA"])[0])
+	_btn_pistola.visible = _secao == "pintura"
 	_encher_painel()
 	m.pe_botoes.visible = false
 	m.stick.visible = false
@@ -896,6 +904,7 @@ func _montar_painel() -> void:
 	tit.add_theme_font_size_override("font_size", 28)
 	tit.add_theme_color_override("font_color", AMARELO)
 	v.add_child(tit)
+	_tit_painel = tit
 	var rol := ScrollContainer.new()
 	rol.custom_minimum_size = Vector2(420, 430)
 	rol.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -911,6 +920,7 @@ func _montar_painel() -> void:
 	na_mao.add_theme_font_size_override("font_size", 18)
 	na_mao.pressed.connect(func(): fechar_pintura(); mao.abrir())
 	v.add_child(na_mao)
+	_btn_pistola = na_mao
 	var pronto := Button.new()
 	pronto.text = "PRONTO"
 	pronto.focus_mode = Control.FOCUS_NONE
@@ -942,6 +952,19 @@ func _encher_painel() -> void:
 	for n in _conteudo.get_children():
 		n.queue_free()
 	var c := Dados.cfg()
+	match _secao:
+		"rodas":
+			_encher_rodas(c)
+			return
+		"interior":
+			_encher_interior(c)
+			return
+		"funilaria":
+			_encher_funilaria()
+			return
+		"pecas":
+			_encher_pecas()
+			return
 	# (fase 2) o que pintar: o carro todo ou uma peça só (porta de outra cor, capô...)
 	var v: CarroVisual = m.visual
 	var ids := []
@@ -978,7 +1001,7 @@ func _encher_painel() -> void:
 	_servico(v)
 	if _alvo_pintura != "":
 		_titulo("Cor: " + v.nome_peca(_alvo_pintura).to_lower())
-		_cores(Dados.CORES, "peca:" + _alvo_pintura, str(cp.get(_alvo_pintura, c["cor"])))
+		_cores(Dados.CORES_TINTA, "peca:" + _alvo_pintura, str(cp.get(_alvo_pintura, c["cor"])))
 		var igual := Button.new()
 		igual.text = "IGUAL AO RESTO DO CARRO"
 		igual.focus_mode = Control.FOCUS_NONE
@@ -988,7 +1011,7 @@ func _encher_painel() -> void:
 		_conteudo.add_child(igual)
 		return   # acabamento é do carro todo: aparece só no "CARRO TODO"
 	_titulo("Cor")
-	_cores(Dados.CORES, "cor", str(c["cor"]))
+	_cores(Dados.CORES_TINTA, "cor", str(c["cor"]))
 	_titulo("Acabamento")
 	var g := GridContainer.new()
 	g.columns = 3
@@ -1012,6 +1035,196 @@ func _encher_painel() -> void:
 	if c.get("acabamento", "") in ["perola", "camaleao"]:
 		_titulo("Cor do reflexo")
 		_cores(Dados.CORES2, "cor2", str(c.get("cor2", "")))
+
+
+# ======================================================================= (18/12) menu do elevador (tipo CSR2)
+## carro em cima do elevador e você do lado dele: aparece uma barra embaixo pra escolher o que fazer
+const SECOES := {"pintura": ["CORES E ACABAMENTO"], "rodas": ["RODAS"], "interior": ["INTERIOR"],
+	"funilaria": ["FUNILARIA"], "pecas": ["PEÇAS (PORTAS, CAPÔ, TAMPA)"]}
+var _secao := "pintura"
+var _tit_painel: Label
+var _btn_pistola: Button
+var barra_elev: PanelContainer
+var _btn_elev: Button
+
+func _montar_barra() -> void:
+	barra_elev = PanelContainer.new()
+	var e := StyleBoxFlat.new()
+	e.bg_color = Color(0.03, 0.03, 0.05, 0.86)
+	e.border_color = AMARELO
+	e.border_width_top = 3
+	e.set_corner_radius_all(12)
+	e.content_margin_left = 10
+	e.content_margin_right = 10
+	e.content_margin_top = 8
+	e.content_margin_bottom = 8
+	barra_elev.add_theme_stylebox_override("panel", e)
+	m.hud.add_child(barra_elev)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	barra_elev.add_child(hb)
+	var itens := [["pistola", "PINTAR\nNA MÃO"], ["pintura", "CORES E\nACABAMENTO"], ["rodas", "RODAS"], ["interior", "INTERIOR"],
+		["funilaria", "FUNILARIA"], ["pecas", "PEÇAS"], ["elevador", "SUBIR\nELEVADOR"]]
+	for it in itens:
+		var b := Button.new()
+		b.text = it[1]
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(112, 64)
+		b.add_theme_font_size_override("font_size", 15)
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.11, 0.11, 0.13, 0.95)
+		s.border_color = Color(1, 1, 1, 0.18)
+		s.set_border_width_all(1)
+		s.set_corner_radius_all(8)
+		var sh: StyleBoxFlat = s.duplicate()
+		sh.bg_color = Color(0.2, 0.18, 0.05, 0.95)
+		sh.border_color = AMARELO
+		b.add_theme_stylebox_override("normal", s)
+		b.add_theme_stylebox_override("hover", sh)
+		b.add_theme_stylebox_override("pressed", sh)
+		b.add_theme_color_override("font_hover_color", AMARELO)
+		var id: String = it[0]
+		b.pressed.connect(func(): _barra_clique(id))
+		hb.add_child(b)
+		if id == "elevador":
+			_btn_elev = b
+	barra_elev.visible = false
+
+
+func _barra_clique(id: String) -> void:
+	if m.pessoa and m.pessoa.ocupado():
+		return
+	match id:
+		"pistola":
+			if desm and desm.carregando != "":
+				desm.guardar_ja()
+			mao.abrir()
+		"elevador":
+			_alternar_elevador()
+		_:
+			abrir_pintura(id)
+
+
+func _atualizar_barra() -> void:
+	if barra_elev == null:
+		_montar_barra()
+	var ver: bool = m.pe and m.pessoa != null and carro_no_elevador() and not pintando and not (mao and mao.ativo) \
+		and not (laje and (laje.sinuca.ativo or laje.subindo)) and segurando == "" \
+		and m.pessoa.global_position.distance_to(_centro_carro()) < 5.5
+	if ver != barra_elev.visible:
+		barra_elev.visible = ver
+	if not ver:
+		return
+	_btn_elev.text = "DESCER\nELEVADOR" if carro_alto else "SUBIR\nELEVADOR"
+	_btn_elev.disabled = subindo != 0
+	# embaixo, no meio-esquerda (o canto direito é dos botões de ação / entrar no carro)
+	var t: Vector2 = m.get_viewport().get_visible_rect().size
+	var mg: float = 18.0 + m._margem_segura()
+	barra_elev.reset_size()
+	var x := maxf(mg, (t.x - barra_elev.size.x) * 0.5 - 140.0)
+	barra_elev.position = Vector2(x, t.y - mg - barra_elev.size.y)
+
+
+func _encher_rodas(c: Dictionary) -> void:
+	_titulo("Cor das rodas")
+	_cores(Dados.CORES_RODA + [["Rosa", "#e45a9c"], ["Verde Limão", "#76cc2a"], ["Amarelo", "#ffcf00"]], "cor_roda", str(c.get("cor_roda", "")))
+	var gb := GridContainer.new()
+	gb.columns = 2
+	gb.add_theme_constant_override("h_separation", 8)
+	_conteudo.add_child(gb)
+	for o in [["polida", "BORDA POLIDA"], ["cor", "BORDA DA COR DA RODA"]]:
+		var bb := Button.new()
+		bb.text = o[1]
+		bb.focus_mode = Control.FOCUS_NONE
+		bb.custom_minimum_size = Vector2(0, 46)
+		bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bb.add_theme_font_size_override("font_size", 15)
+		var mb: bool = o[0] == str(c.get("borda", "polida"))
+		var sb: StyleBoxFlat = m._estilo(AMARELO if mb else Color(0.1, 0.1, 0.12, 0.9), AMARELO if mb else Color(1, 1, 1, 0.25))
+		bb.add_theme_stylebox_override("normal", sb)
+		bb.add_theme_stylebox_override("hover", sb)
+		bb.add_theme_color_override("font_color", Color.BLACK if mb else Color.WHITE)
+		bb.pressed.connect(_mudar.bind("borda", o[0]))
+		gb.add_child(bb)
+	var dica := Label.new()
+	dica.text = "Trocar o jogo de rodas: suba o carro no elevador, pegue as rodas na parede preta e instale uma por uma."
+	dica.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dica.add_theme_font_size_override("font_size", 14)
+	dica.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8))
+	_conteudo.add_child(dica)
+
+
+func _encher_interior(c: Dictionary) -> void:
+	_titulo("Cor do interior (bancos, painel, forros e volante)")
+	_cores(Dados.CORES_INTERIOR, "cor_interior", str(c.get("cor_interior", "")))
+	var orig := Button.new()
+	orig.text = "ORIGINAL DO CARRO"
+	orig.focus_mode = Control.FOCUS_NONE
+	orig.custom_minimum_size = Vector2(0, 46)
+	orig.add_theme_font_size_override("font_size", 16)
+	orig.pressed.connect(_mudar.bind("cor_interior", ""))
+	_conteudo.add_child(orig)
+	var dica := Label.new()
+	dica.text = "Dica: tire as portas (PEÇAS) pra ver melhor o interior."
+	dica.add_theme_font_size_override("font_size", 14)
+	dica.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8))
+	_conteudo.add_child(dica)
+
+
+func _encher_funilaria() -> void:
+	_alvo_pintura = ""
+	var antes := _conteudo.get_child_count()
+	_servico(m.visual)
+	if _conteudo.get_child_count() == antes:
+		var ok := Label.new()
+		ok.text = "Lataria em dia: sem sujeira, ferrugem nem amassado."
+		ok.add_theme_font_size_override("font_size", 17)
+		_conteudo.add_child(ok)
+
+
+func _encher_pecas() -> void:
+	var v: CarroVisual = m.visual
+	if v.pecas.is_empty():
+		var nada := Label.new()
+		nada.text = "Esse carro não tem peças pra tirar."
+		_conteudo.add_child(nada)
+		return
+	_titulo("Tirar e colocar")
+	for id in v.pecas:
+		var linha := HBoxContainer.new()
+		linha.add_theme_constant_override("separation", 8)
+		_conteudo.add_child(linha)
+		var lb := Label.new()
+		lb.text = v.nome_peca(id)
+		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lb.add_theme_font_size_override("font_size", 15)
+		linha.add_child(lb)
+		var acoes := []
+		if v.tem_peca(id):
+			acoes.append(["TIRAR", func(): fechar_pintura(); desm.tirar_direto(id)])
+		elif desm.carregando == id:
+			acoes.append(["COLOCAR", func(): fechar_pintura(); desm.colocar_direto(id)])
+			acoes.append(["GUARDAR", func(): fechar_pintura(); desm.guardar_direto()])
+		elif desm.tem_fora(id):
+			acoes.append(["COLOCAR", func(): fechar_pintura(); desm.colocar_direto(id)])
+		for a in acoes:
+			var b := Button.new()
+			b.text = a[0]
+			b.focus_mode = Control.FOCUS_NONE
+			b.custom_minimum_size = Vector2(110, 42)
+			b.add_theme_font_size_override("font_size", 15)
+			var sb: StyleBoxFlat = m._estilo(AMARELO, AMARELO)
+			b.add_theme_stylebox_override("normal", sb)
+			b.add_theme_stylebox_override("hover", sb)
+			b.add_theme_color_override("font_color", Color.BLACK)
+			b.pressed.connect(a[1])
+			linha.add_child(b)
+	var dica := Label.new()
+	dica.text = "O boneco vai sozinho: solta os parafusos, tira a peça e você leva pro cavalete (ou aperta GUARDAR)."
+	dica.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dica.add_theme_font_size_override("font_size", 14)
+	dica.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8))
+	_conteudo.add_child(dica)
 
 
 ## (fase 2) serviço de funilaria antes da tinta: lavar, lixar a ferrugem, desamassar (do carro todo ou de uma peça)
@@ -1214,7 +1427,7 @@ func _mudar(chave: String, valor) -> void:
 			_mudar(c2, v2)
 			_pintando_ja = false
 			m.toast("PINTADO!", 1.2)
-		m.pessoa.trabalhar(posto[0], posto[1], "Idle_Torch", 4.5, fim, prog, "pistola", cor_tinta)   # braço esticado com a pistola, varrendo
+		m.pessoa.trabalhar(posto[0], posto[1], "Idle_Torch", 2.5, fim, prog, "pistola", cor_tinta)   # (18/12) era 4.5 s   # braço esticado com a pistola, varrendo
 		return
 	if chave.begins_with("peca:"):
 		# cor de uma peça só: guarda no dicionário de cores das peças ("" = volta pra cor do carro)
@@ -1229,6 +1442,8 @@ func _mudar(chave: String, valor) -> void:
 	Dados.mudar(chave, valor)
 	m.cfg = Dados.cfg()
 	m.visual.atualizar(m.cfg)
+	if chave in ["cor_roda", "borda"] and "rodas_vis" in m:
+		m.visual.recolorir_rodas(m.rodas_vis)
 	if painel_pintura and painel_pintura.visible:
 		_encher_painel()
 
