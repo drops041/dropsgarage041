@@ -668,8 +668,11 @@ func recolorir_rodas(lista: Array) -> void:
 
 
 func _cor_aro(aro: Node) -> void:
-	var cor := Color(str(c.get("cor_roda", "#c9ccd1")))
+	var hx := str(c.get("cor_roda", "#c9ccd1"))
+	var cor := Color(hx)
 	var polida: bool = c.get("borda", "polida") == "polida"
+	# (19/12) roda CROMADA (e cromo preto): raios de metal espelhado, não tinta — antes o "cromado" virava branco
+	var cromada := hx.to_lower() in [Dados.RODA_CROMO, Dados.RODA_CROMO_PRETO]
 	# v33: raios com tinta de roda de verdade (luz + pouco reflexo). Antes era tudo espelho cromado:
 	# o branco virava cromo e as rodas ficavam escuras/estranhas dependendo do lugar
 	var raio_m := _shader("res://scripts/shaders/roda.gdshader")
@@ -692,8 +695,12 @@ func _cor_aro(aro: Node) -> void:
 		raio_m.set_shader_parameter("metal", 0.45)
 		raio_m.set_shader_parameter("aspereza", 0.32)
 		raio_m.set_shader_parameter("brilho", 0.4)
+	if cromada:
+		raio_m = _shader("res://scripts/shaders/cromo.gdshader")
+		raio_m.set_shader_parameter("tinta", Color(0.97, 0.97, 0.99) if hx.to_lower() == Dados.RODA_CROMO else Color(0.3, 0.31, 0.34))
+		raio_m.set_shader_parameter("aspereza", 0.04)
 	var borda: ShaderMaterial
-	if polida:
+	if polida or cromada:
 		borda = _shader("res://scripts/shaders/cromo.gdshader")
 		borda.set_shader_parameter("tinta", Color(0.95, 0.95, 0.97))
 		borda.set_shader_parameter("aspereza", 0.05)
@@ -718,6 +725,12 @@ func _cor_aro(aro: Node) -> void:
 				# (18/12 noite) só quando o material é transparente de verdade: nas outras a transparência da
 				# textura não é recorte, e a borda do aro saía picotada em pontas (DJ 76, Calota, Volt Aero...)
 				var rm := raio_m.duplicate() as ShaderMaterial
+				if cromada:   # o cromo não tem recorte: na roda trançada usa a tinta de roda como metal espelhado
+					rm = _shader("res://scripts/shaders/roda.gdshader")
+					rm.set_shader_parameter("tinta", cor.lightened(0.1))
+					rm.set_shader_parameter("metal", 1.0)
+					rm.set_shader_parameter("aspereza", 0.06)
+					rm.set_shader_parameter("brilho", 1.0)
 				rm.set_shader_parameter("usa_mascara", true)
 				rm.set_shader_parameter("mascara", (mat as BaseMaterial3D).albedo_texture)
 				rm.set_shader_parameter("relevo", (mat as BaseMaterial3D).normal_texture)
@@ -747,7 +760,9 @@ func superficies_interior() -> Array:
 	var z_tras := aR - s * 0.45
 	var zmin := minf(z_frente, z_tras)
 	var zmax := maxf(z_frente, z_tras)
-	var xmax := cx.size.x * 0.5 - 0.06
+	# (19/12) 20 cm pra dentro da lateral: forro de porta e peças coladas na lataria ficavam de fora pintadas
+	# com a cor do interior (manchas roxas na porta e na caçamba da G5)
+	var xmax := cx.size.x * 0.5 - 0.2
 	var ymin := cx.position.y + 0.1
 	var ymax := cx.position.y + cx.size.y * 0.78
 	for n in modelo.find_children("*", "MeshInstance3D", true, false):
@@ -1081,6 +1096,8 @@ func _shader(arq: String) -> ShaderMaterial:
 	m.shader = load(arq)
 	m.set_shader_parameter("reflexo", reflexo)
 	m.set_shader_parameter("forca_reflexo", forca_reflexo)
+	if arq.ends_with("cromo.gdshader") or arq.ends_with("roda.gdshader"):
+		m.set_shader_parameter("pbr", Dados.grafico_alto())   # (19/12) metal de verdade no PC
 	return m
 
 
@@ -1112,7 +1129,17 @@ func _materiais(raiz: Node) -> void:
 				escondidas += 1
 				continue
 			if cls == "interior" or cls == "outro":
-				continue   # material original (texturas PBR do modelo) fica como veio
+				# material original (texturas PBR do modelo) fica como veio — só o "espelho preto" é corrigido:
+				# vários modelos vêm com plástico/banco de aspereza 0 (painel e banco viravam espelho com o reflexo novo)
+				var sm0 := mat as StandardMaterial3D
+				if sm0 and sm0.metallic < 0.5 and sm0.roughness < 0.3 and sm0.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+					if not cache.has([mat, "fosco"]):
+						var fz := sm0.duplicate() as StandardMaterial3D
+						fz.roughness = 0.55 if cls == "interior" else 0.42
+						fz.metallic_specular = 0.35
+						cache[[mat, "fosco"]] = fz
+					m.set_surface_override_material(i, cache[[mat, "fosco"]])
+				continue
 			var chave := [mat, cls]
 			if not cache.has(chave):
 				cache[chave] = _material_para(cls, mat)

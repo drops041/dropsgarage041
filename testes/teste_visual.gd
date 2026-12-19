@@ -28,6 +28,7 @@ func _ready() -> void:
 	mapa.raio_carregar = 45.0
 	mapa.raio_descarregar = 120.0
 	mapa.colocar_alvo_no_spawn = false
+	mapa.luzes_dos_postes = false   # igual ao jogo (main._cidade)
 	add_child(mapa)
 	cam.global_position = mapa.drops_ponto(Vector3(0, 1.7, 15))
 	info = Label.new()
@@ -51,6 +52,15 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	_carro()
+	if OS.has_environment("DROPS_LUZES"):   # lista as luzes perto de um ponto (coordenadas da Drops)
+		await get_tree().create_timer(2.0).timeout
+		var alvo := mapa.drops_ponto(Vector3(-1.0, 0.3, 27.6))
+		for l in get_tree().root.find_children("*", "Light3D", true, false):
+			var lz := l as Light3D
+			if lz.global_position.distance_to(alvo) < 30.0:
+				print("luz ", lz.get_class(), " vis=", lz.is_visible_in_tree(), " ", lz.get_path(), " ", mapa.drops_xf.affine_inverse() * lz.global_position, " e=", lz.light_energy, " cor=", lz.light_color)
+		get_tree().quit()
+		return
 	var vp := get_viewport()
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
@@ -69,6 +79,19 @@ func _ready() -> void:
 		var b := p.get_slice(">", 1).split_floats(",")
 		cam.global_position = mapa.drops_ponto(Vector3(a[0], a[1], a[2]))
 		cam.look_at(mapa.drops_ponto(Vector3(b[0], b[1], b[2])))
+		cam.fov = 70.0
+		if nome.begins_with("interior"):   # mesma conta da câmera do INTERIOR da oficina (Oficina._camera_interior)
+			var d: Dictionary = Dados.carro()
+			var aF := float(d["axF"])
+			var s := signf(aF - float(d["axR"]))
+			var cx := visual.caixa_lataria()
+			var topo := cx.position.y + cx.size.y if cx.size.y > 0.5 else 1.15
+			var pi := visual.global_transform * Vector3(0.0, topo - 0.27, aF - s * (1.72 if bool(d.get("picape", false)) else 1.85))
+			var frente := (visual.global_transform.basis * Vector3(0, 0, s)).normalized()
+			var dir := frente.rotated(frente.cross(Vector3.UP).normalized(), -0.22)
+			cam.global_position = pi
+			cam.look_at(pi + dir, Vector3.UP)
+			cam.fov = 78.0
 		await get_tree().create_timer(2.0).timeout
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO") % nome)
 	get_tree().quit()
@@ -158,6 +181,12 @@ func _carro() -> void:
 		cfg["cor"] = OS.get_environment("DROPS_COR")
 	if OS.has_environment("DROPS_COR2"):
 		cfg["cor2"] = OS.get_environment("DROPS_COR2")
+	if OS.has_environment("DROPS_RODA"):
+		cfg["roda"] = OS.get_environment("DROPS_RODA")
+	if OS.has_environment("DROPS_COR_RODA"):
+		cfg["cor_roda"] = OS.get_environment("DROPS_COR_RODA")
+	if OS.has_environment("DROPS_COR_INT"):
+		cfg["cor_interior"] = OS.get_environment("DROPS_COR_INT")
 	visual = CarroVisual.new()
 	add_child(visual)
 	visual.montar(dados, cfg, true)

@@ -9,6 +9,7 @@ const PASSO_CORRE := 3.3
 
 ## quem dá pra escolher pra andar a pé (modelo com esqueleto do Mixamo: ganha as animações do mecânico)
 const PERSONAGENS := [
+	{"id": "avatar", "nome": "Você (avatar)", "arq": "res://modelos/personagens/avaturn/drops.glb", "altura": 1.78},
 	{"id": "protagonista", "nome": "Você", "arq": "res://modelos/personagens/protagonista.glb", "altura": 1.76},
 	{"id": "voce", "nome": "Você (dono da Drops)", "arq": "res://modelos/personagens/voce.glb", "altura": 1.70},
 	{"id": "mecanico", "nome": "Mecânico", "arq": "res://modelos/personagens/mecanico.glb", "altura": 1.72},
@@ -147,7 +148,10 @@ static func ficha(id: String) -> Dictionary:
 	for p in PERSONAGENS:
 		if p["id"] == id and ResourceLoader.exists(p["arq"]):
 			return p
-	return PERSONAGENS[0]
+	for p in PERSONAGENS:   # primeiro que existir (o avatar só existe quando o arquivo dele está no projeto)
+		if p["id"] == "protagonista" and ResourceLoader.exists(p["arq"]):
+			return p
+	return PERSONAGENS[1]
 
 
 ## monta um personagem pronto: na altura certa, pé no chão e com as animações "drops/parado", "drops/anda", "drops/corre"
@@ -167,6 +171,10 @@ static func criar(arq: String, altura := 1.75) -> Node3D:
 	var esq := mod.find_child("Skeleton3D", true, false) as Skeleton3D
 	if esq == null:
 		return mod
+	if arq.contains("/avaturn/") and ResourceLoader.exists(AVATURN_ANIMS):
+		mod.set_meta("avatar", true)   # (19/12) avatar do Avaturn: animações do kit já passadas pro esqueleto dele
+		if not _cache_anims.has(arq):
+			_cache_anims[arq] = load(AVATURN_ANIMS)
 	if not _cache_anims.has(arq):
 		_cache_anims[arq] = _animacoes_ual(mod, esq) if esq.find_bone("spine_01") >= 0 else _animacoes_para(esq, ap)
 	if not ap.has_animation_library("drops"):
@@ -175,6 +183,8 @@ static func criar(arq: String, altura := 1.75) -> Node3D:
 
 
 static func e_ual(mod: Node) -> bool:
+	if mod.has_meta("avatar"):
+		return true   # mesmas animações (trabalho, carregar, pistola...), outro esqueleto
 	var esq := mod.find_child("Skeleton3D", true, false) as Skeleton3D
 	return esq != null and esq.find_bone("spine_01") >= 0
 
@@ -220,6 +230,163 @@ static func _animacoes_ual(mod: Node, esq: Skeleton3D) -> AnimationLibrary:
 	return lib
 
 
+## (19/12) AVATAR DO AVATURN (esqueleto Mixamo: Hips, Spine, LeftArm...): ossos equivalentes do kit UAL
+const UAL_PARA_MIXAMO := {"Hips": "pelvis", "Spine": "spine_01", "Spine1": "spine_02", "Spine2": "spine_03",
+	"Neck": "neck_01", "Head": "Head",
+	"LeftShoulder": "clavicle_l", "LeftArm": "upperarm_l", "LeftForeArm": "lowerarm_l", "LeftHand": "hand_l",
+	"RightShoulder": "clavicle_r", "RightArm": "upperarm_r", "RightForeArm": "lowerarm_r", "RightHand": "hand_r",
+	"LeftUpLeg": "thigh_l", "LeftLeg": "calf_l", "LeftFoot": "foot_l", "LeftToeBase": "ball_l",
+	"RightUpLeg": "thigh_r", "RightLeg": "calf_r", "RightFoot": "foot_r", "RightToeBase": "ball_r"}
+const AVATURN_ANIMS := "res://modelos/personagens/avaturn/drops_anims.res"
+
+
+static func e_mixamo(mod: Node) -> bool:
+	var esq := mod.find_child("Skeleton3D", true, false) as Skeleton3D
+	return esq != null and esq.find_bone("Hips") >= 0 and esq.find_bone("LeftUpLeg") >= 0
+
+
+## passa TODAS as animações do kit UAL (com as derivadas: carregar, mira da pistola...) pro esqueleto Mixamo.
+## Mesmo método do _animacoes_para: o giro de cada osso "no mundo" em relação à pose de descanso vai pro osso
+## equivalente, com os ossos alinhados (pose T do Avaturn x pose do kit). O quadril também sobe/desce (sentar,
+## agachar), na escala da altura de cada um. Roda uma vez (ferramentas/avatar_anims.gd) e fica salvo em .res.
+static func retarget_ual(esq: Skeleton3D, raiz: Node) -> AnimationLibrary:
+	var fonte: Node3D = load("res://modelos/personagens/protagonista.glb").instantiate()
+	var fesq := fonte.find_child("Skeleton3D", true, false) as Skeleton3D
+	var flib := _animacoes_ual(fonte, fesq)
+	var lib := AnimationLibrary.new()
+	var caminho_esq := str(raiz.get_path_to(esq))
+	var mapa := {}   # alvo -> fonte
+	for i in esq.get_bone_count():
+		var nm := esq.get_bone_name(i)
+		var fn := ""
+		if UAL_PARA_MIXAMO.has(nm):
+			fn = UAL_PARA_MIXAMO[nm]
+		else:   # dedos: LeftHandIndex1 -> index_01_l
+			for dedo in ["Thumb", "Index", "Middle", "Ring", "Pinky"]:
+				for L in ["Left", "Right"]:
+					var pre: String = L + "Hand" + dedo
+					if nm.begins_with(pre) and nm.substr(pre.length()).is_valid_int():
+						fn = "%s_%02d_%s" % [dedo.to_lower(), int(nm.substr(pre.length())), "l" if L == "Left" else "r"]
+		if fn != "" and fesq.find_bone(fn) >= 0:
+			mapa[i] = fesq.find_bone(fn)
+	var s_rot := _giro_ate(fesq, fonte)
+	var t_rot := _giro_ate(esq, raiz)
+	var gs_rest := _globais(fesq, s_rot, {})
+	var gt_rest := _globais(esq, t_rot, {})
+	var alinha := {}
+	var proximo := {"Hips": "Spine", "Spine": "Spine1", "Spine1": "Spine2", "Spine2": "Neck", "Neck": "Head"}
+	for L in ["Left", "Right"]:
+		proximo[L + "Shoulder"] = L + "Arm"
+		proximo[L + "Arm"] = L + "ForeArm"
+		proximo[L + "ForeArm"] = L + "Hand"
+		proximo[L + "UpLeg"] = L + "Leg"
+		proximo[L + "Leg"] = L + "Foot"
+		proximo[L + "Foot"] = L + "ToeBase"
+		for dedo in ["Thumb", "Index", "Middle", "Ring", "Pinky"]:
+			proximo[L + "Hand" + dedo + "1"] = L + "Hand" + dedo + "2"
+			proximo[L + "Hand" + dedo + "2"] = L + "Hand" + dedo + "3"
+	for bi in mapa:
+		var nm := esq.get_bone_name(bi)
+		if not proximo.has(nm):
+			continue
+		var filho_t := esq.find_bone(proximo[nm])
+		if filho_t < 0 or not mapa.has(filho_t):
+			continue
+		var fi: int = mapa[bi]
+		var filho_s: int = mapa[filho_t]
+		var dt: Vector3 = t_rot * (esq.get_bone_global_rest(filho_t).origin - esq.get_bone_global_rest(bi).origin)
+		var ds: Vector3 = s_rot * (fesq.get_bone_global_rest(filho_s).origin - fesq.get_bone_global_rest(fi).origin)
+		if dt.length() > 0.01 and ds.length() > 0.01:
+			alinha[bi] = Quaternion(dt.normalized(), ds.normalized())
+	# quem não tem alinhamento próprio (ponta de dedo, dedão 3...) herda o do osso de cima
+	for bi in esq.get_bone_count():
+		if alinha.has(bi):
+			continue
+		var pai := esq.get_bone_parent(bi)
+		if pai >= 0 and alinha.has(pai) and mapa.has(bi):
+			alinha[bi] = alinha[pai]
+	# quadril: altura de cada um (pra sentar/agachar na medida certa)
+	var hips_t := esq.find_bone("Hips")
+	var pelvis_s := fesq.find_bone("pelvis")
+	var k_alt := 1.0
+	var hs: Vector3 = s_rot * fesq.get_bone_global_rest(pelvis_s).origin
+	var ht: Vector3 = t_rot * esq.get_bone_global_rest(hips_t).origin
+	if hs.y > 0.1:
+		k_alt = ht.y / hs.y
+	var hips_pai_t := esq.get_bone_parent(hips_t)
+	for n in flib.get_animation_list():
+		var origem: Animation = flib.get_animation(n)
+		var nova := Animation.new()
+		nova.length = origem.length
+		nova.loop_mode = origem.loop_mode
+		var trilha := {}
+		var trilha_pos := -1
+		var tempos := {}
+		for t in origem.get_track_count():
+			var tipo := origem.track_get_type(t)
+			var fi := fesq.find_bone(str(origem.track_get_path(t).get_concatenated_subnames()))
+			if fi < 0:
+				continue
+			if tipo == Animation.TYPE_ROTATION_3D:
+				trilha[fi] = t
+			elif tipo == Animation.TYPE_POSITION_3D and fi == pelvis_s:
+				trilha_pos = t
+			else:
+				continue
+			for c in origem.track_get_key_count(t):
+				tempos[snappedf(origem.track_get_key_time(t, c), 0.001)] = true
+		var lista := tempos.keys()
+		lista.sort()
+		if lista.is_empty():
+			lista = [0.0]
+		var novas := {}
+		for bi in mapa:
+			var nt := nova.add_track(Animation.TYPE_ROTATION_3D)
+			nova.track_set_path(nt, NodePath(caminho_esq + ":" + esq.get_bone_name(bi)))
+			novas[bi] = nt
+		var np := -1
+		if trilha_pos >= 0:
+			np = nova.add_track(Animation.TYPE_POSITION_3D)
+			nova.track_set_path(np, NodePath(caminho_esq + ":Hips"))
+		for tm in lista:
+			var locais := {}
+			for fi in trilha:
+				locais[fi] = origem.rotation_track_interpolate(trilha[fi], tm)
+			var gs := _globais(fesq, s_rot, locais)
+			var gt := {}
+			for bi in esq.get_bone_count():
+				var pai := esq.get_bone_parent(bi)
+				var gpai: Quaternion = t_rot if pai < 0 else gt[pai]
+				if mapa.has(bi):
+					var fi: int = mapa[bi]
+					var delta: Quaternion = gs[fi] * (gs_rest[fi] as Quaternion).inverse()
+					if alinha.has(bi):
+						delta = delta * (alinha[bi] as Quaternion)
+					gt[bi] = (delta * gt_rest[bi]).normalized()
+					nova.rotation_track_insert_key(novas[bi], tm, (gpai.inverse() * gt[bi]).normalized())
+				else:
+					gt[bi] = gpai * esq.get_bone_rest(bi).basis.get_rotation_quaternion()
+			if np >= 0:
+				# deslocamento do quadril em relação ao descanso, no "mundo", na escala do avatar
+				var ps: Vector3 = origem.position_track_interpolate(trilha_pos, tm)
+				var pai_s := fesq.get_bone_parent(pelvis_s)
+				var base_s: Transform3D = fesq.get_bone_global_rest(pai_s) if pai_s >= 0 else Transform3D.IDENTITY
+				var d_mundo: Vector3 = s_rot * (base_s * ps - base_s * fesq.get_bone_rest(pelvis_s).origin)
+				var q_pai: Quaternion = t_rot if hips_pai_t < 0 else t_rot * esq.get_bone_global_rest(hips_pai_t).basis.get_rotation_quaternion()
+				var d_local: Vector3 = q_pai.inverse() * d_mundo
+				nova.position_track_insert_key(np, tm, esq.get_bone_rest(hips_t).origin + d_local * k_alt)
+		lib.add_animation(n, nova)
+	# giro que a ferramenta precisa na mão do avatar pra ficar igual à mão do kit
+	for par in [["r", "RightHand", "hand_r"], ["l", "LeftHand", "hand_l"]]:
+		var bi := esq.find_bone(par[1])
+		var fi := fesq.find_bone(par[2])
+		if bi >= 0 and fi >= 0:
+			var al: Quaternion = alinha.get(bi, Quaternion.IDENTITY)
+			lib.set_meta("corr_" + par[0], ((gt_rest[bi] as Quaternion).inverse() * al.inverse() * (gs_rest[fi] as Quaternion)).normalized())
+	fonte.free()
+	return lib
+
+
 ## animação 'base' com os braços travados na pose de 'bracos' no tempo t (pernas e quadril continuam os da base)
 static func _bracos_de(base: Animation, bracos: Animation, t: float) -> Animation:
 	var a: Animation = base.duplicate(true)
@@ -243,6 +410,8 @@ static func _bracos_de(base: Animation, bracos: Animation, t: float) -> Animatio
 const COBRE := {"camiseta": ["tronco", "ombro"], "regata": ["tronco"], "calca": ["quadril", "coxa", "joelho", "canela"],
 	"bermuda": ["quadril", "coxa", "joelho"], "tenis": ["pe", "tornozelo"], "sola": []}
 static func vestir(mod: Node, visual: Dictionary) -> void:
+	if mod.has_meta("avatar"):
+		return   # o avatar já vem vestido (moletom, calça, tênis do Avaturn)
 	var v := VISUAL_PADRAO.duplicate()
 	v.merge(visual, true)
 	var usando := [str(v["cima"]), str(v["baixo"]), "tenis", "sola"]
@@ -664,19 +833,30 @@ func trabalhar(ponto: Vector3, olhar: Vector3, animacao: String, dur: float, ao_
 var _ferr: Node3D
 func segurar(nome: String, cor := Color.WHITE) -> void:
 	if _ferr:
-		_ferr.get_parent().queue_free()
+		_ferr.get_parent().get_parent().queue_free()   # BoneAttachment (ferramenta -> giro -> osso)
 		_ferr = null
 	if nome == "" or modelo == null:
 		return
 	var esq := modelo.find_child("Skeleton3D", true, false) as Skeleton3D
 	var mao: String = Ferramenta.MAO.get(nome, "r")
-	if esq == null or esq.find_bone("hand_" + mao) < 0:
+	var osso := "hand_" + mao
+	var corr := Quaternion.IDENTITY
+	if esq and esq.find_bone(osso) < 0 and modelo.has_meta("avatar"):
+		# (19/12) avatar (Mixamo): mão com outro nome e outro "eixo" — a ferramenta gira pra ficar igual na mão
+		osso = "RightHand" if mao == "r" else "LeftHand"
+		var lib: AnimationLibrary = _cache_anims.get("res://modelos/personagens/avaturn/drops.glb")
+		if lib and lib.has_meta("corr_" + mao):
+			corr = lib.get_meta("corr_" + mao)
+	if esq == null or esq.find_bone(osso) < 0:
 		return
 	var ba := BoneAttachment3D.new()
-	ba.bone_name = "hand_" + mao
+	ba.bone_name = osso
 	esq.add_child(ba)
+	var giro := Node3D.new()
+	giro.quaternion = corr
+	ba.add_child(giro)
 	_ferr = Ferramenta.criar(nome, cor, mao == "l")
-	ba.add_child(_ferr)
+	giro.add_child(_ferr)
 
 
 func _trabalho(dt: float) -> void:

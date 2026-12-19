@@ -46,6 +46,25 @@ def main(ent, sai):
             sobe &= y >= 3.3                     # parede de fora da direita (3,0 m) fica; o anexo completa por cima
         if nm in ("azulejo", "drops_logo"):
             sobe[:] = False                       # cabine de azulejo e o logo do fundo continuam como estavam
+        if nm == "cor":
+            # (19/12) gaveteiro vermelho: era encostado na parede velha (x 4,6) e ficou no meio do salão
+            # quando ela saiu — vai junto pra parede nova (x 8,18)
+            x = P[:, 0]
+            gav = (x > 3.9) & (x < 4.62) & (z > 26.6) & (z < 28.0) & (y <= 1.43)
+            P[gav, 0] += 3.58
+        if nm == "luz":
+            # (19/12) as luminárias penduradas do X e do quadrado (junto com a bolinha e o triângulo) continuam
+            # penduradas na altura de antes — só os tubos do teto sobem
+            x = P[:, 0]
+            pend = (y < 3.05) & (((x > -1.3) & (x < 0.5) & (z > 15.9) & (z < 17.7)) |
+                                  ((x > 2.0) & (x < 3.6) & (z > 15.5) & (z < 17.1)))
+            sobe &= ~pend
+            # o X ficava com metade em cima da cabine de pintura (escondido pela parede dela): vai 1,25 m pro salão
+            px = (y < 3.05) & (x > -1.3) & (x < 0.5) & (z > 15.9) & (z < 17.7)
+            P[px, 0] += 1.25
+            # a bolinha (fita de LED) ganha 2 cm de altura: de lado ela sumia em tracinhos
+            anel = (x > 2.1) & (x < 3.5) & (z > 19.1) & (z < 20.5) & (y > 2.51) & (y < 2.53)
+            P[anel, 1] += 0.02
         P[sobe, 1] += DH
         subiu += int(sobe.sum())
         a = j["accessors"][ai]

@@ -22,7 +22,9 @@ const ACABAMENTOS := [["metal", "Metálico"], ["brilho", "Brilho"], ["perola", "
 const CORES_INTERIOR := [["Preto", "#1a1a1c"], ["Grafite", "#3c3e42"], ["Cinza", "#7a7d82"], ["Bege", "#cdb894"],
 	["Caramelo", "#a8682f"], ["Marrom", "#5a3b25"], ["Vermelho", "#a3161d"], ["Vinho", "#561020"], ["Branco", "#ecebe6"],
 	["Azul", "#22427a"], ["Roxo", "#5a2a88"], ["Rosa", "#d95b97"]]
-const CORES_RODA := [["Prata", "#c9ccd1"], ["Grafite", "#4a4d52"], ["Preto fosco", "#16171a"], ["Branco fosco", "#f2f2ef"],
+const RODA_CROMO := "#dfe2e6"         # (19/12) cores especiais: a roda fica cromada (espelho), não pintada
+const RODA_CROMO_PRETO := "#3b3d42"
+const CORES_RODA := [["Cromado", RODA_CROMO], ["Cromo Preto", RODA_CROMO_PRETO], ["Prata", "#c9ccd1"], ["Grafite", "#4a4d52"], ["Preto fosco", "#16171a"], ["Branco fosco", "#f2f2ef"],
 	["Dourado", "#c9a14a"], ["Bronze", "#7a5a36"], ["Roxo", "#7650cf"], ["Vermelho", "#b5121b"], ["Azul", "#2f64d8"]]
 const NEONS := {"off": "", "roxo": "#9b4dff", "azul": "#2b8cff", "ciano": "#2be7ff", "verde": "#3dff7a", "rosa": "#ff3bd4", "vermelho": "#ff2a3a", "amarelo": "#ffd400"}
 const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Visão GT"], ["revu", "Revolto"], ["lambo", "Touro SDC"],

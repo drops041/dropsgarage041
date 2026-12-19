@@ -15,7 +15,8 @@ const CAB_MAX := Vector2(-0.35, 23.3)            # (fase 2) cabine aumentada: a 
 const PAREDE_X := 8.18                           # parede preta da esquerda (a das rodas). (18/12 noite) era 4,58: a oficina cresceu pro terreno do lado
 const RACK_Z0 := 14.2
 const RACK_Z1 := 26.4                           # v31: oficina mais funda -> prateleira mais comprida
-const CAIXA_SOM := Vector3(4.28, 1.42, 27.3)     # (v33) em cima do gaveteiro vermelho, do lado da sala gamer
+const CAIXA_SOM := Vector3(7.86, 1.42, 27.3)     # (19/12) em cima do gaveteiro vermelho, os dois na parede nova da esquerda
+# (antes ficava na estante da parede velha da esquerda, que saiu quando a oficina aumentou: ficava no ar no meio)
 const RACK_Y := [0.42, 1.04]
 const SALA_RECUO := 0.32                         # (22/11) sala gamer 32 cm pro fundo (o sofá passava da parede da cabine)
 const RAIO_RACK := 0.25
@@ -165,55 +166,91 @@ func _posicionar_elevador() -> void:
 		mi.rotation = Vector3(float(b[2]) * ang, 0, 0)
 
 
+## (19/12) PAREDE DE RODAS no estilo da loja de rodas (2 Irmãos): grade de quadrados pretos, uma roda em cada,
+## do chão até perto dos vitrôs. As duas linhas de baixo são as rodas que dá pra pegar (o jogo inteiro, com nome);
+## as de cima são vitrine (as mesmas rodas em acabamentos diferentes: branca, prata, preta, grafite, cromada).
+const GRADE_CEL := 0.62          # tamanho do quadrado
+const GRADE_LINHAS := 5
+const GRADE_Z0 := 14.05          # primeira coluna (centro = GRADE_Z0 + GRADE_CEL/2)
+const GRADE_COLS := 19
+const GRADE_FUNDO := 0.28        # profundidade dos quadrados
+
 func _rack() -> void:
 	var r := Node3D.new()
 	r.name = "ParedeDasRodas"
 	raiz.add_child(r)
-	var chapa := _mat(Color(0.93, 0.93, 0.92), 0.0, 0.75)   # fundo branco da prateleira
-	var cano := _mat(Color(0.55, 0.56, 0.58), 0.8, 0.3)
-	_caixa(r, Vector3(0.03, 1.5, RACK_Z1 - RACK_Z0 + 0.8), Vector3(PAREDE_X - 0.02, 0.8, (RACK_Z0 + RACK_Z1) / 2.0), chapa)
-	for y in RACK_Y:
-		_caixa(r, Vector3(0.05, 0.05, RACK_Z1 - RACK_Z0 + 0.6), Vector3(PAREDE_X - 0.08, float(y) - RAIO_RACK - 0.03, (RACK_Z0 + RACK_Z1) / 2.0), cano)
-	# letreiro
+	var preto := _mat(Color(0.025, 0.025, 0.03), 0.0, 0.55)
+	var grade := _mat(Color(0.05, 0.05, 0.055), 0.35, 0.4)
+	var y0 := RACK_Y[0] - GRADE_CEL / 2.0
+	var alto := GRADE_CEL * GRADE_LINHAS
+	var comp := GRADE_CEL * GRADE_COLS
+	var zc := GRADE_Z0 + comp / 2.0
+	# fundo preto e as barras da grade (verticais e horizontais, saindo da parede)
+	_caixa(r, Vector3(0.03, alto, comp), Vector3(PAREDE_X - 0.02, y0 + alto / 2.0, zc), preto)
+	for i in GRADE_COLS + 1:
+		var z := GRADE_Z0 + i * GRADE_CEL
+		_caixa(r, Vector3(GRADE_FUNDO, alto + 0.03, 0.03), Vector3(PAREDE_X - GRADE_FUNDO / 2.0, y0 + alto / 2.0, z), grade)
+	for j in GRADE_LINHAS + 1:
+		var y := y0 + j * GRADE_CEL
+		_caixa(r, Vector3(GRADE_FUNDO, 0.03, comp + 0.03), Vector3(PAREDE_X - GRADE_FUNDO / 2.0, y, zc), grade)
+	# letreiro em cima da grade
 	var t := Label3D.new()
 	t.text = "RODAS DROPS — ESCOLHA O JOGO"
-	t.font_size = 64
+	t.font_size = 72
 	t.outline_size = 10
 	t.pixel_size = 0.004
 	t.modulate = AMARELO
-	t.position = Vector3(PAREDE_X - 0.04, 1.75, (RACK_Z0 + RACK_Z1) / 2.0)
+	t.position = Vector3(PAREDE_X - 0.04, y0 + alto + 0.22, zc)
 	t.rotation.y = -PI / 2.0
 	r.add_child(t)
 	var lista: Array = Dados.RODAS
 	var por_linha := ceili(lista.size() / 2.0)
-	for k in lista.size():
-		var linha := k / por_linha
-		var col := k % por_linha
-		var z := lerpf(RACK_Z0, RACK_Z1, float(col) / maxf(1.0, por_linha - 1))
-		var y: float = RACK_Y[1 - linha]
-		var pos := Vector3(PAREDE_X - 0.16, y, z)
-		var aro := _aro_modelo(str(lista[k][0]), RAIO_RACK, 0.2)
-		if aro == null:
-			continue
-		aro.position = pos
-		aro.rotation.y = PI          # face de fora (+X do aro) virada pra dentro da oficina
-		r.add_child(aro)
-		var nome := Label3D.new()
-		nome.text = str(lista[k][1])
-		nome.font_size = 30
-		nome.outline_size = 6
-		nome.pixel_size = 0.0022
-		nome.width = 200
-		nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		nome.position = Vector3(PAREDE_X - 0.05, y - RAIO_RACK - 0.09, z)
-		nome.rotation.y = -PI / 2.0
-		nome.visibility_range_end = 7.0
-		r.add_child(nome)
-		aros_rack.append([aro, str(lista[k][0]), str(lista[k][1]), nome, pos])
+	var acabamentos := [Color(0.93, 0.93, 0.94), Color(0.72, 0.74, 0.77), Color(0.06, 0.06, 0.07), Color(0.3, 0.31, 0.33), Color(-1, 0, 0)]
+	var vitrine := 0
+	for linha in GRADE_LINHAS:
+		var y := RACK_Y[0] + linha * GRADE_CEL
+		for col in GRADE_COLS:
+			var z := GRADE_Z0 + GRADE_CEL * (col + 0.5)
+			var pos := Vector3(PAREDE_X - 0.16, y, z)
+			var k := -1                     # índice na lista de rodas que dá pra pegar
+			if linha < 2 and col < por_linha:
+				k = (1 - linha) * por_linha + col   # linha de cima das duas = primeira metade (como antes)
+				if k >= lista.size():
+					k = -1
+			if k >= 0:
+				var aro := _aro_modelo(str(lista[k][0]), RAIO_RACK, 0.2)
+				if aro == null:
+					continue
+				aro.position = pos
+				aro.rotation.y = PI          # face de fora (+X do aro) virada pra dentro da oficina
+				r.add_child(aro)
+				var nome := Label3D.new()
+				nome.text = str(lista[k][1])
+				nome.font_size = 26
+				nome.outline_size = 6
+				nome.pixel_size = 0.0019
+				nome.width = 300
+				nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				nome.position = Vector3(PAREDE_X - GRADE_FUNDO - 0.005, y - GRADE_CEL / 2.0 + 0.045, z)
+				nome.rotation.y = -PI / 2.0
+				nome.visibility_range_end = 7.0
+				r.add_child(nome)
+				aros_rack.append([aro, str(lista[k][0]), str(lista[k][1]), nome, pos])
+			else:
+				# vitrine: as rodas do jogo de novo, cada uma num acabamento
+				var id := str(lista[(vitrine * 7 + linha * 3) % lista.size()][0])
+				var cor: Color = acabamentos[(vitrine * 3 + col) % acabamentos.size()]
+				vitrine += 1
+				var aro2 := _aro_modelo(id, RAIO_RACK, 0.2, cor)
+				if aro2 == null:
+					continue
+				aro2.position = pos
+				aro2.rotation.y = PI
+				r.add_child(aro2)
 
 
 ## um aro da loja (sem pneu), já com material de metal
-func _aro_modelo(id: String, raio: float, largura: float) -> Node3D:
+func _aro_modelo(id: String, raio: float, largura: float, cor := Color(0.93, 0.93, 0.94)) -> Node3D:
 	var arq := Dados.modelo("res://modelos/rodas/%s.glb" % id)
 	if not ResourceLoader.exists(arq):
 		return null
@@ -221,8 +258,8 @@ func _aro_modelo(id: String, raio: float, largura: float) -> Node3D:
 	var aro: Node3D = load(arq).instantiate()
 	aro.scale = Vector3(largura, raio, raio)
 	cont.add_child(aro)
-	# mesmo cromado (com reflexo) das rodas montadas no carro
-	var raios := _cromo(Color(0.86, 0.87, 0.9), 0.2)
+	# (19/12) raios pintados de branco (antes tudo cromado: na parede virava um borrão espelhado) e borda polida
+	var raios := _cromo(Color(0.95, 0.95, 0.97), 0.05) if cor.r < 0.0 else _tinta_roda(cor)   # cor.r < 0: cromada
 	var borda := _cromo(Color(0.96, 0.96, 0.98), 0.04)
 	var tambor := _mat(Color(0.35, 0.35, 0.37), 0.8, 0.4)
 	for n in aro.find_children("*", "MeshInstance3D", true, false):
@@ -245,7 +282,11 @@ func _raios_textura(orig: BaseMaterial3D) -> Material:
 	s.shader = load("res://scripts/shaders/roda.gdshader")
 	s.set_shader_parameter("reflexo", CarroVisual.reflexo)
 	s.set_shader_parameter("forca_reflexo", CarroVisual.forca_reflexo)
-	s.set_shader_parameter("tinta", Color(0.86, 0.87, 0.9))
+	s.set_shader_parameter("tinta", Color(0.93, 0.93, 0.94))
+	s.set_shader_parameter("metal", 0.2)
+	s.set_shader_parameter("aspereza", 0.42)
+	s.set_shader_parameter("brilho", 0.2)
+	s.set_shader_parameter("pbr", Dados.grafico_alto())
 	s.set_shader_parameter("usa_mascara", true)
 	s.set_shader_parameter("mascara", orig.albedo_texture)
 	s.set_shader_parameter("relevo", orig.normal_texture)
@@ -261,6 +302,25 @@ func _cromo(cor: Color, aspereza: float) -> Material:
 	s.set_shader_parameter("forca_reflexo", CarroVisual.forca_reflexo)
 	s.set_shader_parameter("tinta", cor)
 	s.set_shader_parameter("aspereza", aspereza)
+	s.set_shader_parameter("pbr", Dados.grafico_alto())
+	return s
+
+
+## tinta de roda (branca da parede): pouco metal, reflexo de verdade no PC
+var _cache_tinta := {}
+func _tinta_roda(cor: Color) -> Material:
+	if _cache_tinta.has(cor):
+		return _cache_tinta[cor]
+	var s := ShaderMaterial.new()
+	_cache_tinta[cor] = s
+	s.shader = load("res://scripts/shaders/roda.gdshader")
+	s.set_shader_parameter("reflexo", CarroVisual.reflexo)
+	s.set_shader_parameter("forca_reflexo", CarroVisual.forca_reflexo)
+	s.set_shader_parameter("tinta", cor)
+	s.set_shader_parameter("metal", 0.2)
+	s.set_shader_parameter("aspereza", 0.42)
+	s.set_shader_parameter("brilho", 0.2)
+	s.set_shader_parameter("pbr", Dados.grafico_alto())
 	return s
 
 
@@ -328,6 +388,16 @@ func _sala_gamer() -> void:
 	for gi in s.find_children("*", "GeometryInstance3D", true, false):
 		(gi as GeometryInstance3D).visibility_range_end = 45.0
 		(gi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# (19/12) fitas de LED vermelha/laranja/amarela debaixo da mesa: com a luz rebatida nova elas viravam um
+		# "sol" no chão perto da cadeira. Continuam acesas, só bem mais fracas
+		var mi := gi as MeshInstance3D
+		if mi and mi.mesh:
+			for i in mi.mesh.get_surface_count():
+				var mt := mi.mesh.surface_get_material(i) as StandardMaterial3D
+				if mt and mt.emission_enabled and mt.emission_texture == null and mt.emission.get_luminance() > 0.2:
+					var fr := mt.duplicate() as StandardMaterial3D
+					fr.emission_energy_multiplier = minf(mt.emission_energy_multiplier, 0.25)
+					mi.set_surface_override_material(i, fr)
 	var corpo := StaticBody3D.new()
 	raiz.add_child(corpo)
 	# [x0, x1, z0, z1, altura] em coordenadas da oficina
@@ -343,9 +413,12 @@ func _sala_gamer() -> void:
 	# luz da TV (azul/roxa) iluminando a sala
 	var luz := OmniLight3D.new()
 	luz.light_color = Color(0.55, 0.45, 1.0)
-	luz.light_energy = 0.8
-	luz.omni_range = 4.5
-	luz.position = Vector3(-1.5, 1.3, 26.8 + SALA_RECUO)
+	# (19/12) ficava colada na cadeira gamer (a 60 cm): fazia uma bola de luz forte no chão. Agora sai da frente
+	# da TV, mais fraca e sem brilho espelhado
+	luz.light_energy = 0.45
+	luz.omni_range = 3.6
+	luz.light_specular = 0.15
+	luz.position = Vector3(-2.2, 1.15, 27.35 + SALA_RECUO)
 	luz.shadow_enabled = false
 	raiz.add_child(luz)
 
@@ -354,7 +427,7 @@ func _sala_gamer() -> void:
 func _caixa_som() -> void:
 	var cx := Node3D.new()
 	cx.position = CAIXA_SOM
-	cx.rotation.y = -PI / 2.0     # frente pra dentro da oficina
+	cx.rotation.y = -PI / 2.0     # frente pra dentro da oficina (de costas pra parede)
 	raiz.add_child(cx)
 	var preto := _mat(Color(0.05, 0.05, 0.06), 0.1, 0.6)
 	var tela := _mat(Color(0.12, 0.12, 0.13), 0.0, 0.9)
@@ -863,6 +936,9 @@ func abrir_pintura(secao := "pintura") -> void:
 	_tit_painel.text = str(SECOES.get(_secao, ["CABINE DE PINTURA"])[0])
 	_btn_pistola.visible = _secao == "pintura"
 	_encher_painel()
+	_int_yaw = 0.0
+	_int_pitch = -0.3
+	_modo_interior(_secao == "interior")
 	m.pe_botoes.visible = false
 	m.stick.visible = false
 	m.partes_box.visible = false
@@ -871,6 +947,8 @@ func abrir_pintura(secao := "pintura") -> void:
 func fechar_pintura() -> void:
 	OficinaLuz.atualizar_reflexo()   # (19/12) cor/roda nova aparece no reflexo do piso e das paredes da cabine
 	pintando = false
+	if _secao == "interior":
+		_modo_interior(false)
 	if painel_pintura:
 		painel_pintura.visible = false
 	m._estilo_ar()
@@ -899,6 +977,7 @@ func _montar_painel() -> void:
 	v.add_child(tit)
 	_tit_painel = tit
 	var rol := ScrollContainer.new()
+	_rol = rol
 	rol.custom_minimum_size = Vector2(420, 430)
 	rol.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(rol)
@@ -1478,11 +1557,65 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion and ((e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT):
 		rel = (e as InputEventMouseMotion).relative
 	if rel != Vector2.ZERO:
+		if _secao == "interior":   # (19/12) dentro do carro: arrastar olha em volta (sem sair do lugar)
+			_int_yaw = clampf(_int_yaw - rel.x * 0.006, -2.6, 2.6)
+			_int_pitch = clampf(_int_pitch - rel.y * 0.004, -0.9, 0.5)
+			return
 		_cam_ang -= rel.x * 0.008
 		_cam_alt = clampf(_cam_alt + rel.y * 0.006, 0.2, 2.2)
 
 
 var _cam_alt := 1.0
+var _int_yaw := 0.0
+var _int_pitch := -0.3
+var _rol: ScrollContainer
+
+
+## (19/12) INTERIOR: câmera parada dentro do carro, entre os bancos da frente e um pouco atrás deles, olhando
+## pro painel (como se você tivesse sentado no meio). Arrastando dá pra virar e ver os bancos.
+func _camera_interior(dt: float) -> void:
+	var d: Dictionary = m.dados
+	var v: CarroVisual = m.visual
+	var aF := float(d["axF"])
+	var aR := float(d["axR"])
+	var s := signf(aF - aR)
+	var topo := 1.15
+	if v:
+		var cx := v.caixa_lataria()
+		if cx.size.y > 0.5:
+			topo = cx.position.y + cx.size.y
+	var recuo := 1.72 if bool(d.get("picape", false)) else 1.85
+	var local := Vector3(0.0, topo - 0.31, aF - s * recuo)
+	var xf: Transform3D = v.global_transform if v else m.carro.global_transform
+	var p := xf * local
+	var frente := (xf.basis * Vector3(0, 0, s)).normalized()
+	var dir := frente.rotated(Vector3.UP, _int_yaw)
+	dir = dir.rotated(dir.cross(Vector3.UP).normalized(), _int_pitch)
+	m.cam_pos = p
+	m.cam.global_position = p
+	m.cam.look_at(p + dir, Vector3.UP)
+	m.cam.fov = lerpf(m.cam.fov, 78.0, 1.0 - exp(-dt * 6.0))
+
+
+func _modo_interior(sim: bool) -> void:
+	if m.pessoa:
+		m.pessoa.corpo_visivel(not sim and not m._em_1p)
+	if _rol:
+		_rol.custom_minimum_size = Vector2(330, 180) if sim else Vector2(420, 430)
+	if painel_pintura:
+		painel_pintura.reset_size()
+		var tela := m.get_viewport().get_visible_rect().size
+		painel_pintura.position = Vector2(24, tela.y - painel_pintura.size.y - 24) if sim else Vector2(24, 112)
+	if sim:
+		if not _no_interior:
+			_fov_antes = m.cam.fov
+	elif _no_interior:
+		m.cam.fov = _fov_antes
+	_no_interior = sim
+
+
+var _fov_antes := 62.0
+var _no_interior := false
 
 
 ## câmera da pintura: olha pro carro (sem atravessar parede); gira só quando você arrasta
@@ -1493,6 +1626,9 @@ func camera(dt: float) -> bool:
 		return true
 	if not pintando or m.carro == null:
 		return false
+	if _secao == "interior":
+		_camera_interior(dt)
+		return true
 	# a câmera fica parada; arrastando o dedo/mouse na tela (fora do menu) ela gira em volta do carro
 	var foco := _centro_carro() + Vector3.UP * 0.7
 	var dir := Vector3(sin(_cam_ang + 0.8), 0, cos(_cam_ang + 0.8))

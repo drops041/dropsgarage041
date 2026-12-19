@@ -29,8 +29,10 @@ static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) ->
 	env.ssao_detail = 0.6
 	# luz que rebate de perto (a parede amarela "pinta" o carro, o chão claro clareia a lateral)
 	env.ssil_enabled = alto and forward
-	env.ssil_radius = 4.0
-	env.ssil_intensity = 0.9
+	# (19/12) mais curta e mais fraca: a tela do PC (amarela, que brilha) "acendia" a cadeira e o chão da sala
+	# gamer como um sol; dentro da oficina quem faz a luz rebatida agora é a luz global (VoxelGI)
+	env.ssil_radius = 2.0
+	env.ssil_intensity = 0.45
 	# luz global de verdade
 	env.sdfgi_enabled = ultra and forward and not fechado   # na oficina fechada escurecia tudo (a luz de lá é a do HDR)
 	if env.sdfgi_enabled:

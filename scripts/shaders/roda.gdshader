@@ -13,6 +13,7 @@ uniform float brilho : hint_range(0.0, 1.0) = 0.45;   // quanto do reflexo do am
 uniform bool usa_mascara = false;
 uniform sampler2D mascara : hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D relevo : hint_normal, filter_linear_mipmap_anisotropic;
+uniform bool pbr = false;   // (19/12) PC: reflexo de verdade do motor no lugar da foto da rua
 
 void fragment() {
 	if (usa_mascara) {
@@ -25,6 +26,11 @@ void fragment() {
 	ALBEDO = tinta * (1.0 - 0.35 * metal);
 	METALLIC = metal;
 	ROUGHNESS = aspereza;
+	if (pbr) {
+		ALBEDO = tinta * (1.0 - 0.15 * metal);
+		ROUGHNESS = max(aspereza, 0.12);
+		return;
+	}
 	vec3 f0 = mix(vec3(0.04), tinta, metal);
 	float nv = clamp(dot(n_m, v_m), 0.0, 1.0);
 	vec3 esp = f0 + (vec3(1.0) - f0) * pow(1.0 - nv, 5.0);

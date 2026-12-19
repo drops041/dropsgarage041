@@ -17,6 +17,9 @@ sys.path.insert(0, os.path.dirname(__file__))
 from glb_io import GLB  # noqa: E402
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+# (19/12) quanto o vidro pode subir acima da porta: em vários modelos (Ônix, Sandero...) a porta separada vai só
+# até a linha da cintura e a janela inteira fica acima dela — antes (0,05) o vidro ficava no ar com a porta tirada
+ALTO_JANELA = 0.6
 
 
 def compactar(g, prim, tri):
@@ -84,7 +87,7 @@ def processar(c):
             lado = np.sign((lo[0] + hi[0]) / 2)
             m = lateral & (np.sign(C[:, 0]) == lado) & (np.abs(C[:, 0]) > 0.35) \
                 & (C[:, 2] > lo[2] - 0.03) & (C[:, 2] < hi[2] + 0.03) \
-                & (C[:, 1] > lo[1] + 0.25 * (hi[1] - lo[1])) & (C[:, 1] < hi[1] + 0.05) \
+                & (C[:, 1] > lo[1] + 0.25 * (hi[1] - lo[1])) & (C[:, 1] < hi[1] + ALTO_JANELA) \
                 & (np.abs(C[:, 0]) > min(abs(lo[0]), abs(hi[0])) - 0.12)
             m &= ~pega
             pega |= m

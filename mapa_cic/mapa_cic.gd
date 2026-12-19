@@ -631,10 +631,14 @@ func _atualizar_luzes() -> void:
 			if d < 130.0 * 130.0:
 				perto.append([d, v])
 	perto.sort_custom(func(a, b): return a[0] < b[0])
+	var centro_drops := drops_xf * Vector3(1.5, 2.0, 21.0)
 	for i in _luzes.size():
 		if i < perto.size():
 			_luzes[i].global_position = perto[i][1]
 			_luzes[i].visible = true
+			# (19/12) poste perto da Drops: a luz da rua atravessava a parede (luz sem sombra) e fazia um "sol"
+			# no chão de dentro da oficina. Esses fazem sombra (a parede segura a luz); os outros continuam sem
+			_luzes[i].shadow_enabled = Vector3(perto[i][1]).distance_to(centro_drops) < 26.0
 		else:
 			_luzes[i].visible = false
 
@@ -652,6 +656,8 @@ func _criar_drops() -> void:
 		var m := mi as MeshInstance3D
 		if m.mesh == null:
 			continue
+		# (19/12) parede de uma face só não segurava a luz que vem de fora (sombra pelos dois lados)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		for i in m.mesh.get_surface_count():
 			var mat := m.mesh.surface_get_material(i) as StandardMaterial3D
 			if mat:
@@ -668,6 +674,7 @@ func _criar_drops() -> void:
 			var m2 := mi as MeshInstance3D
 			if m2.mesh == null:
 				continue
+			m2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 			for i in m2.mesh.get_surface_count():
 				var mat2 := m2.mesh.surface_get_material(i) as StandardMaterial3D
 				if mat2:
@@ -686,6 +693,14 @@ func _criar_drops() -> void:
 		var l := OmniLight3D.new()
 		l.position = lz[0]
 		l.light_energy = lz[1]
+		if Dados.grafico_alto() and lz[0].y > 3.0:
+			# (19/12) PC: com a luz rebatida (VoxelGI) as luzes do teto ficavam fortes demais e faziam um "sol" no
+			# chão logo embaixo delas. Mais fracas, sem brilho espelhado forte no epóxi e caindo mais devagar
+			# (ilumina mais por igual, sem a bola clara embaixo)
+			l.light_energy = lz[1] * 0.6
+			l.light_specular = 0.0   # o brilho espelhado de uma luz "ponto" no piso brilhante era a bola de sol;
+			# o reflexo das lâmpadas no chão e na lataria vem das sondas (com o formato de tubo de verdade)
+			l.omni_attenuation = 0.7
 		if Dados.grafico_alto() and lz[0] == Vector3(-3.4, 2.5, 18.0):
 			l.visible = false   # (19/12) a cabine agora tem os painéis de LED: essa fazia uma bola de luz na parede
 		l.omni_range = lz[2]

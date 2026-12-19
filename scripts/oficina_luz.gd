@@ -23,13 +23,47 @@ static var _vez := 0
 
 static func montar(drops: Node3D) -> void:
 	sondas.clear()
+	_cabos(drops)
 	if not Dados.grafico_alto():
 		return
 	_lampadas_mais_fortes(drops)
 	_cabine(drops)
-	_sondas(drops)
+	if not OS.has_environment("DROPS_SEM_SONDA"):
+		_sondas(drops)
 	_luz_global(drops)
 	_marcas(drops)
+
+
+## (19/12) cabos de aço das 4 luminárias penduradas (X, quadrado, bolinha e triângulo) até o teto novo (4,4 m)
+## [ponto x, ponto z, altura da luminária]
+const CABOS := [
+	[1.63, 16.02, 3.01], [0.07, 17.58, 3.01], [1.63, 17.58, 3.01], [0.07, 16.02, 3.01],       # X
+	[2.1, 15.6, 3.01], [3.5, 15.6, 3.01], [3.5, 17.0, 3.01], [2.1, 17.0, 3.01],               # quadrado
+	[2.8, 20.47, 2.54], [2.22, 19.47, 2.54], [3.38, 19.47, 2.54],                            # bolinha
+	[2.2, 22.9, 2.56], [3.6, 22.9, 2.56], [2.9, 21.9, 2.56],                                  # triângulo
+]
+const ALTURA_TETO := 4.38
+
+
+static func _cabos(drops: Node3D) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.12, 0.12, 0.13)
+	mat.metallic = 0.7
+	mat.roughness = 0.4
+	for c in CABOS:
+		var h: float = ALTURA_TETO - float(c[2])
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.005
+		cm.bottom_radius = 0.005
+		cm.height = h
+		cm.radial_segments = 6
+		cm.rings = 1
+		var m := MeshInstance3D.new()
+		m.mesh = cm
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.position = Vector3(c[0], float(c[2]) + h / 2.0, c[1])
+		drops.add_child(m)
 
 
 ## os tubos/aros que já existem (material "luz" do gerador): mesmo formato, brilho de lâmpada de verdade
@@ -44,7 +78,7 @@ static func _lampadas_mais_fortes(drops: Node3D) -> void:
 				var n := mat.duplicate() as StandardMaterial3D
 				n.emission_enabled = true
 				n.emission = Color(1.0, 0.99, 0.97)
-				n.emission_energy_multiplier = 2.0
+				n.emission_energy_multiplier = 1.5
 				n.albedo_color = Color(1, 1, 1)
 				m.set_surface_override_material(i, n)
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -92,7 +126,7 @@ static func _cabine(drops: Node3D) -> void:
 		s.spot_attenuation = 0.8
 		s.light_energy = 1.1
 		s.light_color = Color(0.97, 0.99, 1.0)
-		s.light_specular = 0.35        # o brilho na lataria vem do reflexo dos painéis (sonda), não de um ponto
+		s.light_specular = 0.1        # o brilho na lataria vem do reflexo dos painéis (sonda), não de um ponto
 		s.shadow_enabled = true
 		s.shadow_blur = 1.6
 		s.light_size = 0.35 if Dados.grafico_ultra() else 0.0
@@ -191,7 +225,7 @@ static func _marcas(drops: Node3D) -> void:
 
 
 static func _luz_global(drops: Node3D) -> void:
-	if RenderingServer.get_rendering_device() == null or not ResourceLoader.exists(GI_ARQ):
+	if RenderingServer.get_rendering_device() == null or not ResourceLoader.exists(GI_ARQ) or OS.has_environment("DROPS_SEM_GI"):
 		return
 	var vg := VoxelGI.new()
 	vg.name = "LuzGlobal"
