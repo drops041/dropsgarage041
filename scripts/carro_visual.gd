@@ -34,7 +34,7 @@ func _ajustar_detalhe() -> void:
 	triangulos = 0
 	var lista := modelo.find_children("*", "MeshInstance3D", true, false)
 	for n in lista:
-		var m := (n as MeshInstance3D).mesh
+		var m := (n as MeshInstance3D).mesh as ArrayMesh   # (primitivas do motor genérico não contam)
 		if m:
 			for s in m.get_surface_count():
 				triangulos += m.surface_get_array_index_len(s) / 3
@@ -45,6 +45,7 @@ func _ajustar_detalhe() -> void:
 
 func montar(dados: Dictionary, cfg: Dictionary, rodas_paradas := true) -> void:
 	d = dados
+	c = cfg   # (19/12) as peças tiradas (sem_pecas) e as cores por peça já valem na montagem (c ficava vazio até o atualizar)
 	com_rodas = rodas_paradas
 	add_child(corpo)
 	mat_pintura.shader = load("res://scripts/pintura.gdshader")
@@ -136,6 +137,13 @@ func _montar_partes() -> void:
 			lista.append([pivo, q])
 			pecas[str(item[0])] = pivo
 		partes[k] = {"nome": pp[k]["nome"], "lista": lista, "t": 0.0, "quer": 0.0}
+	# (19/12) cofre vazio (sem motor no modelo): põe um motor genérico embaixo do capô
+	if pecas.has(MotorGenerico.ID_CAPO):
+		var capo: Node3D = pecas[MotorGenerico.ID_CAPO]
+		if MotorGenerico.cofre_vazio(modelo, capo):
+			MotorGenerico.montar(modelo, capo)
+		elif OS.has_environment("DROPS_TEMPO"):
+			print("cofre com motor: ", d.get("id", "?"))
 	# (fase 2) peças que o jogador tirou na oficina ficam fora (o carro anda sem elas)
 	for id in c.get("sem_pecas", []):
 		if pecas.has(str(id)):

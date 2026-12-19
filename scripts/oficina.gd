@@ -7,9 +7,9 @@ extends Node
 ## Coordenadas "locais" = da Drops (mapa.drops_ponto): x pra esquerda de quem olha da rua, z pra dentro do lote.
 
 const AMARELO := Color("ffd400")
-const ELEV := Vector3(-2.55, 0.0, 18.0)         # centro do elevador. v41: GIRADO (carro atravessado) e metade
-                                                 # dentro da cabine branca, entrando pela abertura grande
-const ELEV_EIXO := Vector3(1, 0, 0)              # direção do comprimento do carro em cima do elevador
+const ELEV := Vector3(-2.7, 0.0, 18.5)          # centro do elevador. (19/12) no meio da cabine e DE FRENTE: o carro
+                                                 # fica comprido da rua pro fundo (antes ficava atravessado e não cabia)
+const ELEV_EIXO := Vector3(0, 0, 1)              # direção do comprimento do carro em cima do elevador
 const CAB_MIN := Vector2(-5.05, 13.7)            # cabine de pintura (sala branca): x, z
 const CAB_MAX := Vector2(-0.35, 23.3)            # (fase 2) cabine aumentada: a parede foi 1,4 m pra dentro da oficina
 const PAREDE_X := 8.18                           # parede preta da esquerda (a das rodas). (18/12 noite) era 4,58: a oficina cresceu pro terreno do lado
@@ -20,7 +20,7 @@ const CAIXA_SOM := Vector3(7.86, 1.42, 27.3)     # (19/12) em cima do gaveteiro 
 const RACK_Y := [0.42, 1.04]
 const SALA_RECUO := 0.32                         # (22/11) sala gamer 32 cm pro fundo (o sofá passava da parede da cabine)
 const RAIO_RACK := 0.25
-const BOTOEIRA := Vector3(-0.13, 0.0, 14.35)      # (fase 2) botoeira do elevador na parede da cabine, do lado do vão (não fica mais no meio)
+const BOTOEIRA := Vector3(-0.13, 0.0, 13.95)      # (fase 2) botoeira do elevador na parede da cabine, do lado do vão (não fica mais no meio)
 const SUBIDA := 0.85                             # quanto o carro sobe
 const T_INSTALAR := 1.5
 
@@ -556,7 +556,8 @@ func carro_no_elevador() -> bool:
 	var dz: Vector3 = xf.basis.inverse() * (m.carro.global_basis.z as Vector3)
 	var lado := Vector3(ELEV_EIXO.z, 0, -ELEV_EIXO.x)
 	var d := c - ELEV
-	return absf(d.dot(lado)) < 0.8 and absf(d.dot(ELEV_EIXO)) < 1.4 and absf(dz.dot(ELEV_EIXO)) > 0.88 and absf(c.y) < 1.5
+	# (19/12) mais folga: o carro entra de lado pelo vão e endireita; o SUBIR ELEVADOR já centraliza e alinha
+	return absf(d.dot(lado)) < 1.1 and absf(d.dot(ELEV_EIXO)) < 1.8 and absf(dz.dot(ELEV_EIXO)) > 0.8 and absf(c.y) < 1.5
 
 
 func pode_entrar_no_carro() -> bool:

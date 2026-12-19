@@ -2511,6 +2511,7 @@ func _teste10() -> void:
 
 ## (v40) laje: sobe a escada, joga sinuca, desce
 func _teste14() -> void:
+	var peca := OS.get_environment("DROPS_T14_PECA") if OS.has_environment("DROPS_T14_PECA") else "PFL"   # (19/12) PCA = capô
 	# (fase 2) desmontagem com as mãos: tira a porta, carrega, guarda no cavalete, pega de volta e põe
 	var ft := OS.get_environment("DROPS_FOTO")
 	var foto := func(n: String) -> void:
@@ -2555,7 +2556,7 @@ func _teste14() -> void:
 			420:
 				oficina.desm.colocar_direto("PFL")
 			440, 520, 600, 680, 760:
-				print("t14b ", _f, " carreg '", oficina.desm.carregando, "' ocupado ", pessoa.ocupado(), " porta ", visual.tem_peca("PFL"), " sem ", Dados.cfg().get("sem_pecas"))
+				print("t14b ", _f, " carreg '", oficina.desm.carregando, "' ocupado ", pessoa.ocupado(), " porta ", visual.tem_peca(peca), " sem ", Dados.cfg().get("sem_pecas"))
 			780:
 				get_tree().quit()
 		return
@@ -2563,7 +2564,7 @@ func _teste14() -> void:
 		5:
 			intro = 0.0
 			for i in Dados.carros.size():
-				if Dados.carros[i]["id"] == "saveirog5":
+				if Dados.carros[i]["id"] == (OS.get_environment("DROPS_T14_CARRO") if OS.has_environment("DROPS_T14_CARRO") else "saveirog5"):
 					Dados.idx = i
 			Dados.mudar("sem_pecas", [])
 			_criar_carro(carro.global_position + Vector3.UP * 0.8, carro.rotation.y)
@@ -2578,7 +2579,7 @@ func _teste14() -> void:
 			cam.call(Vector3(3.5, 2.3, 13.0), Vector3(-2.5, 0.8, 19.0))
 		95:
 			foto.call("0_cabine")
-			var c: Vector3 = visual.centro_peca("PFL")
+			var c: Vector3 = visual.centro_peca(peca)
 			var lado: Vector3 = (c - carro.global_position)
 			lado.y = 0.0
 			pessoa.global_position = c + lado.normalized() * 0.6
@@ -2601,7 +2602,7 @@ func _teste14() -> void:
 			print("t14 carregando ", oficina.desm.carregando, " anim ", pessoa.atual, " sem ", Dados.cfg().get("sem_pecas"),
 				" peça ", (h.global_position - pessoa.global_position) if h else Vector3.INF, " pai ", h.get_parent().name if h else "-", " vis ", h.is_visible_in_tree() if h else false)
 			if OS.has_environment("DROPS_T14_DIRETO"):   # põe de volta direto, sem passar no cavalete
-				var c: Vector3 = visual.centro_peca("PFL")
+				var c: Vector3 = visual.centro_peca(peca)
 				var lado: Vector3 = (c - carro.global_position)
 				lado.y = 0.0
 				pessoa.global_position = c + lado.normalized() * 0.7
@@ -2610,9 +2611,9 @@ func _teste14() -> void:
 				ir.call(Oficina.ELEV * 0.0 + Desmontagem.CAVALETE + Vector3(0.3, 0, -1.1))
 		405, 410, 414:
 			if OS.has_environment("DROPS_T14_DIRETO"):
-				print("t14d acao ", oficina._acao, " dist ", oficina.desm._dist_peca(pessoa.global_position, "PFL"), " pode ", oficina.desm._pode(),
+				print("t14d acao ", oficina._acao, " dist ", oficina.desm._dist_peca(pessoa.global_position, peca), " pode ", oficina.desm._pode(),
 					" ocupado ", pessoa.ocupado(), " of.seg '", oficina.segurando, "' alvo ", oficina.desm._alvo, " carreg ", oficina.desm.carregando,
-					" tem ", visual.tem_peca("PFL"), " pessoa ", pessoa.global_position, " centro ", visual.centro_peca("PFL"))
+					" tem ", visual.tem_peca(peca), " pessoa ", pessoa.global_position, " centro ", visual.centro_peca(peca))
 		415:
 			print("t14 acao cavalete: ", oficina._acao)
 			oficina.interagir()
@@ -2626,7 +2627,7 @@ func _teste14() -> void:
 			oficina.interagir()
 		560:
 			print("t14 carregando de novo ", oficina.desm.carregando)
-			var c: Vector3 = visual.centro_peca("PFL")
+			var c: Vector3 = visual.centro_peca(peca)
 			var lado: Vector3 = (c - carro.global_position)
 			lado.y = 0.0
 			pessoa.global_position = c + lado.normalized() * 0.6
@@ -2638,9 +2639,9 @@ func _teste14() -> void:
 			if OS.has_environment("DROPS_T14_BOTAO"):   # tira de novo, guarda e usa o botão COLOCAR
 				print("t14b tirando de novo: ", oficina._acao)
 		600, 615, 630, 700:
-			print("t14 depois ", _f, ": porta ", visual.tem_peca("PFL"), " voando ", oficina.desm._voando.size(), " ocupado ", pessoa.ocupado(), " anim ", pessoa.atual, " vis pivo ", (visual.pecas["PFL"] as Node3D).visible)
+			print("t14 depois ", _f, ": porta ", visual.tem_peca(peca), " voando ", oficina.desm._voando.size(), " ocupado ", pessoa.ocupado(), " anim ", pessoa.atual, " vis pivo ", (visual.pecas[peca] as Node3D).visible)
 		650:
-			print("t14 fim: sem ", Dados.cfg().get("sem_pecas"), " porta ", visual.tem_peca("PFL"), " carregando '", oficina.desm.carregando, "'")
+			print("t14 fim: sem ", Dados.cfg().get("sem_pecas"), " porta ", visual.tem_peca(peca), " carregando '", oficina.desm.carregando, "'")
 			oficina._alvo_pintura = ""
 			oficina._mudar("cor", "#d12a6b")
 		760:
@@ -3372,6 +3373,15 @@ func _teste12() -> void:
 			oficina.interagir()
 		100:
 			foto.call("1_tirando")
+		104:
+			# (19/12) a porta tirada fica na mão: guarda no cavalete antes de ir pro capô
+			print("t12 carregando: '", oficina.desm.carregando, "'")
+			if oficina.desm.carregando != "":
+				pessoa.global_position = (oficina.raiz as Node3D).global_transform * (Desmontagem.CAVALETE + Vector3(0.6, 0.1, -0.6))
+		108:
+			print("t12 acao cavalete: ", oficina._acao)
+			if oficina._acao.begins_with("GUARDAR"):
+				oficina.interagir()
 		115:
 			var c: Vector3 = visual.centro_peca("PCA")
 			pessoa.global_position = c + carro.global_basis.x * 1.05

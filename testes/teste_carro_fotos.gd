@@ -50,10 +50,19 @@ func _ready() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	we.environment = env
 	add_child(we)
+	if OS.has_environment("DROPS_ACAB"):
+		cfg["acabamento"] = OS.get_environment("DROPS_ACAB")
+	if OS.has_environment("DROPS_COR2"):
+		cfg["cor2"] = OS.get_environment("DROPS_COR2")
+	if OS.has_environment("DROPS_SEM_PECAS"):   # (19/12) ex.: PCA = sem o capô (ver o motor)
+		cfg["sem_pecas"] = Array(OS.get_environment("DROPS_SEM_PECAS").split(","))
 	visual = CarroVisual.new()
 	add_child(visual)
 	visual.montar(dados, cfg, true)
 	visual.atualizar(cfg)
+	for id in cfg.get("sem_pecas", []):
+		if visual.pecas.has(str(id)):
+			(visual.pecas[str(id)] as Node3D).visible = false
 	_cfg = cfg
 	if OS.has_environment("DROPS_SEM_VIDRO"):   # esconde os vidros (pra ver o que tem atrás)
 		for mi in visual.find_children("*", "MeshInstance3D", true, false):

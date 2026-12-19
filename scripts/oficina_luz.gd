@@ -12,10 +12,18 @@ class_name OficinaLuz
 const GI_ARQ := "res://mapa_cic/blocos/drops_gi.res"
 const GI_POS := Vector3(1.55, 2.35, 21.0)        # centro da caixa da luz global (salão + anexo + cabine)
 const GI_TAM := Vector3(14.4, 4.8, 15.8)
-const TETO_CABINE := 2.8
+const TETO_CABINE := 3.6   # (19/12) era 2,8: a cabine ficou mais alta (ferramentas/cabine_maior.py)
 const GI_ENERGIA := 0.5   # (19/12) luz rebatida: a cabine branca rebate muito, mais que isso estoura
-# painéis de LED do teto da cabine: [z do centro, comprimento em x]. O carro fica atravessado (eixo x) em z 18
-const PAINEIS := [15.5, 17.0, 19.0, 20.5]
+# painéis de LED do teto da cabine (fileiras atravessadas). (19/12) o carro agora fica de frente (eixo z) em z 18,5
+const PAINEIS := [15.2, 17.4, 19.6, 21.8]
+# (19/12) 10 lâmpadas tubulares em pé nas paredes da cabine: [x, z, direção da parede (pra onde a luz olha)]
+const TUBOS := [
+	[-5.12, 14.7, Vector3.RIGHT], [-5.12, 16.9, Vector3.RIGHT], [-5.12, 19.1, Vector3.RIGHT], [-5.12, 21.3, Vector3.RIGHT],
+	[-4.1, 13.59, Vector3.BACK], [-1.3, 13.59, Vector3.BACK],
+	[-3.9, 23.41, Vector3.FORWARD], [-1.3, 23.41, Vector3.FORWARD],
+	[-0.29, 13.95, Vector3.LEFT], [-0.29, 23.05, Vector3.LEFT],
+]
+const TUBO_Y := [1.25, 2.85]   # de onde até onde vai a lâmpada
 
 static var sondas: Array[ReflectionProbe] = []
 static var _vez := 0
@@ -24,6 +32,7 @@ static var _vez := 0
 static func montar(drops: Node3D) -> void:
 	sondas.clear()
 	_cabos(drops)
+	_tubos(drops, Dados.grafico_alto())
 	if not Dados.grafico_alto():
 		return
 	_lampadas_mais_fortes(drops)
@@ -64,6 +73,71 @@ static func _cabos(drops: Node3D) -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.position = Vector3(c[0], float(c[2]) + h / 2.0, c[1])
 		drops.add_child(m)
+
+
+## (19/12) lâmpadas tubulares nas paredes da cabine: calha de alumínio + tubo aceso. No gráfico alto também
+## acendem luz de verdade (uma luz por parede, sem sombra: o carro fica bem iluminado dos lados, como numa cabine)
+static func _tubos(drops: Node3D, alto: bool) -> void:
+	var n := Node3D.new()
+	n.name = "TubosCabine"
+	drops.add_child(n)
+	var calha := StandardMaterial3D.new()
+	calha.albedo_color = Color(0.86, 0.87, 0.89)
+	calha.metallic = 0.5
+	calha.roughness = 0.35
+	var luz := StandardMaterial3D.new()
+	luz.albedo_color = Color(1, 1, 1)
+	luz.emission_enabled = true
+	luz.emission = Color(0.96, 0.98, 1.0)
+	luz.emission_energy_multiplier = 3.0 if alto else 1.6
+	var h: float = TUBO_Y[1] - TUBO_Y[0]
+	for t in TUBOS:
+		var d: Vector3 = t[2]
+		var base := Vector3(float(t[0]), (TUBO_Y[0] + TUBO_Y[1]) / 2.0, float(t[1]))
+		var lado := Vector3(d.z, 0, -d.x).abs()   # ao longo da parede
+		var c := BoxMesh.new()
+		c.size = lado * 0.11 + d.abs() * 0.05 + Vector3(0, h + 0.1, 0)
+		var cm := MeshInstance3D.new()
+		cm.mesh = c
+		cm.material_override = calha
+		cm.position = base
+		cm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(cm)
+		var tb := CylinderMesh.new()
+		tb.top_radius = 0.022
+		tb.bottom_radius = 0.022
+		tb.height = h
+		tb.radial_segments = 10
+		tb.rings = 1
+		var tm := MeshInstance3D.new()
+		tm.mesh = tb
+		tm.material_override = luz
+		tm.position = base + d * 0.045
+		tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(tm)
+	if not alto:
+		return
+	# uma luz por parede (no meio das lâmpadas dela), olhando pro carro
+	var grupos := {}
+	for t in TUBOS:
+		var k := str(t[2])
+		if not grupos.has(k):
+			grupos[k] = []
+		grupos[k].append(t)
+	for k in grupos:
+		var lista: Array = grupos[k]
+		var soma := Vector3.ZERO
+		for t in lista:
+			soma += Vector3(float(t[0]), 0, float(t[1]))
+		var d: Vector3 = lista[0][2]
+		var o := OmniLight3D.new()
+		o.position = soma / float(lista.size()) + d * 0.5 + Vector3(0, (TUBO_Y[0] + TUBO_Y[1]) / 2.0, 0)
+		o.omni_range = 5.5 if lista.size() > 2 else 4.0
+		o.omni_attenuation = 1.2
+		o.light_energy = 0.22 * lista.size()
+		o.light_specular = 0.15
+		o.light_color = Color(0.96, 0.98, 1.0)
+		n.add_child(o)
 
 
 ## os tubos/aros que já existem (material "luz" do gerador): mesmo formato, brilho de lâmpada de verdade
@@ -117,12 +191,12 @@ static func _cabine(drops: Node3D) -> void:
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cab.add_child(p)
 	# luz de cima: duas "réguas" de spot sobre o carro (com sombra macia) + uma de cada ponta da cabine
-	for z in [16.25, 19.75]:
+	for z in [Oficina.ELEV.z - 1.75, Oficina.ELEV.z + 1.75]:
 		var s := SpotLight3D.new()
 		s.position = Vector3(Oficina.ELEV.x, TETO_CABINE - 0.06, z)
 		s.rotation_degrees = Vector3(-90, 0, 0)
 		s.spot_angle = 68.0
-		s.spot_range = 5.0
+		s.spot_range = 5.5
 		s.spot_attenuation = 0.8
 		s.light_energy = 1.1
 		s.light_color = Color(0.97, 0.99, 1.0)

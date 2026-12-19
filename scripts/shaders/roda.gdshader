@@ -29,10 +29,11 @@ void fragment() {
 	if (pbr) {
 		ALBEDO = tinta * (1.0 - 0.15 * metal);
 		ROUGHNESS = max(aspereza, 0.12);
-		return;
+	} else {
+		// (19/12) era um "return" aqui dentro: o Godot não aceita return no fragment e a tinta da roda nem compilava
+		vec3 f0 = mix(vec3(0.04), tinta, metal);
+		float nv = clamp(dot(n_m, v_m), 0.0, 1.0);
+		vec3 esp = f0 + (vec3(1.0) - f0) * pow(1.0 - nv, 5.0);
+		EMISSION = amostra_reflexo(reflect(-v_m, n_m), aspereza) * esp * brilho * forca_reflexo;
 	}
-	vec3 f0 = mix(vec3(0.04), tinta, metal);
-	float nv = clamp(dot(n_m, v_m), 0.0, 1.0);
-	vec3 esp = f0 + (vec3(1.0) - f0) * pow(1.0 - nv, 5.0);
-	EMISSION = amostra_reflexo(reflect(-v_m, n_m), aspereza) * esp * brilho * forca_reflexo;
 }

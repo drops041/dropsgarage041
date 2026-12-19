@@ -128,13 +128,9 @@ static func criar(nome: String, cor := Color.WHITE, esquerda := false) -> Node3D
 			_particulas(pt, "faisca", cor)
 		"pistola":
 			# pistola de pintura: corpo, bico pra frente (+Y), caneca em cima (+Z), cabo embaixo (−Z)
-			var cromo := _mat(Color(0.8, 0.8, 0.82), 1.0, 0.2)
-			_caixa(f, Vector3(0.03, 0.1, 0.04), Vector3(0.0, 0.05, 0.03), cromo)
-			_cil(f, 0.014, 0.05, Vector3(0.0, 0.12, 0.03), Vector3.UP, cromo, 0.008)
-			_caixa(f, Vector3(0.028, 0.035, 0.1), Vector3(0.0, 0.0, -0.02), preto)
-			_cil(f, 0.03, 0.08, Vector3(0.0, 0.06, 0.1), Vector3.BACK, _mat(Color(0.9, 0.9, 0.9, 0.85), 0.0, 0.3))   # caneca
-			_cil(f, 0.026, 0.05, Vector3(0.0, 0.06, 0.1), Vector3.BACK, _mat(cor, 0.0, 0.4))   # tinta dentro
-			var pt := Node3D.new(); pt.position = Vector3(0.0, 0.15, 0.03); f.add_child(pt)
+			# (19/12) pistola HVLP de gravidade de verdade (scripts/pistola_hvlp.gd): era um bloco com uma lata em cima
+			f.add_child(PistolaHVLP.criar(cor))
+			var pt := Node3D.new(); pt.position = Vector3(0.0, PistolaHVLP.BICO_Y + 0.006, PistolaHVLP.EIXO_Z); f.add_child(pt)
 			_particulas(pt, "tinta", cor)
 		"parafusadeira":
 			# (18/12) parafusadeira de impacto: corpo amarelo pra frente (+Y), cabo pra baixo (−Z), bateria no pé,

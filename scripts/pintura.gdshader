@@ -80,6 +80,11 @@ void vertex() {
 }
 
 void fragment() {
+	// (19/12) alguns modelos (Hilux, ...) têm a normal virada pra dentro em partes da lataria: a tinta ficava
+	// preta/manchada (o metal refletia o chão) e o pérola mudava de cor olhando de frente. Desvira pela face real
+	vec3 ng = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	if (dot(ng, VIEW) < 0.0) ng = -ng;
+	if (dot(NORMAL, ng) < -0.05) NORMAL = -NORMAL;
 	// amassado: entorta a normal (a luz mostra o amassado mesmo onde a malha é pouco detalhada)
 	if (amassado > 0.001) {
 		float h = campo_amassado(p_local) * amassado;
@@ -148,7 +153,13 @@ void fragment() {
 		float esc = smoothstep(1.55, 1.95, esp);   // (18/12) era 1,35: 2 demãos normais já viravam risco escuro
 		float fio = smoothstep(0.45, 0.85, ruido(vec3(p_carro.x * 48.0, p_carro.y * 2.5, p_carro.z * 48.0)));
 		cor_t = mix(cor_t, cor_t * 0.75, esc * fio);
-		base = mix(base, cor_t, tinta);
+		// (19/12) o acabamento escolhido (pérola/camaleão) vale também pra tinta da pistola: a cor nova é a "de
+		// frente" e vira pra cor 2 de lado. Antes só a cor de baixo (do menu) mudava de tom
+		vec3 cor_tf = mix(cor_t, cor2, t1);
+		if (cama > 0.0) {
+			cor_tf = mix(cor_tf, gira_matiz(cor2, 0.14), smoothstep(0.62, 0.98, ang) * cama * 0.85);
+		}
+		base = mix(base, cor_tf, tinta);
 		m_fer *= 1.0 - tinta;
 		m_suj *= 1.0 - tinta;
 	}
@@ -188,7 +199,10 @@ void fragment() {
 		ALBEDO = alb2;
 		// cor clara (branco, prata pérola) é pouco metálica de verdade: o metal escurece a base e deixa cinza
 		float lum = dot(base, vec3(0.299, 0.587, 0.114));
-		METALLIC = clamp(metal * mix(0.85, 0.22, smoothstep(0.35, 0.85, lum)) + brilho_floco * 0.6, 0.0, 1.0) * lisa;
+		// (19/12) era até 0,85: cor escura/forte ficava quase só reflexo e, embaixo do paralama (que reflete o
+		// chão escuro), virava mancha preta. Tinta metálica de verdade é cor + flocos + verniz por cima
+		float met = metal >= 0.97 ? 1.0 : metal * mix(0.5, 0.2, smoothstep(0.35, 0.85, lum));   // cromado continua espelho
+		METALLIC = clamp(met + brilho_floco * 0.6, 0.0, 1.0) * lisa;
 		ROUGHNESS = mix(clamp(mix(0.42, 0.24, metal) + aspereza * 0.3 - brilho_floco * 0.25, 0.08, 1.0), 0.92, 1.0 - lisa);
 		SPECULAR = 0.5;
 		CLEARCOAT = verniz * lisa * (1.0 - sujeira * 0.6);

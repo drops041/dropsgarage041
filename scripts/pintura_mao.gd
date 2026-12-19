@@ -495,7 +495,9 @@ func _montar_tinta_caneca() -> void:
 	for mi in _arma.find_children("*", "MeshInstance3D", true, false):
 		var mm := mi as MeshInstance3D
 		var sm := mm.material_override as StandardMaterial3D
-		if sm and mm.mesh is CylinderMesh and absf((mm.mesh as CylinderMesh).top_radius - 0.026) < 0.001:
+		if sm and mm.name == "tinta_caneca":
+			sm.albedo_color = cor
+		elif sm and mm.mesh is CylinderMesh and absf((mm.mesh as CylinderMesh).top_radius - 0.026) < 0.001:
 			sm.albedo_color = cor
 
 
