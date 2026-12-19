@@ -1046,6 +1046,8 @@ var _tit_painel: Label
 var _btn_pistola: Button
 var barra_elev: PanelContainer
 var _btn_elev: Button
+var _ico_subir: Texture2D = load("res://imagens/icones/subir.svg")
+var _ico_descer: Texture2D = load("res://imagens/icones/descer.svg")
 
 func _montar_barra() -> void:
 	barra_elev = PanelContainer.new()
@@ -1054,23 +1056,32 @@ func _montar_barra() -> void:
 	e.border_color = AMARELO
 	e.border_width_top = 3
 	e.set_corner_radius_all(12)
-	e.content_margin_left = 10
-	e.content_margin_right = 10
-	e.content_margin_top = 8
-	e.content_margin_bottom = 8
+	e.content_margin_left = 6
+	e.content_margin_right = 6
+	e.content_margin_top = 5
+	e.content_margin_bottom = 5
 	barra_elev.add_theme_stylebox_override("panel", e)
 	m.hud.add_child(barra_elev)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 8)
+	hb.add_theme_constant_override("separation", 5)
 	barra_elev.add_child(hb)
-	var itens := [["pistola", "PINTAR\nNA MÃO"], ["pintura", "CORES E\nACABAMENTO"], ["rodas", "RODAS"], ["interior", "INTERIOR"],
-		["funilaria", "FUNILARIA"], ["pecas", "PEÇAS"], ["elevador", "SUBIR\nELEVADOR"]]
+	# (18/12 noite) ícones no lugar dos textos grandes: [id, ícone, nome pequeno, dica]
+	var itens := [["pistola", "pistola", "PINTAR", "Pintar na mão com a pistola"], ["pintura", "cores", "CORES", "Cores e acabamento"],
+		["rodas", "rodas", "RODAS", "Cor das rodas"], ["interior", "interior", "INTERIOR", "Cor do interior"],
+		["funilaria", "funilaria", "FUNILARIA", "Lavar, lixar e desamassar"], ["pecas", "pecas", "PEÇAS", "Tirar e colocar portas, capô e tampa"],
+		["elevador", "subir", "ELEVADOR", "Subir / descer o elevador"]]
 	for it in itens:
 		var b := Button.new()
-		b.text = it[1]
+		b.text = it[2]
+		b.tooltip_text = it[3]
+		b.icon = load("res://imagens/icones/%s.svg" % it[1])
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.add_theme_constant_override("icon_max_width", 30)
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(112, 64)
-		b.add_theme_font_size_override("font_size", 15)
+		b.custom_minimum_size = Vector2(62, 54)
+		b.add_theme_font_size_override("font_size", 10)
 		var s := StyleBoxFlat.new()
 		s.bg_color = Color(0.11, 0.11, 0.13, 0.95)
 		s.border_color = Color(1, 1, 1, 0.18)
@@ -1115,13 +1126,14 @@ func _atualizar_barra() -> void:
 		barra_elev.visible = ver
 	if not ver:
 		return
-	_btn_elev.text = "DESCER\nELEVADOR" if carro_alto else "SUBIR\nELEVADOR"
+	_btn_elev.icon = _ico_descer if carro_alto else _ico_subir
+	_btn_elev.text = "DESCER" if carro_alto else "SUBIR"
 	_btn_elev.disabled = subindo != 0
 	# embaixo, no meio-esquerda (o canto direito é dos botões de ação / entrar no carro)
 	var t: Vector2 = m.get_viewport().get_visible_rect().size
 	var mg: float = 18.0 + m._margem_segura()
 	barra_elev.reset_size()
-	var x := maxf(mg, (t.x - barra_elev.size.x) * 0.5 - 140.0)
+	var x := maxf(mg + 250.0, (t.x - barra_elev.size.x) * 0.5)   # no meio (à esquerda fica o direcional)
 	barra_elev.position = Vector2(x, t.y - mg - barra_elev.size.y)
 
 

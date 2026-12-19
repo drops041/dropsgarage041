@@ -127,3 +127,9 @@ SONS (22/11)
 Oficina nova da garagem (modelos/cenario/oficina_nova) e grama do mapa (mapa_cic/blocos/tex/grama.jpg):
 pacotes "Auto Workshop"/"Garage" e "Grass" enviados pelo dono do projeto. Conferir a licença de cada um
 antes de publicar o jogo (se for de loja/site, guardar o link e o tipo de licença aqui).
+
+FONTE DO JOGO
+- fontes/Rajdhani-Bold.ttf e Rajdhani-SemiBold.ttf — Rajdhani, Indian Type Foundry, SIL Open Font License 1.1 (fontes/Rajdhani-OFL.txt). Baixada do repositório google/fonts.
+
+ICONES DA TELA
+- imagens/icones/*.svg — desenhados pra este jogo (sem licença de terceiros).

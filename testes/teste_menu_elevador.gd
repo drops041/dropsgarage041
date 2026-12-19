@@ -54,7 +54,8 @@ func _ready() -> void:
 		await get_tree().process_frame
 	of.barra_elev.reset_size()
 	var t := get_viewport().get_visible_rect().size
-	of.barra_elev.position = Vector2(maxf(18.0, (t.x - of.barra_elev.size.x) * 0.5 - 140.0), t.y - 18.0 - of.barra_elev.size.y)
+	of.barra_elev.position = Vector2(maxf(268.0, (t.x - of.barra_elev.size.x) * 0.5), t.y - 18.0 - of.barra_elev.size.y)
+	of._btn_elev.text = "SUBIR"
 	if OS.has_environment("DROPS_SO_BARRA"):
 		of.painel_pintura.visible = false
 	else:

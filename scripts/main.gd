@@ -2056,12 +2056,17 @@ func _botao(acao: String, texto: String, r: int, cor: Color) -> TouchScreenButto
 	return b
 
 
-func _estilo(cor: Color, borda: Color, raio := 8) -> StyleBoxFlat:
+func _estilo(cor: Color, borda: Color, raio := 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = cor
 	s.border_color = borda
-	s.set_border_width_all(2)
+	s.set_border_width_all(1 if borda.a < 0.5 else 2)
+	s.border_width_bottom = 3
 	s.set_corner_radius_all(raio)
+	s.shadow_color = Color(0, 0, 0, 0.4)
+	s.shadow_size = 5
+	s.shadow_offset = Vector2(0, 2)
+	s.anti_aliasing = true
 	s.content_margin_left = 12
 	s.content_margin_right = 12
 	s.content_margin_top = 6
@@ -2069,16 +2074,17 @@ func _estilo(cor: Color, borda: Color, raio := 8) -> StyleBoxFlat:
 	return s
 
 
+## (18/12 noite) botões com ícone e o estilo do tema (tema/tema_jogo.tres): vidro escuro, sombra, amarelo no mouse
+const ICONES_UI := {"garagem": "garagem", "carro": "carro", "musica": "musica", "foto": "foto", "camera": "camera",
+	"entrar": "entrar", "descer": "ape", "dancar": "danca"}
 func _botao_ui(texto: String, nome: String) -> Button:
 	var b := Button.new()
-	b.text = texto
+	b.text = texto.trim_prefix("♫ ").trim_prefix("◎ ")
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 20)
-	var n := _estilo(Color(0.05, 0.05, 0.07, 0.6), Color(1, 1, 1, 0.35))
-	b.add_theme_stylebox_override("normal", n)
-	b.add_theme_stylebox_override("hover", n)
-	b.add_theme_stylebox_override("pressed", _estilo(Color(1.0, 0.83, 0.0, 0.9), AMARELO))
-	b.add_theme_color_override("font_pressed_color", Color.BLACK)
+	b.add_theme_font_size_override("font_size", 19)
+	if ICONES_UI.has(nome):
+		b.icon = load("res://imagens/icones/%s.svg" % ICONES_UI[nome])
+		b.add_theme_constant_override("icon_max_width", 22)
 	hud.add_child(b)
 	botoes[nome] = b
 	return b

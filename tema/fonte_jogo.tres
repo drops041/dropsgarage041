@@ -1,0 +1,9 @@
+[gd_resource type="FontVariation" format=3]
+
+[ext_resource type="FontFile" path="res://fontes/Rajdhani-Bold.ttf" id="1_wgor0"]
+[ext_resource type="FontFile" path="res://fontes/DejaVuSans.ttf" id="2_0g02d"]
+
+[resource]
+fallbacks = Array[Font]([ExtResource("2_0g02d")])
+base_font = ExtResource("1_wgor0")
+spacing_glyph = 1

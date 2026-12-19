@@ -16,6 +16,10 @@ config/icon="res://icon.svg"
 Dados="*res://scripts/dados.gd"
 Carregando="*res://scripts/carregando.gd"
 
+[gui]
+
+theme/custom="res://tema/tema_jogo.tres"
+
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
