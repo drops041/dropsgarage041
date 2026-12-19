@@ -56,6 +56,14 @@ float fbm(vec3 p) {
 	return s;
 }
 
+// (19/12) gira a cor no círculo das cores (pérola/camaleão: a tinta muda de tom conforme o ângulo)
+vec3 gira_matiz(vec3 c, float a) {
+	const vec3 k = vec3(0.57735);
+	float ca = cos(a * 6.2831853);
+	float sa = sin(a * 6.2831853);
+	return max(c * ca + cross(k, c) * sa + k * dot(k, c) * (1.0 - ca), vec3(0.0));
+}
+
 // amassado: "buracos" suaves espalhados (0 = liso, 1 = fundo do amassado)
 float campo_amassado(vec3 p) {
 	// (21/11) menos manchas e mais espalhadas: antes parecia a lataria toda enrugada
@@ -89,7 +97,15 @@ void fragment() {
 	vec3 v_m = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	float nv = dot(NORMAL, VIEW);
 	float lado = pow(1.0 - clamp(nv, 0.0, 1.0), 1.6);
-	vec3 base = mix(cor, cor2, lado * flip);
+	// (19/12) pérola/camaleão: de frente a cor 1, virando de lado vai pra cor 2 e, no camaleão, ainda passa
+	// pra um 3º tom (a cor 2 girada) bem no contorno — como a tinta "flip-flop" de verdade
+	float ang = 1.0 - clamp(nv, 0.0, 1.0);
+	float t1 = smoothstep(0.08, 0.78, ang) * flip;
+	vec3 base = mix(cor, cor2, t1);
+	float cama = smoothstep(0.7, 1.0, flip);
+	if (cama > 0.0) {
+		base = mix(base, gira_matiz(cor2, 0.14), smoothstep(0.62, 0.98, ang) * cama * 0.85);
+	}
 	// flocos: pontinhos que brilham quando chegam perto (somem de longe pra não serrilhar)
 	vec3 cel = floor(p_local * 900.0);
 	float perto = 1.0 - smoothstep(0.0006, 0.0025, length(fwidth(p_local)));
@@ -145,6 +161,27 @@ void fragment() {
 		vec3 celf = floor(p_local * 1400.0);
 		float fl = h3(celf);
 		float brilho_floco = smoothstep(0.82, 1.0, fl) * perto * flocos * metal;
+		// (19/12) cada floco é um espelhinho torto: entorta a normal só nele, então cada um brilha num ângulo
+		// diferente (cintila quando a câmera ou a luz mexe), em vez de todos acenderem juntos
+		if (brilho_floco > 0.001) {
+			vec3 rnd = vec3(h3(celf + 1.3), h3(celf + 7.1), h3(celf + 3.7)) * 2.0 - 1.0;
+			NORMAL = normalize(NORMAL + rnd * 0.45 * brilho_floco * lisa);
+		}
+		// (19/12) casca de laranja: ondinha fina do verniz (a tinta de verdade nunca é um espelho perfeito).
+		// Só de perto (de longe vira chiado) e bem fraca: aparece no reflexo das lâmpadas
+		float perto2 = 1.0 - smoothstep(0.0008, 0.003, length(fwidth(p_local)));
+		if (perto2 > 0.001 && verniz > 0.0) {
+			float hc = ruido(p_local * 150.0) + 0.5 * ruido(p_local * 310.0 + vec3(3.1));
+			vec3 dx2 = dFdx(VERTEX);
+			vec3 dy2 = dFdy(VERTEX);
+			vec3 q1 = cross(dy2, NORMAL);
+			vec3 q2 = cross(NORMAL, dx2);
+			float dt2 = dot(dx2, q1);
+			if (abs(dt2) > 1e-12) {
+				vec3 g2 = (dFdx(hc) * q1 + dFdy(hc) * q2) / dt2;
+				NORMAL = normalize(NORMAL - g2 * 0.00006 * perto2 * verniz * lisa);
+			}
+		}
 		vec3 alb2 = base * (1.0 - metal * 0.2);
 		alb2 = mix(alb2, suj_cor, m_suj);
 		alb2 = mix(alb2, cor_fer, m_fer);

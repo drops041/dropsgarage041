@@ -315,16 +315,7 @@ func _enfeitar() -> void:
 			corpo.add_child(cs)
 			no.add_child(corpo)
 	cena.free()
-	# reflexo do piso de epóxi e das latarias dentro da oficina (atualiza uma vez só: quase de graça)
-	if Dados.grafico_alto():
-		var rp := ReflectionProbe.new()
-		rp.size = Vector3(13.8, 4.6, 15.4)
-		rp.position = Vector3(1.5, 2.3, 21.0)
-		rp.box_projection = true
-		rp.interior = true
-		rp.update_mode = ReflectionProbe.UPDATE_ONCE
-		rp.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
-		raiz.add_child(rp)
+	# (19/12) as sondas de reflexo da oficina agora ficam no OficinaLuz (uma da cabine e uma do salão)
 
 
 func _sala_gamer() -> void:
@@ -551,6 +542,7 @@ func _mover_elevador(dt: float) -> void:
 			_travar(false)
 			_conferir_jogo_incompleto()
 		subindo = 0
+		OficinaLuz.atualizar_reflexo()   # (19/12) o reflexo da cabine passa a mostrar o carro na altura nova
 
 
 ## no elevador o carro não sai do lugar (nem se alguém encostar nele)
@@ -877,6 +869,7 @@ func abrir_pintura(secao := "pintura") -> void:
 
 
 func fechar_pintura() -> void:
+	OficinaLuz.atualizar_reflexo()   # (19/12) cor/roda nova aparece no reflexo do piso e das paredes da cabine
 	pintando = false
 	if painel_pintura:
 		painel_pintura.visible = false

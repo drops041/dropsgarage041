@@ -133,3 +133,7 @@ FONTE DO JOGO
 
 ICONES DA TELA
 - imagens/icones/*.svg — desenhados pra este jogo (sem licença de terceiros).
+
+MARCAS DE USO DA OFICINA
+- imagens/decais/*.png (óleo, pneu, sujeira de canto) — geradas por ferramentas/decais_oficina.py (ruído, sem foto de terceiros).
+- mapa_cic/blocos/drops_gi.res — luz global da oficina assada pelo testes/teste_visual.tscn (DROPS_ASSAR=1).

@@ -1,0 +1,169 @@
+extends "res://mapa_cic/teste_mapa.gd"
+## (19/12) fotos de comparação do VISUAL: oficina com o céu/sol/ambiente do jogo (igual main._ambiente) e um
+## carro em cima do elevador. Serve pra comparar antes/depois das mudanças de gráfico.
+## DROPS_FOTO=/tmp/v_%s.png  DROPS_T21_CARRO=saveirog5  DROPS_GRAF=alto|ultra
+## DROPS_ACAB=metal|perola|camaleao|brilho|fosco  DROPS_COR=#rrggbb  DROPS_COR2=#rrggbb
+## DROPS_V_VISTAS="nome:ax,ay,az>bx,by,bz;..." (coordenadas da Drops)
+## DROPS_ASSAR=1: em vez de fotos, ASSA a luz global da oficina (VoxelGI) e salva em OficinaLuz.GI_ARQ
+var of: Oficina
+var visual: CarroVisual
+
+
+func _ready() -> void:
+	if OS.has_environment("DROPS_GRAF"):
+		Dados.graficos = OS.get_environment("DROPS_GRAF")
+	# (não chama o super: o mapa carregaria a cidade toda até 600 m — aqui só o quarteirão da Drops)
+	cam = Camera3D.new()
+	cam.far = 1500.0
+	cam.fov = 70.0
+	add_child(cam)
+	sol = DirectionalLight3D.new()
+	sol.shadow_enabled = true
+	add_child(sol)
+	amb = WorldEnvironment.new()
+	add_child(amb)
+	_ambiente_do_jogo()
+	mapa = MapaCIC.new()
+	mapa.alvo = cam
+	mapa.raio_carregar = 45.0
+	mapa.raio_descarregar = 120.0
+	mapa.colocar_alvo_no_spawn = false
+	add_child(mapa)
+	cam.global_position = mapa.drops_ponto(Vector3(0, 1.7, 15))
+	info = Label.new()
+	add_child(info)
+	set_process(false)
+	of = Oficina.new()
+	of.m = self
+	of.xf = mapa.drops_xf
+	of.raiz = Node3D.new()
+	add_child(of.raiz)
+	of.raiz.global_transform = of.xf
+	of._elevador()
+	of._rack()
+	of._caixa_som()
+	of._sala_gamer()
+	if of.has_method("_enfeitar"):
+		of._enfeitar()
+	if OS.has_environment("DROPS_ASSAR"):
+		await get_tree().create_timer(3.0).timeout
+		_assar()
+		get_tree().quit()
+		return
+	_carro()
+	var vp := get_viewport()
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	Graficos.ajustar(amb.environment, sol, false)
+	cam.global_position = mapa.drops_ponto(Vector3(0, 1.7, 15))
+	await get_tree().create_timer(10.0).timeout
+	var vs := OS.get_environment("DROPS_V_VISTAS")
+	if vs == "":
+		vs = ("frente:0.6,1.45,15.6>-2.55,0.7,18.0;lado:-2.4,1.3,14.6>-2.55,0.7,18.0;"
+			+ "tras:-6.0,1.5,20.6>-2.55,0.7,18.0;geral:4.2,2.0,13.2>-1.0,1.0,22.0;"
+			+ "fundo:1.5,1.8,25.5>-2.0,0.8,16.5;perto:-1.0,1.05,16.2>-2.9,0.75,18.0")
+	for v in vs.split(";"):
+		var nome := v.get_slice(":", 0)
+		var p := v.get_slice(":", 1)
+		var a := p.get_slice(">", 0).split_floats(",")
+		var b := p.get_slice(">", 1).split_floats(",")
+		cam.global_position = mapa.drops_ponto(Vector3(a[0], a[1], a[2]))
+		cam.look_at(mapa.drops_ponto(Vector3(b[0], b[1], b[2])))
+		await get_tree().create_timer(2.0).timeout
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO") % nome)
+	get_tree().quit()
+
+
+## luz global da oficina: voxeliza o prédio + móveis (sem carro: carro é coisa que se mexe) e salva o resultado
+func _assar() -> void:
+	var vg := VoxelGI.new()
+	vg.position = OficinaLuz.GI_POS
+	vg.size = OficinaLuz.GI_TAM
+	vg.subdiv = VoxelGI.SUBDIV_128
+	mapa.drops.add_child(vg)
+	# as luzes que o jogo cria pra cabine (OficinaLuz) já estão no mapa; a luz global usa as luzes "ao vivo"
+	vg.bake(self, false)
+	var d := vg.data
+	if d == null:
+		push_error("assar: não gerou dados")
+		return
+	d.interior = true          # dentro da oficina o céu não entra na luz global (só lâmpadas e o sol pelo portão)
+	d.energy = 1.0
+	d.propagation = 0.75
+	d.bias = 1.5
+	d.normal_bias = 0.0
+	var err := ResourceSaver.save(d, OficinaLuz.GI_ARQ)
+	print("assar: salvo ", OficinaLuz.GI_ARQ, " err=", err, " limites=", d.get_bounds())
+
+
+## cópia do main._ambiente (fim de tarde) pra foto sair com a mesma luz do jogo
+func _ambiente_do_jogo() -> void:
+	CarroVisual.usar_reflexo("res://imagens/reflexo/rua.png", 0.75)
+	var env := Environment.new()
+	var ceu := ProceduralSkyMaterial.new()
+	ceu.sky_top_color = Color("3d5f9e")
+	ceu.sky_horizon_color = Color("f2a56b")
+	ceu.sky_curve = 0.12
+	ceu.ground_horizon_color = Color("b8826a")
+	ceu.ground_bottom_color = Color("3a3036")
+	ceu.sun_angle_max = 12.0
+	ceu.sun_curve = 0.08
+	var sky := Sky.new()
+	sky.sky_material = ceu
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("a8a097")
+	env.ambient_light_energy = 0.72
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.88
+	env.glow_enabled = true
+	env.glow_intensity = 0.32
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 1.3
+	env.ssao_enabled = true
+	env.ssao_intensity = 1.2
+	env.fog_enabled = true
+	env.fog_light_color = Color("c9a58e")
+	env.fog_sun_scatter = 0.25
+	env.fog_density = 0.0009
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.1
+	amb.environment = env
+	sol.light_color = Color("ffb27a")
+	sol.light_energy = 1.15
+	sol.directional_shadow_max_distance = 45.0
+	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sol.shadow_blur = 1.5
+	sol.rotation_degrees = Vector3(-16, -62, 0)
+	sol.shadow_enabled = Dados.grafico_alto()
+
+
+func _carro() -> void:
+	var cid := OS.get_environment("DROPS_T21_CARRO") if OS.has_environment("DROPS_T21_CARRO") else "saveirog5"
+	for i in Dados.carros.size():
+		if Dados.carros[i]["id"] == cid:
+			Dados.idx = i
+	var dados: Dictionary = Dados.carro()
+	var cfg: Dictionary = (dados.get("padrao", {}) as Dictionary).duplicate()
+	for k in Dados.cfg():
+		if not cfg.has(k):
+			cfg[k] = Dados.cfg()[k]
+	cfg["desgaste"] = {}
+	cfg["cores_pecas"] = {}
+	if OS.has_environment("DROPS_ACAB"):
+		cfg["acabamento"] = OS.get_environment("DROPS_ACAB")
+	if OS.has_environment("DROPS_COR"):
+		cfg["cor"] = OS.get_environment("DROPS_COR")
+	if OS.has_environment("DROPS_COR2"):
+		cfg["cor2"] = OS.get_environment("DROPS_COR2")
+	visual = CarroVisual.new()
+	add_child(visual)
+	visual.montar(dados, cfg, true)
+	visual.atualizar(cfg)
+	# em cima do elevador (baixado), comprido no eixo do elevador
+	var xf := mapa.drops_xf
+	visual.global_position = xf * Oficina.ELEV
+	var eixo: Vector3 = xf.basis * Oficina.ELEV_EIXO
+	visual.global_rotation.y = atan2(eixo.x, eixo.z)

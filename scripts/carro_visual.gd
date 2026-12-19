@@ -581,7 +581,7 @@ func atualizar(cfg: Dictionary) -> void:
 	mat_pintura.set_shader_parameter("aspereza", p[1])
 	mat_pintura.set_shader_parameter("verniz", p[2])
 	mat_pintura.set_shader_parameter("flip", p[3])
-	mat_pintura.set_shader_parameter("pbr", int(d.get("visual", 1)) >= 2)   # (visual 2) pintura PBR, por carro
+	mat_pintura.set_shader_parameter("pbr", usa_pbr(d))   # (19/12) PBR em todos os carros no ALTO/ULTRA (antes só visual 2)
 	_aplicar_cores_pecas()
 	# altura: o eixo do modelo encaixa no centro da roda e desce o quanto rebaixou
 	_arcos_medir()
@@ -1014,6 +1014,11 @@ func _suavizar(m: MeshInstance3D, s: int) -> void:
 # ---------------------------------------------------------------- materiais (qualquer GLB)
 ## panorama que os carros refletem (a garagem usa o estúdio, a rua usa o fim de tarde)
 static var reflexo: Texture2D
+
+## (19/12) pintura e vidro com reflexo de verdade (verniz, luz das lâmpadas, sonda de reflexo): todos os carros
+## no PC (ALTO/ULTRA). No LEVE (celular/navegador) só os carros "visual": 2 — os outros usam o reflexo desenhado.
+static func usa_pbr(d: Dictionary) -> bool:
+	return int(d.get("visual", 1)) >= 2 or Dados.grafico_alto()
 static var forca_reflexo := 1.0
 
 static func usar_reflexo(arq: String, forca: float) -> void:
@@ -1182,7 +1187,7 @@ func _material_para(cls: String, orig: Material) -> Material:
 			return tl
 		"vidro":
 			var v := _shader("res://scripts/shaders/vidro.gdshader")
-			v.set_shader_parameter("pbr", int(d.get("visual", 1)) >= 2)
+			v.set_shader_parameter("pbr", usa_pbr(d))
 			if sm and sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and sm.albedo_color.a < 0.95:
 				var c := sm.albedo_color
 				v.set_shader_parameter("tinta", Color(c.r, c.g, c.b) * 0.35)

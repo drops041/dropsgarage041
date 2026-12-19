@@ -686,10 +686,16 @@ func _criar_drops() -> void:
 		var l := OmniLight3D.new()
 		l.position = lz[0]
 		l.light_energy = lz[1]
+		if Dados.grafico_alto() and lz[0] == Vector3(-3.4, 2.5, 18.0):
+			l.visible = false   # (19/12) a cabine agora tem os painéis de LED: essa fazia uma bola de luz na parede
 		l.omni_range = lz[2]
 		l.light_color = lz[3]
-		l.shadow_enabled = false
+		# (19/12) PC: as luzes principais do salão e a da cabine fazem sombra (macia no ULTRA)
+		l.shadow_enabled = Dados.grafico_alto() and lz[0] in [Vector3(1.6, 3.9, 16.8), Vector3(0.5, 3.9, 25.8), Vector3(-3.4, 2.5, 18.0), Vector3(6.4, 3.9, 18.0)]
+		l.shadow_blur = 1.4
+		l.light_size = 0.25 if Dados.grafico_ultra() else 0.0
 		drops.add_child(l)
+	OficinaLuz.montar(drops)   # (19/12) lâmpadas brilhando, cabine com painéis, sondas de reflexo e luz global
 
 
 ## (17/12) materiais "de verdade" pra Drops: piso de epóxi com reflexo, paredes pretas de concreto pintado,
