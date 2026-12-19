@@ -778,7 +778,7 @@ func _process(dt: float) -> void:
 	_degrau_y = lerpf(_degrau_y, 0.0, 1.0 - exp(-dt * 16.0))
 	modelo.position = _base_modelo + (pos_lisa - global_position) + Vector3(0, _degrau_y, 0)
 	if _girar:
-		var vel_giro := 10.0 if not _trab.is_empty() else (14.0 if (mirando or olhar_fixo) else 7.5)
+		var vel_giro := 10.0 if not _trab.is_empty() else (16.0 if (mirando or olhar_fixo) else 13.0)
 		modelo.rotation.y = lerp_angle(modelo.rotation.y, _yaw_alvo, 1.0 - exp(-dt * vel_giro))
 	_balanco(dt, _plano)
 
@@ -802,15 +802,15 @@ func _physics_process(dt: float) -> void:
 			_dir_lisa = quer_dir
 		else:
 			var ang := _dir_lisa.signed_angle_to(quer_dir, Vector3.UP)
-			var giro_max := (5.5 if correndo else 8.0) * dt
-			if absf(ang) > 2.6:
-				giro_max *= 2.5      # meia-volta: vira rápido no lugar
+			var giro_max := (11.0 if correndo else 15.0) * dt   # (18/12 noite) era 5,5/8: ficou "travado"
+			if absf(ang) > 2.4:
+				giro_max *= 3.0      # meia-volta: vira rápido no lugar
 			_dir_lisa = _dir_lisa.rotated(Vector3.UP, clampf(ang, -giro_max, giro_max)).normalized()
 	var alvo := _dir_lisa * vel if quer_dir != Vector3.ZERO else Vector3.ZERO
 	if quer_dir == Vector3.ZERO and Vector2(velocity.x, velocity.z).length() < 0.05:
 		_dir_lisa = Vector3.ZERO
-	# arranca e para com peso de gente (antes 7/9: saía e parava seco)
-	var k := 1.0 - exp(-dt * (4.5 if alvo.length() > 0.05 else 6.5))
+	# arranca e para rápido, com só um tiquinho de peso (7/9 era seco demais, 4,5/6,5 ficou lerdo/travado)
+	var k := 1.0 - exp(-dt * (10.0 if alvo.length() > 0.05 else 13.0))
 	velocity.x = lerpf(velocity.x, alvo.x, k)
 	velocity.z = lerpf(velocity.z, alvo.z, k)
 	if not is_on_floor():

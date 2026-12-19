@@ -1948,6 +1948,16 @@ func _stick_input(e: InputEvent) -> void:
 
 
 func _input(e: InputEvent) -> void:
+	# (18/12 noite) PC: segurando o botão direito do mouse a câmera gira (qualquer lugar da tela)
+	if e is InputEventMouseMotion and ((e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_RIGHT) \
+			and not foto and not (oficina and (oficina.pintando or (oficina.mao and oficina.mao.ativo))):
+		var rel := (e as InputEventMouseMotion).relative
+		if pe:
+			ape_yaw = wrapf(ape_yaw - rel.x * 0.006, -PI, PI)
+			if _em_1p:
+				ape_pitch = clampf(ape_pitch - rel.y * 0.005, -1.3, 1.2)
+		else:
+			cam_yaw = wrapf(cam_yaw - rel.x * 0.006, -PI, PI)
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k := (e as InputEventKey).physical_keycode
 		if k == KEY_F:

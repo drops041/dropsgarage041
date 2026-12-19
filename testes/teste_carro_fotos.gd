@@ -93,7 +93,14 @@ func _ready() -> void:
 			Vector3(p.get_slice(">", 1).split_floats(",")[0], p.get_slice(">", 1).split_floats(",")[1], p.get_slice(">", 1).split_floats(",")[2])])
 
 
+var _spray_pronto := not OS.has_environment("DROPS_SPRAY")
+var _spray_rodando := false
 func _process(_dt: float) -> void:
+	if not _spray_pronto:
+		if not _spray_rodando:
+			_spray_rodando = true
+			_spray()
+		return
 	_f += 1
 	var k := int(_f / 12)
 	if _f % 12 == 1 and k < _vistas.size():
@@ -165,3 +172,42 @@ func _raios() -> void:
 		var mat := mm.mesh.surface_get_material(s)
 		print("raio ", par, ": ", mm.get_path().get_concatenated_names().right(60), " sup ", s, " mat ", mat.resource_name if mat else "-", " face ", fi - acum, " pos ", h["position"], " normal ", h["normal"])
 	_raios_rodando = false
+
+
+## (teste) pinta a lateral esquerda com a mesma rajada da pistola: passadas na horizontal, uma em cima da outra
+func _spray() -> void:
+	var camada := visual.camada_tinta()
+	for mm in visual.malhas_pintadas():
+		var b := StaticBody3D.new()
+		b.collision_layer = PinturaMao.COLISAO
+		b.collision_mask = 0
+		b.set_meta("malha", mm)
+		var cs := CollisionShape3D.new()
+		var sh := mm.mesh.create_trimesh_shape()
+		sh.backface_collision = true
+		cs.shape = sh
+		b.add_child(cs)
+		mm.add_child(b)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var dados: Dictionary = Dados.carro()
+	var W := float(dados["W"])
+	var aF := float(dados["axF"])
+	var aR := float(dados["axR"])
+	var cor := Color(OS.get_environment("DROPS_SPRAY_COR") if OS.has_environment("DROPS_SPRAY_COR") else "#1f4fd1")
+	var demaos := int(OS.get_environment("DROPS_SPRAY_DEMAOS")) if OS.has_environment("DROPS_SPRAY_DEMAOS") else 2
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var esp := get_world_3d().direct_space_state
+	var eixos := [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)]
+	var dt := 1.0 / 60.0
+	for d in demaos:
+		for y in [1.0, 0.82, 0.64, 0.46]:
+			var z := aR - 0.5
+			while z < aF + 0.5:
+				var ponta := Vector3(-W / 2.0 - 0.26, y + rng.randf_range(-0.015, 0.015), z)
+				PinturaMao.borrifar(esp, visual, camada, ponta, eixos, dt, cor, rng)
+				z += 0.55 * dt
+	camada.enviar()
+	print("spray pronto")
+	_spray_pronto = true

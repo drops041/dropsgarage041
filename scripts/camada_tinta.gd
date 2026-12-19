@@ -90,6 +90,10 @@ func pintar(p: Vector3, cor: Color, qtd: float, raio: float) -> void:
 				var add := base * (1.0 - d2 / r2)
 				var i := (linha + x) * 4
 				var a := dados[i + 3]
+				# (18/12) passou de uma demão: a tinta engrossa bem mais devagar (a 2ª passada por cima não
+				# escorre; escorrer agora é ficar parado com a pistola no mesmo lugar)
+				if a > DEMAO:
+					add *= 0.3
 				var soma := minf(255.0, a + add)
 				var ganho := int(soma - a + _rng.randf())   # sorteio: 0,3 vira 1 em 30% das vezes
 				if ganho <= 0:

@@ -14,7 +14,7 @@ const OLHO_EM_PE := 1.62
 const OLHO_AGACHADO := 1.02
 const PISTOLA_TELA := Vector3(0.21, -0.2, -0.52)   # onde a pistola fica na frente da câmera (direita, embaixo)
 const BRACO := 0.68                  # m: o pintor estica o braço; distância do bico = olho até a lataria - isso
-const RAIOS := 8                     # raios por quadro (gotas do leque)
+const RAIOS := 24                    # raios por quadro (gotas do leque). (18/12) era 8: espessura irregular = manchas
 # LEQUE como numa pistola de verdade (HVLP): faixa achatada, ~22 cm de comprimento a 22 cm da lataria, mais carregada
 # no meio e mais fraca nas pontas (as passadas se sobrepõem pela metade pra ficar igual). Calibrado (18/12):
 # duas passadas sobrepostas a ~40 cm/s na distância certa = demão certa; parado 1 s = escorre; a 45 cm = falha.
@@ -252,7 +252,7 @@ func _medir_cobertura() -> void:
 	var esc := 0
 	for p in _amostras:
 		var e := float(camada.ler(p)[0])
-		if e > 1.4:
+		if e > 1.55:   # mesmo ponto em que o shader mostra o escorrido
 			esc += 1
 		if e >= 0.75:
 			ok += 1
@@ -360,14 +360,17 @@ func _eixos(ponta: Vector3) -> Array:
 
 ## as gotas: RAIOS raios em leque a partir do bico; cada um que bate deixa tinta em volta do ponto
 func _pintar(dt: float) -> void:
-	var ponta := _ponta
-	var eixos := _eixos(ponta)
+	borrifar(m.get_world_3d().direct_space_state, m.visual, camada, _ponta, _eixos(_ponta), dt, cor, _rng)
+
+
+## uma "rajada" de gotas do leque (o mesmo usado pelo teste de pintura sem o jogo: testes/teste_carro_fotos)
+static func borrifar(esp: PhysicsDirectSpaceState3D, visual: CarroVisual, camada: CamadaTinta, ponta: Vector3, eixos: Array,
+		dt: float, cor: Color, _rng: RandomNumberGenerator, mask := COLISAO) -> void:
 	var eixo: Vector3 = eixos[0]
 	var longo: Vector3 = eixos[1]
 	var curto: Vector3 = eixos[2]
-	var esp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.new()
-	q.collision_mask = COLISAO
+	q.collision_mask = mask
 	for k in RAIOS:
 		# soma de dois sorteios = mais gota no meio do leque, menos nas pontas (borda "esfumada")
 		var a := (_rng.randf() + _rng.randf() - 1.0) * LEQUE_LONGO
@@ -387,7 +390,7 @@ func _pintar(dt: float) -> void:
 		# bolinha de pelo menos ~2 células: a tinta fica numa "casca" grossa o bastante pra leitura suave do
 		# shader não misturar com as células vazias de dentro/fora da lataria (senão fica manchado)
 		var raio := maxf(0.08, 0.035 + dist * 0.16)
-		camada.pintar(m.visual.ponto_no_carro(corpo.get_meta("malha"), hit["position"]), cor, TAXA * dt * forca, raio)
+		camada.pintar(visual.ponto_no_carro(corpo.get_meta("malha"), hit["position"]), cor, TAXA * dt * forca * 8.0 / RAIOS, raio)
 
 
 # ---------------------------------------------------------------- pistola, névoa e som
