@@ -1,11 +1,11 @@
-extends SceneTree
+extends Node
 ## (19/12) gera as animações do avatar do Avaturn (esqueleto Mixamo) a partir do kit UAL do jogo e salva em
-## Pessoa.AVATURN_ANIMS. Uso: godot --headless --path . --script res://ferramentas/avatar_anims.gd
+## Pessoa.AVATURN_ANIMS. Uso: godot --headless --path . res://ferramentas/avatar_anims.tscn
 ## Também junta as animações que vieram do Avaturn (parado/andar/correr/dança), se existirem, com o prefixo "av_".
 
-func _initialize() -> void:
+func _ready() -> void:
 	var mod: Node3D = load("res://modelos/personagens/avaturn/drops.glb").instantiate()
-	root.add_child(mod)
+	add_child(mod)
 	var esq := mod.find_child("Skeleton3D", true, false) as Skeleton3D
 	var t0 := Time.get_ticks_msec()
 	var lib := Pessoa.retarget_ual(esq, mod)
@@ -33,4 +33,4 @@ func _initialize() -> void:
 			lib.add_animation(apelido, lib.get_animation(Pessoa.UAL_NOMES[apelido]))
 	var err := ResourceSaver.save(lib, Pessoa.AVATURN_ANIMS, ResourceSaver.FLAG_COMPRESS)
 	print("avatar: salvo ", Pessoa.AVATURN_ANIMS, " err=", err)
-	quit()
+	get_tree().quit()

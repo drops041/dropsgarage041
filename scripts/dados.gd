@@ -90,6 +90,7 @@ static func custo_roda(aro: int) -> int:
 var carros: Array = []
 var idx := 0                 # carro escolhido
 var personagem := "protagonista"   # quem anda a pé
+const AVATAR := "res://modelos/personagens/avaturn/drops_anims.res"   # (19/12) avatar do dono: só vale com as animações prontas
 var visual := {}   # (fase 2) roupa, cabelo e pele do protagonista (ver Pessoa.VISUAL_PADRAO)
 var configs := {}            # id do carro -> configuração
 var dinheiro := 1000000
@@ -222,6 +223,8 @@ func _ready() -> void:
 						idx = i
 			if not salvo.has("v43"):
 				personagem = "protagonista"   # v43: protagonista novo (sem bug de animação) vira o padrão uma vez
+			if not salvo.has("v45") and ResourceLoader.exists(AVATAR):
+				personagem = "avatar"   # (19/12) v45: o avatar do dono (Avaturn) vira o padrão uma vez
 			visual = salvo.get("visual", {}) if salvo.get("visual", {}) is Dictionary else {}
 			dinheiro = maxi(1000000, int(salvo.get("dinheiro", 1000000)))
 			recordes = salvo.get("recordes", {})
@@ -233,6 +236,8 @@ func _ready() -> void:
 			faixa = clampi(int(salvo.get("faixa", 0)), 0, MUSICAS.size() - 1)
 			if str(salvo.get("modo", "livre")) == "historia" and not OS.has_environment("DROPS_TESTE") and not OS.has_environment("DROPS_LIVRE"):
 				_voltar_historia = true   # fechou o jogo no modo história: volta nele
+	if not FileAccess.file_exists(ARQUIVO) and ResourceLoader.exists(AVATAR):
+		personagem = "avatar"
 	if OS.has_environment("DROPS_VISUAL"):   # testes: visual do protagonista em JSON
 		visual = JSON.parse_string(OS.get_environment("DROPS_VISUAL"))
 	if OS.has_environment("DROPS_PERSONAGEM"):
@@ -402,7 +407,7 @@ func salvar() -> void:
 	var lv := _livre if modo == "historia" else {"idx": idx, "configs": configs, "dinheiro": dinheiro}
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"v31": true, "v43": true, "v44": true, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo}))
+		f.store_string(JSON.stringify({"v31": true, "v43": true, "v44": true, "v45": true, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo}))
 	if modo == "historia":
 		var h := FileAccess.open(ARQUIVO_HISTORIA, FileAccess.WRITE)
 		if h:
