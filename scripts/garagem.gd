@@ -255,7 +255,7 @@ func _enfeites(w: float, dep: float, h: float, nova: bool) -> void:
 	sonda.box_projection = true
 	sonda.update_mode = ReflectionProbe.UPDATE_ONCE
 	sonda.intensity = 1.0
-	if RenderingServer.get_rendering_device() != null and not ResourceLoader.exists("res://imagens/estudio/estudio.hdr"):
+	if (RenderingServer.call("get_rendering_device") if RenderingServer.has_method("get_rendering_device") else null) != null and not ResourceLoader.exists("res://imagens/estudio/estudio.hdr"):
 		add_child(sonda)   # (visual 2) com o estúdio HDR quem reflete é ele (a sonda da sala deixava o reflexo escuro)
 	# luz amarela da marca batendo no fundo
 	var o := OmniLight3D.new()

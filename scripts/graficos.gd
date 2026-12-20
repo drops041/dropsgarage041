@@ -13,7 +13,7 @@ static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) ->
 		return
 	var alto := Dados.grafico_alto()
 	var ultra := Dados.grafico_ultra()
-	var forward := RenderingServer.get_rendering_device() != null   # GI/SSR/SSIL só existem no Forward+
+	var forward := (RenderingServer.call("get_rendering_device") if RenderingServer.has_method("get_rendering_device") else null) != null   # GI/SSR/SSIL só existem no Forward+
 	# cor de câmera: AgX segura o estouro do sol e deixa a lataria com brilho mais real que o Filmic
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX if alto else Environment.TONE_MAPPER_FILMIC
 	# luz ambiente: do céu (muda com a direção) em vez de uma cor só igual em tudo

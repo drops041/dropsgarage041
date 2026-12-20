@@ -299,7 +299,7 @@ static func _marcas(drops: Node3D) -> void:
 
 
 static func _luz_global(drops: Node3D) -> void:
-	if RenderingServer.get_rendering_device() == null or not ResourceLoader.exists(GI_ARQ) or OS.has_environment("DROPS_SEM_GI"):
+	if (RenderingServer.call("get_rendering_device") if RenderingServer.has_method("get_rendering_device") else null) == null or not ResourceLoader.exists(GI_ARQ) or OS.has_environment("DROPS_SEM_GI"):
 		return
 	var vg := VoxelGI.new()
 	vg.name = "LuzGlobal"

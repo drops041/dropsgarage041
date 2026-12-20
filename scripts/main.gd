@@ -268,7 +268,7 @@ func _ambiente() -> void:
 	sonda.update_mode = ReflectionProbe.UPDATE_ONCE
 	sonda.intensity = 0.9
 	sonda.max_distance = 80.0
-	if RenderingServer.get_rendering_device() != null:  # reflexo só no Forward+ (no modo compatível fica preto)
+	if (RenderingServer.call("get_rendering_device") if RenderingServer.has_method("get_rendering_device") else null) != null:  # reflexo só no Forward+ (no modo compatível fica preto)
 		add_child(sonda)
 	var sol := DirectionalLight3D.new()   # sol de fim de tarde, baixo e alaranjado
 	sol.light_color = Color("ffb27a")
