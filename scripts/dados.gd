@@ -205,6 +205,9 @@ func _ready() -> void:
 	AudioServer.add_bus_effect(0, ef)
 	_espectro = AudioServer.get_bus_effect_instance(0, AudioServer.get_bus_effect_count(0) - 1) as AudioEffectSpectrumAnalyzerInstance
 	carros = JSON.parse_string(FileAccess.get_file_as_string("res://carros.json"))
+	if so_oficina():   # (19/12) pré-teste da oficina: só os 3 carros escolhidos
+		carros = carros.filter(func(c): return str(c["id"]) in CARROS_OFICINA)
+		carros.sort_custom(func(a, b): return CARROS_OFICINA.find(str(a["id"])) < CARROS_OFICINA.find(str(b["id"])))
 	for i in carros.size():
 		if carros[i]["id"] == "saveiro":
 			idx = i
@@ -460,7 +463,14 @@ func zerar_historia() -> void:
 
 ## (demo do navegador: só a oficina e alguns carros, pra mostrar pros amigos)
 static func demo() -> bool:
-	return OS.has_feature("demo") or OS.has_environment("DROPS_DEMO")
+	return OS.has_feature("demo") or OS.has_environment("DROPS_DEMO") or so_oficina()
+
+
+## (19/12) PRÉ-TESTE DA OFICINA (link do navegador): só a Drops Garage, sem a cidade, com 3 carros pra reformar
+const CARROS_OFICINA := ["saveirog5", "astrag", "saveirog3"]
+
+static func so_oficina() -> bool:
+	return OS.has_feature("oficina") or OS.has_environment("DROPS_OFICINA")
 
 
 # ---------------------------------------------------------------- demo do navegador: carros baixados na hora

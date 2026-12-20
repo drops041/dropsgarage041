@@ -7,6 +7,7 @@ class_name MapaCIC
 @export var alvo: Node3D
 @export var pasta := "res://mapa_cic/"
 @export var raio_carregar := 600.0
+var so_blocos: Array = []   # (19/12) pré-teste da oficina: só esses blocos (os outros nem vêm no pacote)
 @export var raio_descarregar := 800.0
 @export var distancia_construcoes := 650.0
 @export var distancia_arvores := 340.0
@@ -229,6 +230,8 @@ func _atualizar(inicio: bool) -> void:
 	var falta := []
 	_falta_perto = false
 	for nome in blocos:
+		if not so_blocos.is_empty() and not so_blocos.has(nome):
+			continue
 		var b: Dictionary = blocos[nome]
 		var d := Vector2(p.x - b["centro"][0], p.z - b["centro"][1]).length()
 		var dp := _dist_bloco(nome, p)

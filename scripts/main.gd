@@ -131,12 +131,14 @@ var _f := 0
 func _ready() -> void:
 	var _t_ini := Time.get_ticks_msec()
 	CarroVisual.detalhe_total = false
+	var so := Dados.so_oficina()   # (19/12) pré-teste: só a oficina, sem a cidade
 	_ambiente()
 	_cidade()
 	if OS.has_environment("DROPS_TEMPO"):
 		print("tempo cidade: ", Time.get_ticks_msec() - _t_ini, " ms")
-	_predios()
-	_lombadas()
+	if not so:
+		_predios()
+		_lombadas()
 	cam = Camera3D.new()
 	cam.fov = 62.0
 	cam.far = 700.0
@@ -152,13 +154,29 @@ func _ready() -> void:
 	_efeitos()
 	_hud()
 	var fs := mapa.drops_xf.basis * Vector3(0, 0, -1)
-	_criar_carro(mapa.drops_ponto(SAIDA_LOCAL), atan2(fs.x, fs.z))
+	if so:
+		# já em cima do elevador da cabine, de frente
+		var meio := (float(Dados.carro()["axF"]) + float(Dados.carro()["axR"])) / 2.0
+		var ez: Vector3 = mapa.drops_xf.basis * Oficina.ELEV_EIXO
+		_criar_carro(mapa.no_chao(mapa.drops_ponto(Oficina.ELEV) - ez * meio, 0.6), atan2(ez.x, ez.z))
+	else:
+		_criar_carro(mapa.drops_ponto(SAIDA_LOCAL), atan2(fs.x, fs.z))
 	mapa.alvo = carro
-	intro = 2.5
+	intro = 0.0 if so else 2.5
 	oficina = Oficina.new()
 	oficina.name = "Oficina"
 	oficina.m = self
 	add_child(oficina)
+	if OS.has_environment("DROPS_PRINT"):   # (19/12) foto da tela depois de uns segundos (testes do pré-teste)
+		get_tree().create_timer(float(OS.get_environment("DROPS_PRINT_T")) if OS.has_environment("DROPS_PRINT_T") else 12.0).timeout.connect(func():
+			print("print: quadros ", Engine.get_process_frames(), " fps ", Engine.get_frames_per_second(), " pe ", pe)
+			var img := get_viewport().get_texture().get_image()
+			if img:
+				img.save_png(OS.get_environment("DROPS_PRINT"))
+			get_tree().quit())
+	if so:
+		_montar_so_oficina()
+		return
 	if Dados.modo == "historia":   # (modo história) o Drafael, os serviços e a entrega na loja
 		historia = Historia.new()
 		historia.name = "Historia"
@@ -180,6 +198,25 @@ func _ready() -> void:
 	add_child(role)
 	role.iniciar(self)
 	get_viewport().size_changed.connect(_posicionar_botoes)
+
+
+# ---------------------------------------------------------------- (19/12) PRÉ-TESTE: SÓ A OFICINA
+## link do navegador pra galera testar a reforma: carro no elevador da cabine, você a pé do lado, portão
+## fechado (uma parede invisível na entrada da oficina) e um botão pra trocar de carro (3 carros).
+func _montar_so_oficina() -> void:
+	mapa.auto_portao = false
+	mapa.abrir_portao(false)
+	var parede := StaticBody3D.new()
+	parede.name = "FechaOficina"
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(13.6, 5.0, 0.4)
+	cs.shape = bx
+	parede.add_child(cs)
+	add_child(parede)
+	parede.global_transform = Transform3D(mapa.drops_xf.basis, mapa.drops_ponto(Vector3(1.48, 2.5, 13.3)))
+	descer.call_deferred()
+	toast("PRÉ-TESTE DA OFICINA: chega perto do carro e aperta E", 5.0)
 
 
 # ---------------------------------------------------------------- fim de tarde
@@ -278,7 +315,12 @@ func _cidade() -> void:
 	mapa = MapaCIC.new()
 	mapa.name = "MapaCIC"
 	mapa.luzes_dos_postes = false   # fim de tarde: as lâmpadas acendem (brilho), sem luz extra pesada no modo compatível
-	if Dados.leve():   # celular: carrega menos em volta
+	if Dados.so_oficina():   # pré-teste da oficina: só o quarteirão da Drops em volta (a casa e a rua da frente)
+		mapa.raio_carregar = 130.0    # (blocos de 300 m: só o da Drops, a 112 m do centro dele)
+		mapa.so_blocos = ["bloco_6_7"]
+		mapa.raio_descarregar = 200.0
+		mapa.distancia_arvores = 120.0
+	elif Dados.leve():   # celular: carrega menos em volta
 		mapa.raio_carregar = 480.0
 		mapa.raio_descarregar = 640.0
 		if not Dados.grafico_alto():   # gráfico leve: árvores e postes somem mais perto
@@ -1167,6 +1209,17 @@ func _ligar_motor() -> void:
 				som_motor.play())
 
 
+## (19/12) desceu do carro: o motor desliga (o ronco e o pneu paravam só quando o carro estava sendo
+## atualizado, e a pé ele não é: ficava roncando com você andando pela oficina)
+func _desligar_motor() -> void:
+	_motor_ligado = false
+	for sp: AudioStreamPlayer3D in [som_motor, som_pneu]:
+		if sp and sp.playing:
+			var tw := create_tween()
+			tw.tween_property(sp, "volume_db", -60.0, 0.35)
+			tw.tween_callback(func(): if pe: sp.stop())
+
+
 ## ronco do motor: 5 marchas simuladas (a rotação sobe e cai a cada troca) + pneu cantando quando escorrega
 func _sons_carro(dt: float, vel: float, acel: float, freio: float, mao: bool) -> void:
 	if som_motor == null or som_motor.stream == null:
@@ -1717,6 +1770,7 @@ func descer() -> void:
 		return
 	pe = true
 	Input.action_release("acelerar")
+	_desligar_motor()
 	if pessoa == null:
 		pessoa = Pessoa.new()
 		add_child(pessoa)
@@ -2119,8 +2173,12 @@ func _hud() -> void:
 	_botao("freio_mao", "DRIFT", 44, escuro)
 	_botao_ui("GARAGEM", "garagem").pressed.connect(func():
 		_salvar_ar()
-		Carregando.ir("res://cenas/garagem.tscn"))
-	_botao_ui("CARRO", "carro").pressed.connect(func(): Carregando.durante(_proximo_carro, "Trazendo o carro"))
+		Carregando.ir("res://cenas/oficina_demo.tscn" if Dados.so_oficina() else "res://cenas/garagem.tscn"))
+	_botao_ui("CARRO", "carro").pressed.connect(func():
+		if Dados.so_oficina():   # pré-teste: escolhe entre os 3 carros na tela de entrada
+			Carregando.ir("res://cenas/oficina_demo.tscn")
+		else:
+			Carregando.durante(_proximo_carro, "Trazendo o carro"))
 	var bm := _botao_ui("♫ MÚSICA", "musica")
 	var pm := Dados.painel_musica()   # tocar/parar, trocar de música e volume só da música
 	bm.add_child(pm)

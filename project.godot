@@ -13,6 +13,7 @@ config_version=5
 config/name="Drops Garage Racha"
 config/description="Rolê de rebaixado da Drops Garage"
 run/main_scene="res://cenas/garagem.tscn"
+run/main_scene.oficina="res://cenas/oficina_demo.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 boot_splash/bg_color=Color(0.05, 0.05, 0.055, 1)
 boot_splash/stretch_mode=0
