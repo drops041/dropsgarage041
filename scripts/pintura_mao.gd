@@ -67,6 +67,10 @@ var _manga: Node3D
 var _aperto := 0.0                   # 0..1 do gatilho puxado
 var _t_anim := 0.0
 const OMBRO_TELA := Vector3(0.36, -0.52, 0.14)   # de onde vem o braço (fora da tela, embaixo à direita)
+# (20/12) o braço é o DO PRÓPRIO BONECO (IK); a luva+manga acima só se o esqueleto não servir
+var _ik: BracoIK
+var _ik_nos: Array = []
+var _alvo_mao: Node3D
 # tela
 var ferramenta := "pistola"          # (19/12) "pistola" | "martelo" (tirar amassado) | "lixa" (lixadeira orbital)
 var lixa_c: CamadaTinta              # grade do que já foi lixado (A = quanto)
@@ -162,6 +166,7 @@ func fechar() -> void:
 	_pulso = null
 	_dedos = null
 	_gat = null
+	_tirar_ik()
 	_subir_escada(false)
 	_colisao(false)
 	if hud:
@@ -413,6 +418,12 @@ func _animar_braco(dt: float) -> void:
 	var treme := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * 0.0009 * _aperto
 	var base := PISTOLA_TELA if ferramenta == "pistola" else PISTOLA_TELA + Vector3(0.0, 0.03, 0.04)
 	_arma.position = base + Vector3(passo * 0.6, resp + absf(passo), 0.01 * _aperto) + treme
+	if _ik and _alvo_mao:
+		# o braço do boneco tem tamanho certo: se a pistola ficou longe do ombro, ela vem pra perto (a mão nunca solta)
+		var d := _alvo_mao.global_position - _ik.ombro_global()
+		var max_d := _ik.alcance * 0.95
+		if d.length() > max_d:
+			_arma.global_position -= d.normalized() * (d.length() - max_d)
 	if _manga and _pulso:
 		var cam: Camera3D = m.cam
 		var w := _pulso.global_position
@@ -424,9 +435,54 @@ func _animar_braco(dt: float) -> void:
 		_manga.global_transform = Transform3D(Basis(x, y, x.cross(y)).orthonormalized().scaled(Vector3.ONE * 0.75), w)
 
 
+## põe o braço direito do boneco segurando o punho (IK) e o esquerdo descansando do lado. false = esqueleto não serve
+func _braco_do_boneco(punho: Node3D) -> bool:
+	var mod: Node3D = m.pessoa.modelo if m.pessoa else null
+	if mod == null:
+		return false
+	_alvo_mao = Node3D.new()
+	_alvo_mao.name = "alvo_pulso"
+	punho.add_child(_alvo_mao)
+	_alvo_mao.position = Vector3(-0.02, -0.045, -0.035)   # pulso atrás e um pouco abaixo do cabo
+	var extras: Array[Node3D] = []
+	for p in [Vector3(0.6, -0.8, 0.1), Vector3(-0.3, -0.95, 0.12), Vector3(-0.6, -0.5, 0.4)]:
+		var n := Node3D.new()   # polo do cotovelo direito, mão esquerda e polo do cotovelo esquerdo (na câmera)
+		m.cam.add_child(n)
+		n.position = p
+		extras.append(n)
+	_ik_nos = BracoIK.montar(mod, _alvo_mao, extras[0], extras[1], extras[2])
+	if _ik_nos.is_empty():
+		for n in extras:
+			n.queue_free()
+		_alvo_mao.queue_free()
+		_alvo_mao = null
+		return false
+	_ik_nos.append_array(extras)
+	for n in _ik_nos:
+		if n is BracoIK:
+			_ik = n
+	m.pessoa.corpo_visivel(true)   # o corpo aparece (a cabeça some só pra câmera)
+	return true
+
+
+func _tirar_ik() -> void:
+	for n in _ik_nos:
+		if is_instance_valid(n):
+			n.queue_free()
+	_ik_nos.clear()
+	if _ik and is_instance_valid(_ik) and _ik._cabeca >= 0 and _ik.get_skeleton():
+		var sk := _ik.get_skeleton()
+		sk.set_bone_pose_scale(_ik._cabeca, sk.get_bone_rest(_ik._cabeca).basis.get_scale())
+	_ik = null
+	_alvo_mao = null
+	# a cabeça escalada pelo modificador volta sozinha no próximo quadro (a animação reescreve a pose)
+
+
 ## ESPAÇO: sobe/desce da escadinha de pintor (com rodinhas: anda junto). Lá de cima alcança o teto e o capô.
 func _subir_escada(sim: bool) -> void:
 	escada = sim
+	if m.pessoa:
+		m.pessoa.elevar = BracoPintor.ALTURA if sim else 0.0
 	if sim:
 		m.pessoa.agachado = false
 		if _esc_no == null:
@@ -496,6 +552,7 @@ static func borrifar(esp: PhysicsDirectSpaceState3D, visual: CarroVisual, camada
 # ---------------------------------------------------------------- pistola, névoa e som
 ## pistola de pintura na frente da câmera (como em jogo de primeira pessoa) + névoa em leque + som do ar
 func _montar_pistola() -> void:
+	_tirar_ik()
 	if ferramenta != "pistola":
 		_montar_ferramenta()
 		return
@@ -514,12 +571,14 @@ func _montar_pistola() -> void:
 		_bico = pt.get_parent() as Node3D
 		pt.emitting = false
 		pt.queue_free()
-	# (20/12) a mão de luva no punho e o antebraço com a manga do moletom
+	# (20/12) a mão do boneco no punho (IK); se não der, a mão de luva e o antebraço com a manga do moletom
 	var ph := f.find_child("pistola_hvlp", true, false) as Node3D
 	if ph:
 		var pn := ph.find_child("punho", true, false) as Node3D
 		_gat = ph.find_child("gatilho", true, false) as Node3D
-		if pn:
+		if pn and _braco_do_boneco(pn):
+			pass
+		elif pn:
 			var r := BracoPintor.mao(pn)
 			_dedos = r[0]
 			_pulso = r[1]

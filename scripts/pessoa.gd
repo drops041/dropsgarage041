@@ -52,6 +52,7 @@ var _p_ant := Vector3.ZERO
 var _p_cur := Vector3.ZERO
 var _tem_p := false
 var _base_modelo := Vector3.ZERO
+var elevar := 0.0   # (20/12) em cima da escadinha de pintor: o corpo sobe junto (a colisão fica no chão)
 var pos_lisa := Vector3.ZERO
 var anim: AnimationPlayer
 var atual := ""
@@ -956,7 +957,7 @@ func _process(dt: float) -> void:
 		return
 	pos_lisa = lisa()
 	_degrau_y = lerpf(_degrau_y, 0.0, 1.0 - exp(-dt * 16.0))
-	modelo.position = _base_modelo + (pos_lisa - global_position) + Vector3(0, _degrau_y, 0)
+	modelo.position = _base_modelo + (pos_lisa - global_position) + Vector3(0, _degrau_y + elevar, 0)
 	if _girar:
 		var vel_giro := 10.0 if not _trab.is_empty() else (16.0 if (mirando or olhar_fixo) else 13.0)
 		modelo.rotation.y = lerp_angle(modelo.rotation.y, _yaw_alvo, 1.0 - exp(-dt * vel_giro))

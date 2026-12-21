@@ -3426,6 +3426,9 @@ func _teste_pintura() -> void:
 		print("t21 depois de 4 passadas: cob ", mao.cobertura, " fina ", mao.fina, " esc ", mao.escorrido)
 		foto.call("2_quatro_passadas")
 	if _f == 466 and mao:
+		print("t21 braço do boneco (IK): ", mao._ik != null, " alcance ", snappedf(mao._ik.alcance if mao._ik else 0.0, 0.01),
+			" mão→alvo ", snappedf(mao._ik.mao_global.distance_to(mao._alvo_mao.global_position) if mao._ik else -1.0, 0.001),
+			" ombro→alvo ", snappedf(mao._ik.ombro_global().distance_to(mao._alvo_mao.global_position) if mao._ik else -1.0, 0.001))
 		var y0 := cam.global_position.y
 		mao._subir_escada(true)
 		mao.camera(0.016)
