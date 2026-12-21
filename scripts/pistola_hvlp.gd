@@ -69,6 +69,7 @@ static func criar(cor: Color) -> Node3D:
 
 	# ---- punho: inclinado pra trás, achatado dos lados, com borracha na frente
 	var punho := Node3D.new()
+	punho.name = "punho"
 	punho.position = Vector3(0, 0.008, EIXO_Z - 0.008)
 	punho.rotation.x = 0.26          # inclina o pé do punho pra trás
 	r.add_child(punho)
@@ -103,6 +104,7 @@ static func criar(cor: Color) -> Node3D:
 
 	# ---- gatilho de dois dedos: pino em cima, desce curvo na frente do punho
 	var gat := Node3D.new()
+	gat.name = "gatilho"
 	gat.position = Vector3(0, 0.05, EIXO_Z + 0.013)
 	r.add_child(gat)
 	_cil(gat, 0.0035, 0.03, Vector3.ZERO, Vector3.RIGHT, cromo)   # pino

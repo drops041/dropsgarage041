@@ -456,6 +456,7 @@ func sair_historia() -> void:
 ## começa a história do zero (apaga o progresso da história; o modo livre não muda)
 func zerar_historia() -> void:
 	configs = {}
+	CamadaTinta.apagar_historia()   # (20/12) tinta borrifada e lixa dos carros também (antes ficava a pintura velha)
 	dinheiro = HISTORIA_DINHEIRO_INICIAL
 	historia = {"etapa": "abertura", "garagem": [], "nivel": 1, "xp": 0}
 	salvar()

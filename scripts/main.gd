@@ -3425,6 +3425,13 @@ func _teste_pintura() -> void:
 		stick_v = Vector2.ZERO
 		print("t21 depois de 4 passadas: cob ", mao.cobertura, " fina ", mao.fina, " esc ", mao.escorrido)
 		foto.call("2_quatro_passadas")
+	if _f == 466 and mao:
+		var y0 := cam.global_position.y
+		mao._subir_escada(true)
+		mao.camera(0.016)
+		print("t21 escadinha: olho subiu ", snappedf(cam.global_position.y - y0, 0.01), " m, braço ", mao._manga != null,
+			" pulso ", mao._pulso != null, " plataforma ", mao._esc_no != null)
+		mao._subir_escada(false)
 	if _f == 470:
 		# parado 1,5 s no mesmo lugar: tem que escorrer
 		mao.teste_spray = true

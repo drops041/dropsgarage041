@@ -57,6 +57,16 @@ var _jato: CPUParticles3D            # névoa de tinta em leque
 var _som: AudioStreamPlayer3D
 var _vol := 0.0
 var _rng := RandomNumberGenerator.new()
+# (20/12) braço do pintor (luva + manga) e escadinha pra alcançar teto e capô
+var escada := false
+var _esc_no: Node3D
+var _dedos: Node3D                   # indicador e médio no gatilho
+var _gat: Node3D                     # gatilho da pistola
+var _pulso: Node3D
+var _manga: Node3D
+var _aperto := 0.0                   # 0..1 do gatilho puxado
+var _t_anim := 0.0
+const OMBRO_TELA := Vector3(0.36, -0.52, 0.14)   # de onde vem o braço (fora da tela, embaixo à direita)
 # tela
 var ferramenta := "pistola"          # (19/12) "pistola" | "martelo" (tirar amassado) | "lixa" (lixadeira orbital)
 var lixa_c: CamadaTinta              # grade do que já foi lixado (A = quanto)
@@ -148,6 +158,11 @@ func fechar() -> void:
 		_arma.queue_free()
 		_arma = null
 		_bico = null
+	_manga = null
+	_pulso = null
+	_dedos = null
+	_gat = null
+	_subir_escada(false)
 	_colisao(false)
 	if hud:
 		hud.visible = false
@@ -300,6 +315,8 @@ func _process(dt: float) -> void:
 		return
 	m.pessoa.mira_yaw = m.ape_yaw + PI
 	_mirar()
+	_animar_braco(dt)
+	_posicionar_escada()
 	if ferramenta != "pistola":
 		_processar_ferramenta(dt)
 		return
@@ -339,7 +356,8 @@ func _dir() -> Vector3:
 func camera(_dt: float) -> bool:
 	if not ativo:
 		return false
-	var olho: Vector3 = m.pessoa.lisa() + Vector3.UP * (OLHO_AGACHADO if m.pessoa.agachado else OLHO_EM_PE)
+	var olho: Vector3 = m.pessoa.lisa() + Vector3.UP * ((OLHO_AGACHADO if m.pessoa.agachado else OLHO_EM_PE)
+		+ (BracoPintor.ALTURA if escada else 0.0))
 	var plano := Vector3(-sin(m.ape_yaw), 0, -cos(m.ape_yaw))
 	olho += plano * 0.1
 	m.cam_pos = olho
@@ -375,6 +393,58 @@ func _mirar() -> void:
 		var ax: Vector3 = eixos[0]
 		var longo: Vector3 = eixos[1]
 		_jato.global_transform = Transform3D(Basis(ax, longo.cross(ax).normalized(), longo), _ponta)
+
+
+## (20/12) braço vivo: respira parado, balança andando, treme um pouco com o ar saindo,
+## os dois dedos puxam o gatilho quando pinta e a manga liga o pulso ao ombro (fora da tela)
+func _animar_braco(dt: float) -> void:
+	if _arma == null:
+		return
+	_t_anim += dt
+	_aperto = move_toward(_aperto, 1.0 if _spray else 0.0, dt * 9.0)
+	if _gat:
+		_gat.rotation.x = -0.24 * _aperto
+	if _dedos:
+		_dedos.rotation.x = -0.24 * _aperto
+	var vel := Vector2(m.pessoa.velocity.x, m.pessoa.velocity.z).length() if m.pessoa else 0.0
+	var anda := clampf(vel / 1.2, 0.0, 1.0)
+	var passo := sin(_t_anim * 8.5) * 0.007 * anda
+	var resp := sin(_t_anim * 1.7) * 0.0025 * (1.0 - anda)
+	var treme := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * 0.0009 * _aperto
+	var base := PISTOLA_TELA if ferramenta == "pistola" else PISTOLA_TELA + Vector3(0.0, 0.03, 0.04)
+	_arma.position = base + Vector3(passo * 0.6, resp + absf(passo), 0.01 * _aperto) + treme
+	if _manga and _pulso:
+		var cam: Camera3D = m.cam
+		var w := _pulso.global_position
+		var s := cam.to_global(OMBRO_TELA)
+		var y := (w - s).normalized()
+		var x := y.cross(cam.global_basis.y).normalized()
+		if x.length() < 0.1:
+			x = cam.global_basis.x
+		_manga.global_transform = Transform3D(Basis(x, y, x.cross(y)).orthonormalized().scaled(Vector3.ONE * 0.75), w)
+
+
+## ESPAÇO: sobe/desce da escadinha de pintor (com rodinhas: anda junto). Lá de cima alcança o teto e o capô.
+func _subir_escada(sim: bool) -> void:
+	escada = sim
+	if sim:
+		m.pessoa.agachado = false
+		if _esc_no == null:
+			_esc_no = BracoPintor.plataforma()
+			_esc_no.top_level = true
+			add_child(_esc_no)
+		_posicionar_escada()
+		m.toast("EM CIMA DA ESCADINHA: dá pra pintar teto e capô (ESPAÇO desce)", 2.0)
+	elif _esc_no:
+		_esc_no.queue_free()
+		_esc_no = null
+		if ativo:
+			m.toast("DESCEU DA ESCADINHA", 1.2)
+
+
+func _posicionar_escada() -> void:
+	if _esc_no and m.pessoa:
+		_esc_no.global_transform = Transform3D(Basis(Vector3.UP, m.ape_yaw), m.pessoa.lisa())
 
 
 ## [direção do jato, comprimento do leque, espessura do leque]
@@ -444,6 +514,18 @@ func _montar_pistola() -> void:
 		_bico = pt.get_parent() as Node3D
 		pt.emitting = false
 		pt.queue_free()
+	# (20/12) a mão de luva no punho e o antebraço com a manga do moletom
+	var ph := f.find_child("pistola_hvlp", true, false) as Node3D
+	if ph:
+		var pn := ph.find_child("punho", true, false) as Node3D
+		_gat = ph.find_child("gatilho", true, false) as Node3D
+		if pn:
+			var r := BracoPintor.mao(pn)
+			_dedos = r[0]
+			_pulso = r[1]
+			_manga = BracoPintor.antebraco()
+			_manga.top_level = true
+			_arma.add_child(_manga)
 	for mi in _arma.find_children("*", "GeometryInstance3D", true, false):
 		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _jato == null:
@@ -627,6 +709,10 @@ func _input(e: InputEvent) -> void:
 		m.ape_yaw = wrapf(m.ape_yaw - r.x * 0.003, -PI, PI)
 		pitch = clampf(pitch - r.y * 0.003, -1.35, 1.2)
 		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_SPACE \
+			and not cores_abertas:
+		_subir_escada(not escada)
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT \
 			and ferramenta == "martelo" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		bater()
@@ -716,7 +802,7 @@ func _montar_tela() -> void:
 	info.add_theme_font_size_override("font_size", 15)
 	vb.add_child(info)
 	var ajuda := Label.new()
-	ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer\nR: leque em pé/deitado · Q: agachar · C: cores\nWASD: andar · M: serviços · ESC: terminar"
+	ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer\nR: leque em pé/deitado · Q: agachar · ESPAÇO: escadinha · C: cores\nWASD: andar · M: serviços · ESC: terminar"
 	ajuda.add_theme_font_size_override("font_size", 13)
 	ajuda.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 	vb.add_child(ajuda)
@@ -1032,13 +1118,13 @@ func _textos_ferramenta() -> void:
 	match ferramenta:
 		"martelo":
 			_tit.text = "MARTELINHO (DESAMASSAR)"
-			_ajuda.text = "Mouse: mirar no contorno amarelo · Clique: bater\nQ: agachar · WASD: andar · M: serviços · ESC: terminar"
+			_ajuda.text = "Mouse: mirar no contorno amarelo · Clique: bater\nQ: agachar · ESPAÇO: escadinha · WASD: andar · M: serviços · ESC: terminar"
 		"lixa":
 			_tit.text = "LIXA (TIRAR TINTA VELHA E FERRUGEM)"
-			_ajuda.text = "Mouse: mirar · Segura o botão esquerdo: lixar\nQ: agachar · WASD: andar · M: serviços · ESC: terminar"
+			_ajuda.text = "Mouse: mirar · Segura o botão esquerdo: lixar\nQ: agachar · ESPAÇO: escadinha · WASD: andar · M: serviços · ESC: terminar"
 		_:
 			_tit.text = "PINTURA NA MÃO"
-			_ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer\nR: leque em pé/deitado · Q: agachar · C: cores\nWASD: andar · M: serviços · ESC: terminar"
+			_ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer\nR: leque em pé/deitado · Q: agachar · ESPAÇO: escadinha · C: cores\nWASD: andar · M: serviços · ESC: terminar"
 
 
 ## onde a mira bate na lataria: [ponto no mundo, ponto no espaço do corpo] ou [] se não bate

@@ -131,12 +131,28 @@ func limpar() -> void:
 
 
 # ---------------------------------------------------------------- guardar no disco (um arquivo por carro)
+## (20/12) a história guarda a tinta numa pasta própria: o NOVO JOGO apaga ela inteira
+## e a pintura do modo livre não vaza pra história (nem o contrário)
+static func pasta() -> String:
+	return PASTA + "historia/" if Dados.modo == "historia" else PASTA
+
+
 static func _arq(id: String) -> String:
-	return PASTA + id + ".tinta"
+	return pasta() + id + ".tinta"
+
+
+## apaga toda a tinta/lixa guardada da história (NOVO JOGO)
+static func apagar_historia() -> void:
+	var p := PASTA + "historia/"
+	var dir := DirAccess.open(p)
+	if dir == null:
+		return
+	for arq in dir.get_files():
+		DirAccess.remove_absolute(p + arq)
 
 
 func salvar(id: String) -> void:
-	DirAccess.make_dir_recursive_absolute(PASTA)
+	DirAccess.make_dir_recursive_absolute(pasta())
 	var f := FileAccess.open(_arq(id), FileAccess.WRITE)
 	if f == null:
 		return
