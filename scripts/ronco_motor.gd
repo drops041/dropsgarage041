@@ -3,14 +3,18 @@ extends Node3D
 ## (23/12) RONCO ESPORTIVO — gravações de motor de verdade (CC0, ver LEIA-ME) em 7 faixas de giro, cada uma COM e
 ## SEM o pé no acelerador. Todas foram esticadas pra mesma nota (1800 rpm) e tocam juntas; o giro muda o
 ## pitch_scale e a mistura entre as duas faixas vizinhas, então o timbre muda como num motor (e não só a "voz").
-## Câmbio de 5 marchas simulado, corte de giro parado, espirro da turbina ao tirar o pé, pipoco no escape.
+## (23/12 noite) MAIS SUAVE E ACOMPANHANDO A VELOCIDADE: o giro ia até 6600 em toda marcha e largava a 3600, então
+## a 20 km/h já berrava igual a 150. Agora o pico de cada marcha é um pouco mais alto que o da anterior, o volume e o
+## brilho do som (filtro) sobem com a velocidade, a troca é cedo e macia, e estouro/espirro são raros e baixos.
 
 const PASTA := "res://audio/motor/"
 const FAIXAS := [["0900", 924.0], ["1800", 1588.0], ["2700", 2553.0], ["3600", 3490.0], ["4700", 4291.0], ["6000", 5959.0], ["7500", 7181.0]]
 const RPM_BASE := 1800.0
 const LENTA := 920.0
 const CORTE := 6900.0
-const MARCHAS := [0.2, 0.36, 0.55, 0.77, 1.0]   # fração da velocidade máxima em que cada marcha chega no corte
+const TROCA := [0.15, 0.28, 0.42, 0.58, 1.0]     # fração da velocidade máxima em que cada marcha acaba (pé no fundo)
+const PICO := [3700.0, 4050.0, 4400.0, 4750.0, 5700.0]   # giro nesse ponto: sobe junto com a velocidade
+const BUS := "Motor"
 
 var rpm := LENTA
 var marcha := 0
@@ -28,8 +32,10 @@ var _t_troca := 0.0                # >0: no meio da troca (embreagem)
 var _t_partida := 0.0
 var _t_pipoco := 0.0
 var _carga := 0.0                  # quanto a turbina encheu (0..1)
-var _cortando := false
 var _vol := -60.0
+var _giro := [LENTA, 0.0]          # giro com mola [rpm, rpm/s]: sobe e desce macio
+var _f := 0.0                      # velocidade / velocidade máxima
+static var _filtro: AudioEffectLowPassFilter
 
 
 static func existe() -> bool:
@@ -44,7 +50,22 @@ static func _laco(arq: String) -> AudioStreamWAV:
 	return w
 
 
+static func _barramento() -> void:
+	if AudioServer.get_bus_index(BUS) >= 0:
+		return
+	AudioServer.add_bus()
+	var i := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(i, BUS)
+	AudioServer.set_bus_send(i, "Master")
+	_filtro = AudioEffectLowPassFilter.new()
+	_filtro.db = AudioEffectFilter.FILTER_6DB
+	_filtro.cutoff_hz = 2000.0
+	_filtro.resonance = 0.3
+	AudioServer.add_bus_effect(i, _filtro)
+
+
 func _ready() -> void:
+	_barramento()
 	_st = AudioStreamSynchronized.new()
 	_st.stream_count = FAIXAS.size() * 2
 	for i in FAIXAS.size():
@@ -67,6 +88,7 @@ func _tocador(st: AudioStream, db: float) -> AudioStreamPlayer3D:
 	p.volume_db = db
 	p.unit_size = 10.0
 	p.max_db = 3.0
+	p.bus = BUS
 	p.attenuation_filter_cutoff_hz = 20500.0   # sem abafar: a câmera anda logo atrás do escape
 	add_child(p)
 	return p
@@ -78,11 +100,12 @@ func ligar(com_partida := true) -> void:
 		return
 	ligado = true
 	rpm = 1150.0
+	_giro = [1150.0, 0.0]
 	marcha = 0
 	_vol = -60.0
 	if com_partida:
 		_t_partida = 2.0
-		_partida.volume_db = -8.0 + volume   # (23/12) era -1: a partida saía bem mais alta que o motor
+		_partida.volume_db = -13.0 + volume   # (23/12) no nível do motor em marcha lenta
 		_partida.play()
 	else:
 		_t_partida = 0.0
@@ -111,6 +134,7 @@ func atualizar(dt: float, vel: float, vmax: float, pe_gas: float, mao := false) 
 	if not ligado:
 		_vol = move_toward(_vol, -60.0, dt * 110.0)
 		rpm = move_toward(rpm, 400.0, dt * 1500.0)
+		_giro = [rpm, 0.0]
 		if _motor.playing:
 			_misturar(0.0)
 			if _vol <= -59.0:
@@ -128,65 +152,61 @@ func atualizar(dt: float, vel: float, vmax: float, pe_gas: float, mao := false) 
 		_motor.play()
 	var v := absf(vel)
 	var gas_antes := _gas
-	_gas = move_toward(_gas, pe_gas, dt * (7.0 if pe_gas > _gas else 9.0))
+	_gas = move_toward(_gas, pe_gas, dt * (2.8 if pe_gas > _gas else 4.0))
+	_f = clampf(v / maxf(vmax, 5.0), 0.0, 1.05)
 	var alvo := LENTA
+	var macio := 7.0                                       # mola do giro (rad/s): quanto maior, mais rápido responde
 	if v < 1.2 or mao and v < 4.0:
 		marcha = 0
-		# parado (ou segurando no freio de mão): o giro sobe solto até o corte
-		alvo = LENTA + (CORTE + 500.0 - LENTA) * pow(_gas, 0.8)
-		if rpm >= CORTE - 20.0:
-			if not _cortando:
-				_cortando = true
-				_soltar_estouro(-9.0)
-		if _cortando:
-			alvo = CORTE - 900.0
-			if rpm < CORTE - 650.0:
-				_cortando = false
+		alvo = LENTA + 3300.0 * pow(_gas, 1.2)              # parado: acelerada redonda, sem bater no corte
+		macio = 5.0 if _gas > 0.05 else 4.0
 	else:
-		_cortando = false
-		var f := clampf(v / maxf(vmax, 5.0), 0.0, 1.05)
-		var roda := func(m: int) -> float: return CORTE * f / float(MARCHAS[m])   # giro que a roda pede nessa marcha
+		# marcha pela velocidade; de pé leve troca mais cedo. Volta marcha só bem abaixo do ponto em que subiu
+		var cedo := lerpf(0.68, 1.0, clampf(_gas * 1.2, 0.0, 1.0))
 		if _t_troca <= 0.0:
-			var sobe := lerpf(3300.0, CORTE - 250.0, clampf(_gas * 1.15, 0.0, 1.0))
-			var desce := lerpf(1500.0, 3100.0, clampf(_gas, 0.0, 1.0))
-			var giro: float = roda.call(marcha)
-			if giro > sobe and marcha < MARCHAS.size() - 1:
+			if marcha < TROCA.size() - 1 and _f > float(TROCA[marcha]) * cedo:
 				_trocar(marcha + 1)
-			elif giro < desce and marcha > 0:
-				marcha -= 1
-				_t_troca = 0.12
-		alvo = maxf(roda.call(marcha), LENTA + 500.0 * _gas)
-		if marcha == 0 and v < 5.0:                       # saindo: embreagem patinando segura o giro lá em cima
-			alvo = maxf(alvo, lerpf(LENTA, 3600.0, _gas))
+			elif marcha > 0 and _f < float(TROCA[marcha - 1]) * 0.6:
+				_trocar(marcha - 1)
+		alvo = maxf(_giro_da_roda(marcha), LENTA + 150.0 * _gas)
+		if marcha == 0:                                     # saindo: embreagem segura o giro só um pouco acima da lenta
+			alvo = maxf(alvo, lerpf(LENTA, 2000.0, _gas) * (1.0 - 0.25 * smoothstep(4.0, 8.0, v)))
 	_t_troca -= dt
-	var ritmo := 9000.0 if alvo > rpm else 6500.0
-	if _t_troca > 0.0:
-		ritmo = 16000.0
-	rpm = move_toward(rpm, alvo, dt * ritmo)
-	# turbina: enche com pé e giro; tirou o pé (ou trocou de marcha) cheia = espirra
-	_carga = move_toward(_carga, _gas * smoothstep(2200.0, 4200.0, rpm), dt * 1.8)
-	if gas_antes > 0.45 and _gas <= 0.45 or (_t_troca > 0.0 and _carga > 0.55):
+	CorpoVivo.mola(_giro, alvo, 11.0 if _t_troca > 0.0 else macio, dt)
+	rpm = clampf(_giro[0], 600.0, CORTE)
+	# turbina: só espirra (baixinho) quando tira o pé de repente andando forte
+	_carga = move_toward(_carga, _gas * smoothstep(3300.0, 4800.0, rpm) * smoothstep(0.15, 0.5, _f), dt * 0.9)
+	if gas_antes > 0.45 and _gas <= 0.45:
 		_soltar_espirro()
-	# pipoco: tirou o pé com giro alto
+	# pipoco: raro, só tirando o pé em velocidade
 	_t_pipoco -= dt
-	if _gas < 0.1 and rpm > 3200.0 and v > 3.0 and _t_pipoco <= 0.0:
-		_t_pipoco = randf_range(0.12, 0.7)
-		_soltar_estouro(randf_range(-22.0, -13.0))
-	var quer := lerpf(lerpf(-9.0, -13.0, smoothstep(1100.0, 2600.0, rpm)), -5.5, _gas) + 4.0 * smoothstep(1000.0, 6500.0, rpm)
-	_vol = move_toward(_vol, quer, dt * (90.0 if _vol < -25.0 else 45.0))
-	_misturar(_gas if _t_troca <= 0.0 else 0.15)
+	if _gas < 0.1 and gas_antes >= 0.1 and rpm > 4000.0 and _f > 0.3 and _t_pipoco <= 0.0:
+		_t_pipoco = randf_range(4.0, 9.0)
+		_soltar_estouro(randf_range(-27.0, -21.0))
+	# volume: quem manda é a velocidade; o pé dá só um tempero
+	var andando := smoothstep(0.0, 0.8, _f)
+	var quer := -14.0 + 5.5 * andando + 2.0 * _gas + 1.5 * smoothstep(1200.0, 5000.0, rpm)
+	if _t_troca > 0.0:
+		quer -= 2.0
+	_vol = move_toward(_vol, quer, dt * (60.0 if _vol < -25.0 else 14.0))
+	if _filtro:
+		var brilho := clampf(0.6 * andando + 0.2 * _gas + 0.2 * smoothstep(1200.0, 5200.0, rpm), 0.0, 1.0)
+		_filtro.cutoff_hz = lerpf(_filtro.cutoff_hz, 1100.0 * pow(6.0, brilho), 1.0 - exp(-dt * 6.0))   # 1,1 kHz -> 6,6 kHz
+	_misturar(_gas * lerpf(0.55, 0.85, andando) * (0.45 if _t_troca > 0.0 else 1.0))
+
+
+func _giro_da_roda(m: int) -> float:
+	return float(PICO[m]) * _f / float(TROCA[m])
 
 
 func _trocar(m: int) -> void:
 	marcha = m
-	_t_troca = 0.16
-	if _gas > 0.6 and rpm > 5200.0:
-		_soltar_estouro(-12.0)
+	_t_troca = 0.28
 
 
 func _soltar_espirro() -> void:
-	if turbo and _carga > 0.35 and not _espirro.playing:
-		_espirro.volume_db = lerpf(-20.0, -10.0, _carga) + volume
+	if turbo and _carga > 0.5 and not _espirro.playing:
+		_espirro.volume_db = lerpf(-27.0, -18.0, _carga) + volume
 		_espirro.pitch_scale = randf_range(0.94, 1.08)
 		_espirro.play()
 	_carga *= 0.2

@@ -148,3 +148,9 @@ SONS (23/12) — ronco esportivo e abertura. Todos CC0 (domínio público, sem c
 - música da abertura: audio/drops-garage.mp3 (a da oficina)
 LOGO DA DROPS em vetor: ferramentas/logo_vetor.py (desenhada por cima da foto da parede da oficina).
 ROUPA DO AVATAR: modelos/personagens/avaturn/roupa_drops.png, feita por ferramentas/roupa_drops.py.
+
+MOVIMENTO DO PERSONAGEM (23/12): parado, andar, trotar e correr são captura de movimento de gente de verdade da
+Carnegie Mellon University (mocap.cs.cmu.edu), uso livre inclusive comercial (só não pode revender os dados puros).
+Crédito pedido por eles: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created
+with funding from NSF EIA-0196217." Versão .bvh: conversão de Bruce Hahne (cgspeed), sem restrição de uso.
+Clipes: 104_19 e 91_12 (andar), 104_04 (trote), 16_46 (correr), 82_08, 40_10 e 40_11 (parado).

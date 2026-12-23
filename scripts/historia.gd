@@ -637,7 +637,7 @@ func _meus_carros() -> Array:
 func _conversa_loja() -> void:
 	m.concessionaria.atender(m.pessoa)
 	var meus := _meus_carros()
-	_falar("Fala, parceiro! Aqui tem um de cada, pode olhar à vontade: chega perto do carro e aperta VER.\n" +
+	_falar("Fala, parceiro! Aqui tem um de cada: no térreo os mais em conta, no 2º andar os médios e no 3º os brabos. Chega perto do carro e aperta VER.\n" +
 		"Se quiser, eu pego o teu usado: pago 70% da tabela + 40% do que você gastou de peça nele.\n\nTeu saldo: " + Dados.reais(Dados.dinheiro),
 		[["VENDER UM CARRO MEU", _menu_vender, true], ["SÓ OLHANDO", func(): pass, false]])
 	if meus.size() <= 1:
@@ -717,21 +717,25 @@ func _comprar(i: int, troca_id: String) -> void:
 		g.erase(troca_id)
 		Dados.configs.erase(troca_id)
 		(Dados.historia.get("investido", {}) as Dictionary).erase(troca_id)
+	var antes := str(Dados.carro()["id"])
 	if not Dados.comprar(i):
 		_falar("Não deu: falta dinheiro.", [["OK", func(): pass, false]])
 		return
 	Dados.ganhar_xp(20, "carro novo")
 	Dados.salvar()
-	_carro_no_patio()
-	_falar(nome + " é teu! Deixei ele ali no pátio, é só pegar.\nSaldo: " + Dados.reais(Dados.dinheiro), [["BORA!", func(): pass]])
+	_carro_no_patio(antes)
+	_falar(nome + " é teu! Deixei ele lá embaixo no pátio, é só pegar.\nSaldo: " + Dados.reais(Dados.dinheiro), [["BORA!", func(): pass]])
 
 
-## põe o carro escolhido (Dados.carro()) no meio do pátio da loja, de frente pra rua
-func _carro_no_patio() -> void:
+## põe o carro escolhido (Dados.carro()) numa vaga LIVRE do pátio da loja, de frente pra rua. (23/12) O carro que você
+## veio dirigindo ('fica') não some: continua parado onde você deixou, e o novo nunca aparece em cima dele
+func _carro_no_patio(fica := "") -> void:
 	if not m.mapa.tem("concessionaria"):
 		return
 	var cx: Transform3D = m.mapa.xf("concessionaria")
-	var pos: Vector3 = cx * Vector3(0, 0.7, 4.2)
+	if fica != "" and fica != str(Dados.carro()["id"]) and parado == null and m.carro and Dados.tem_carro(fica):
+		estacionar(fica, _piso(m.carro.global_position), m.carro.rotation.y)
+	var pos: Vector3 = m.concessionaria.vaga_no_patio([parado.global_position] if parado else []) + Vector3.UP * 0.7
 	var frente: Vector3 = cx.basis * Vector3(0, 0, 1)
 	m._criar_carro(pos, atan2(frente.x, frente.z))
 

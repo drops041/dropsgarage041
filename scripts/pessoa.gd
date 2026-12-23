@@ -84,7 +84,19 @@ func _ready() -> void:
 		passo_anda = UAL_PASSO_ANDA * k
 		passo_corre = UAL_PASSO_CORRE * k
 		vel_anda = 1.35   # passo normal de gente (a animação do kit é mais calma que a antiga)
+		var lib := anim.get_animation_library("drops") if anim else null
+		if lib and lib.has_meta("passo") and lib.has_animation("Laco_Walk"):
+			# (23/12) andar/trotar/correr de captura de movimento: velocidade e metros por volta medidos no avatar
+			var medidas: Dictionary = lib.get_meta("passo")
+			for n in ["Walk", "Jog_Fwd", "Sprint"]:
+				_metros.append([float(medidas[n][0]) * modelo.scale.x, float(medidas[n][1]) * modelo.scale.x])
+			passo_anda = _metros[0][0]
+			passo_corre = _metros[2][0]
+			vel_anda = 1.45
 		_montar_arvore()
+		vivo = CorpoVivo.montar(modelo)
+		if vivo:
+			vivo.owner_modelo = modelo
 		_tocar("parado")
 	elif anim:
 		var esq := modelo.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -759,6 +771,21 @@ var _giro_ant := 0.0
 const LOCO := ["parado", "anda", "corre"]
 
 
+## (23/12) CAPTURA: com os passos de captura de movimento a árvore é outra. Os três passos (andar, trotar, correr)
+## têm a mesma duração e a mesma fase, então misturam sem embolar a perna; o "parado" fica fora dessa mistura (com o
+## ritmo dele) e de vez em quando faz uma coisa diferente (coça a cabeça, mão na cintura).
+var _metros := []             # [velocidade natural, metros por volta] de andar / trotar / correr
+var vivo: CorpoVivo           # cabeça que olha, peito que puxa a curva
+var olha_yaw := 0.0           # pra onde a câmera olha (a cabeça acompanha)
+var olha := false
+var _mexe := [0.0, 0.0]       # quanto é passo (1) e quanto é parado (0), com mola
+var _giro_vel := [0.0, 0.0]
+var _vel_ant := 0.0
+var _quieto := 0.0
+var _prox_mania := 9.0
+var _mania := 0
+
+
 func _montar_arvore() -> void:
 	if anim == null or not anim.has_animation("drops/Idle") or not anim.has_animation("drops/Walk"):
 		return
@@ -767,13 +794,36 @@ func _montar_arvore() -> void:
 	bs.sync = true
 	bs.min_space = 0.0
 	bs.max_space = 8.0
-	for par in [["drops/Idle", 0.0], ["drops/Walk", passo_anda], ["drops/Jog_Fwd", passo_corre], ["drops/Sprint", passo_corre * 1.45]]:
+	var pontos := [["drops/Idle", 0.0], ["drops/Walk", passo_anda], ["drops/Jog_Fwd", passo_corre], ["drops/Sprint", passo_corre * 1.45]]
+	if not _metros.is_empty():
+		pontos = [["drops/Laco_Walk", _metros[0][0]], ["drops/Laco_Jog_Fwd", _metros[1][0]], ["drops/Laco_Sprint", _metros[2][0]]]
+	for par in pontos:
 		if not anim.has_animation(par[0]):
 			continue
 		var an := AnimationNodeAnimation.new()
 		an.animation = par[0]
-		bs.add_blend_point(an, par[1])
-	_bt.add_node("loco", bs, Vector2(0, 0))
+		bs.add_blend_point(an, par[1], -1, StringName(str(par[0]).get_file()))
+	if _metros.is_empty():
+		_bt.add_node("loco", bs, Vector2(0, 0))
+	else:
+		_bt.add_node("passos", bs, Vector2(-900, 0))
+		_bt.add_node("fase", AnimationNodeTimeSeek.new(), Vector2(-700, 0))
+		_bt.add_node("ritmo", AnimationNodeTimeScale.new(), Vector2(-500, 0))
+		for par in [["em_pe", "drops/Idle"], ["mania", "drops/Idle_b"]]:
+			var an := AnimationNodeAnimation.new()
+			an.animation = par[1]
+			_bt.add_node(par[0], an, Vector2(-700, 200))
+		var os := AnimationNodeOneShot.new()
+		os.fadein_time = 0.7
+		os.fadeout_time = 0.8
+		_bt.add_node("quieto", os, Vector2(-500, 200))
+		_bt.add_node("loco", AnimationNodeBlend2.new(), Vector2(-200, 0))
+		_bt.connect_node("fase", 0, "passos")
+		_bt.connect_node("ritmo", 0, "fase")
+		_bt.connect_node("quieto", 0, "em_pe")
+		_bt.connect_node("quieto", 1, "mania")
+		_bt.connect_node("loco", 0, "quieto")
+		_bt.connect_node("loco", 1, "ritmo")
 	for n in ["a", "b"]:
 		var an := AnimationNodeAnimation.new()
 		an.animation = "drops/Idle"
@@ -799,6 +849,70 @@ func _montar_arvore() -> void:
 	arvore.anim_player = arvore.get_path_to(anim)
 	arvore.active = true
 	arvore.set("parameters/ts/scale", 1.0)
+	if not _metros.is_empty():
+		arvore.set("parameters/passos/blend_position", _metros[0][0])
+		arvore.set("parameters/loco/blend_amount", 0.0)
+
+
+## (23/12) velocidade de verdade -> mistura dos passos, ritmo da perna (o pé apoiado não patina) e parado
+func _andar_captura(dt: float, v: float) -> void:
+	var w: Array = _metros[0]
+	var j: Array = _metros[1]
+	var s: Array = _metros[2]
+	var alvo: float = w[0]
+	if v > CORRE * 0.97:
+		alvo = s[0]
+	elif v > j[0]:
+		alvo = lerpf(j[0], s[0], (v - j[0]) / maxf(CORRE * 0.97 - j[0], 0.01))
+	elif v > vel_anda:
+		alvo = lerpf(w[0], j[0], (v - vel_anda) / maxf(j[0] - vel_anda, 0.01))
+	var bp := lerpf(float(arvore.get("parameters/passos/blend_position")), alvo, 1.0 - exp(-dt * 11.0))
+	arvore.set("parameters/passos/blend_position", bp)
+	var metros: float = lerpf(w[1], j[1], clampf((bp - w[0]) / (j[0] - w[0]), 0.0, 1.0)) if bp < j[0] \
+		else lerpf(j[1], s[1], clampf((bp - j[0]) / (s[0] - j[0]), 0.0, 1.0))
+	arvore.set("parameters/ritmo/scale", maxf(v, 0.75) / metros)
+	if v > 0.12 and _mexe[0] < 0.04 and _vel_ant <= 0.12:
+		arvore.set("parameters/fase/seek_request", 0.2)   # sai andando com as pernas juntas, uma já indo pra frente
+	_vel_ant = v
+	CorpoVivo.mola(_mexe, smoothstep(0.08, 0.7, v), 17.0 if v > 0.4 else 13.0, dt)
+	arvore.set("parameters/loco/blend_amount", clampf(_mexe[0], 0.0, 1.0))
+	# parado há um tempo: faz alguma coisa de gente
+	_quieto = _quieto + dt if v < 0.05 else 0.0
+	if v > 0.05 and bool(arvore.get("parameters/quieto/active")):
+		arvore.set("parameters/quieto/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+	elif _quieto > _prox_mania and not bool(arvore.get("parameters/quieto/active")):
+		_mania = 1 - _mania
+		(_bt.get_node("mania") as AnimationNodeAnimation).animation = "drops/Idle_b" if _mania == 1 else "drops/Idle_c"
+		arvore.set("parameters/quieto/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+		_quieto = 0.0
+		_prox_mania = randf_range(12.0, 22.0)
+	if not (atual in LOCO):
+		arvore.set("parameters/tr/transition_request", "loco")
+	atual = "corre" if v > 2.6 else ("anda" if v > 0.15 else "parado")
+	arvore.set("parameters/ts/scale", 1.0)
+
+
+## cabeça, peito e tronco (CorpoVivo): alvos a cada quadro da tela
+func _vida(dt: float) -> void:
+	if vivo == null:
+		return
+	var livre := _trab.is_empty() and not dancando and not mirando and not olhar_fixo
+	vivo.forca = (0.0 if not livre else (0.6 if carregando else 1.0))
+	var d := wrapf(olha_yaw - modelo.rotation.y, -PI, PI)
+	var mania := arvore != null and not _metros.is_empty() and bool(arvore.get("parameters/quieto/active"))
+	# olha pra onde a câmera olha até uns 80°; câmera atrás da nuca (olhando de frente pro boneco) volta a olhar reto
+	vivo.olhar = 0.0 if not olha or mania or absf(d) > 2.2 else clampf(d, -1.3, 1.3) * (1.0 if _plano < 2.6 else 0.6)
+	var falta := wrapf(_yaw_alvo - modelo.rotation.y, -PI, PI) if _girar else 0.0
+	vivo.curva = clampf(falta * 0.55, -0.5, 0.5)
+	var ac := (_plano - _plano_ant) / maxf(dt, 0.001)
+	_plano_ant = _plano
+	_acel = lerpf(_acel, ac, 1.0 - exp(-dt * 9.0))
+	vivo.tomba = clampf(_acel * 0.018, -0.16, 0.16)
+	vivo.passo(dt)
+
+
+var _acel := 0.0
+var _plano_ant := 0.0
 
 
 ## ritmo da animação (1 = normal). Com a árvore, quem manda é o TimeScale dela.
@@ -815,7 +929,14 @@ func _tocar(qual: String) -> void:
 			return
 		if qual in LOCO:
 			# força a mistura pro lugar certo (quem anda sem física, ex.: escada da laje)
-			arvore.set("parameters/loco/blend_position", [0.0, passo_anda, passo_corre][LOCO.find(qual)])
+			if _metros.is_empty():
+				arvore.set("parameters/loco/blend_position", [0.0, passo_anda, passo_corre][LOCO.find(qual)])
+			else:
+				var m: Array = _metros[0 if qual != "corre" else 2]
+				_mexe = [0.0 if qual == "parado" else 1.0, 0.0]
+				arvore.set("parameters/passos/blend_position", m[0])
+				arvore.set("parameters/ritmo/scale", float(m[0]) / float(m[1]))
+				arvore.set("parameters/loco/blend_amount", _mexe[0])
 			if not (atual in LOCO):
 				arvore.set("parameters/tr/transition_request", "loco")
 			atual = qual
@@ -988,9 +1109,16 @@ func _process(dt: float) -> void:
 	_degrau_y = lerpf(_degrau_y, 0.0, 1.0 - exp(-dt * 16.0))
 	modelo.position = _base_modelo + (pos_lisa - global_position) + Vector3(0, _degrau_y, 0) + avanco
 	if _girar:
-		var vel_giro := 10.0 if not _trab.is_empty() else (16.0 if (mirando or olhar_fixo) else 13.0)
-		modelo.rotation.y = lerp_angle(modelo.rotation.y, _yaw_alvo, 1.0 - exp(-dt * vel_giro))
+		# (23/12) giro com mola: começa e termina macio (antes saía virado de uma vez e ia freando: cara de boneco)
+		var vel_giro := 14.0 if not _trab.is_empty() else (30.0 if (mirando or olhar_fixo) else (15.0 if _plano < 2.6 else 13.0))
+		_giro_vel[0] = 0.0
+		var falta := wrapf(_yaw_alvo - modelo.rotation.y, -PI, PI)
+		CorpoVivo.mola(_giro_vel, falta, vel_giro, dt)
+		modelo.rotation.y = wrapf(modelo.rotation.y + _giro_vel[0], -PI, PI)
+	else:
+		_giro_vel[1] = 0.0
 	_balanco(dt, _plano)
+	_vida(dt)
 
 
 func _physics_process(dt: float) -> void:
@@ -1020,14 +1148,21 @@ func _physics_process(dt: float) -> void:
 	if quer_dir == Vector3.ZERO and Vector2(velocity.x, velocity.z).length() < 0.05:
 		_dir_lisa = Vector3.ZERO
 	# arranca e para rápido, com só um tiquinho de peso (7/9 era seco demais, 4,5/6,5 ficou lerdo/travado)
-	var k := 1.0 - exp(-dt * (10.0 if alvo.length() > 0.05 else 13.0))
-	velocity.x = lerpf(velocity.x, alvo.x, k)
-	velocity.z = lerpf(velocity.z, alvo.z, k)
+	# (23/12) e com teto de arrancada/freada (m/s²): correr não sai de 0 a 4,4 m/s num piscar, dá uns passos pra embalar
+	var k := 1.0 - exp(-dt * (10.0 if alvo.length() > 0.05 else 12.0))
+	var muda := (Vector3(alvo.x, 0, alvo.z) - Vector3(velocity.x, 0, velocity.z)) * k
+	if not (mirando or olhar_fixo):
+		muda = muda.limit_length((13.0 if alvo.length() > 0.05 else 17.0) * dt)
+	velocity.x += muda.x
+	velocity.z += muda.z
 	if not is_on_floor():
 		velocity.y -= gravidade * dt
 	# sobe degrau (calçada, piso da oficina): se vai bater, tenta passar 30 cm mais alto
 	var anda := Vector3(velocity.x, 0, velocity.z) * dt
-	if anda.length() > 0.001 and not sem_degrau and test_move(global_transform, anda):
+	# (23/12) só quando é quina de verdade: rampa, ladeira e escada têm o chão inclinado, e o pulinho de 32 cm a cada
+	# quadro nelas deixava o boneco subindo aos solavancos
+	var bate := KinematicCollision3D.new()
+	if anda.length() > 0.001 and not sem_degrau and test_move(global_transform, anda, bate) and bate.get_normal().y < cos(floor_max_angle):
 		var acima := global_transform.translated(Vector3.UP * 0.32)
 		if not test_move(global_transform, Vector3.UP * 0.32) and not test_move(acima, anda):
 			global_position += Vector3.UP * 0.32
@@ -1071,6 +1206,8 @@ func _physics_process(dt: float) -> void:
 			ritmo(1.0)
 	elif dancando:
 		_tocar("danca")
+	elif arvore and not _metros.is_empty():
+		_andar_captura(dt, plano)
 	elif arvore:
 		# mistura contínua parado -> andar -> trotar -> correr pela velocidade de verdade
 		# (17/12 noite) a velocidade de andar (1,35 m/s) caía entre "andar" e "trotar" na mistura: o boneco andava

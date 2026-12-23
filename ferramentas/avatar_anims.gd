@@ -28,9 +28,44 @@ func _ready() -> void:
 			a.loop_mode = Animation.LOOP_LINEAR
 			lib.add_animation(par[1], a)
 		cena.free()
-	for apelido in Pessoa.UAL_NOMES:
-		if lib.has_animation(Pessoa.UAL_NOMES[apelido]):
-			lib.add_animation(apelido, lib.get_animation(Pessoa.UAL_NOMES[apelido]))
+	_captura(lib, esq, mod)
+	for apelido in {"parado": "Idle", "anda": "Walk", "corre": "Sprint", "danca": "Dance"}:
+		var de: String = {"parado": "Idle", "anda": "Walk", "corre": "Sprint", "danca": "Dance"}[apelido]
+		if lib.has_animation(de):
+			lib.add_animation(apelido, lib.get_animation(de))
 	var err := ResourceSaver.save(lib, Pessoa.AVATURN_ANIMS, ResourceSaver.FLAG_COMPRESS)
 	print("avatar: salvo ", Pessoa.AVATURN_ANIMS, " err=", err)
 	get_tree().quit()
+
+
+## (23/12) parado, andar, trotar e correr vêm de captura de movimento de gente de verdade (CMU), no lugar das do kit
+## (o parado do kit é pose de briga: perna aberta e punho fechado; o andar é curto e o trote é dobrado pra frente)
+func _captura(lib: AnimationLibrary, esq: Skeleton3D, mod: Node3D) -> void:
+	var MA := preload("res://ferramentas/mocap_avatar.gd")
+	var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://ferramentas/mocap_clipes.json"))
+	var maos := lib.get_animation("Idle")
+	var velho := {}
+	for n in ["Walk_Carry", "Carry_Idle", "Mira_Idle", "Mira_Walk"]:
+		velho[n] = lib.get_animation(n)
+	var passo := {}
+	for par in [["parado", "Idle"], ["parado_b", "Idle_b"], ["parado_c", "Idle_c"], ["anda", "Walk"], ["trote", "Jog_Fwd"], ["corre", "Sprint"]]:
+		var a: Animation = MA.criar(esq, mod, c[par[0]], maos)
+		if lib.has_animation(par[1]):
+			lib.remove_animation(par[1])
+		lib.add_animation(par[1], a)
+		if float(c[par[0]]["vel"]) > 0.0:
+			# velocidade (m/s) e metros por volta (2 passos), no boneco em escala 1
+			var v := (float(a.get_meta("vel")) + float(a.get_meta("vel_captura"))) / 2.0
+			passo[par[1]] = [v, v * a.length]
+			lib.add_animation("Laco_" + par[1], MA.em_um_segundo(a))
+		print("captura ", par[1], " ", snappedf(a.length, 0.01), " s ", passo.get(par[1], []))
+	lib.set_meta("passo", passo)
+	for par in [["Walk_Carry", "Walk"], ["Carry_Idle", "Idle"], ["Mira_Idle", "Idle"], ["Mira_Walk", "Walk"]]:
+		var pose: Animation = velho[par[0]]
+		lib.remove_animation(par[0])
+		lib.add_animation(par[0], MA.com_bracos(lib.get_animation(par[1]), pose, 0.3 if pose.length > 0.3 else 0.0))
+	for n in ["Interact", "PickUp_Table", "Idle_FoldArms", "Idle_TalkingPhone", "Idle_Talking"]:
+		if lib.has_animation(n):
+			var g: Animation = lib.get_animation(n)
+			lib.remove_animation(n)
+			lib.add_animation(n, MA.com_pernas(g, lib.get_animation("Idle")))

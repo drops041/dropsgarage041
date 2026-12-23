@@ -38,18 +38,28 @@ func _ready() -> void:
 	var vel := 0.0
 	t = 0.0
 	pico = -200.0
-	while t < 21.0:
+	var serie := []
+	var prox := 0.0
+	# partida, uma acelerada parado, anda de leve até 40 km/h, cruza, pé no fundo até 150, tira o pé, freia
+	while t < 30.0:
 		var dt := get_process_delta_time()
 		t += dt
 		var gas := 0.0
-		if t > 3.4 and t < 3.9 or t > 4.7 and t < 5.3: gas = 1.0        # duas aceleradas
-		elif t > 6.3 and t < 8.0: gas = 1.0                                 # segura no corte
-		elif t > 9.5 and t < 17.5: gas = 1.0                                # arrancada
-		if t > 9.5 and t < 17.5: vel = move_toward(vel, 45.0, dt * 6.5)
-		elif t > 17.5: vel = move_toward(vel, 0.0, dt * 11.0)
+		if t > 3.4 and t < 4.2: gas = 1.0
+		elif t > 6.0 and t < 9.0: gas = 0.45
+		elif t >= 9.0 and t < 12.0: gas = 0.2
+		elif t >= 12.0 and t < 23.0: gas = 1.0
+		if t > 6.0 and t < 9.0: vel = move_toward(vel, 11.1, dt * 3.7)
+		elif t >= 12.0 and t < 23.0: vel = move_toward(vel, 42.0, dt * lerpf(4.5, 1.8, vel / 42.0))
+		elif t >= 25.0: vel = move_toward(vel, 0.0, dt * 9.0)
+		elif t >= 23.0: vel = move_toward(vel, 0.0, dt * 2.0)
 		r.atualizar(dt, vel, 45.0, gas)
 		pico = maxf(pico, AudioServer.get_bus_peak_volume_left_db(0, 0))
+		if t >= prox:
+			prox += 1.0
+			serie.append("%ds %dkm/h %dª %drpm" % [int(t), int(vel * 3.6), r.marcha + 1, int(r.rpm)])
 		await get_tree().process_frame
+	print("ronco série: ", serie)
 	grava.set_recording_active(false)
 	print("ronco: pico ", pico, " dB")
 	grava.get_recording().save_to_wav(pasta + "/ronco.wav")

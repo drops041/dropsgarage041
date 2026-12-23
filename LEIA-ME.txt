@@ -23,6 +23,20 @@ SIMULADOR DE PINTURA (18/12) — etapa 1: PISTOLA NA MÃO
   testes/teste_pintura.tscn (DROPS_FOTO=/tmp/p_%s.png, --fixed-fps 30). No jogo: DROPS_TESTE=pintura.
 - Próximas etapas: lavar e lixar na mão, massa e primer, fita crepe, verniz e polimento.
 
+LOJA DE 3 ANDARES, PERSONAGEM E SOM (23/12)
+- Drafael Motors: 3 andares por preço (térreo até R$ 40 mil, 2º de 40 a 100 mil, 3º acima de 100 mil), escadas, nenhum
+  carro do lado de fora (o pátio é só vaga). O térreo carrega primeiro, já de longe (320 m), vários carros de cada vez;
+  só o andar em que você está é desenhado. scripts/concessionaria.gd. Testes: testes/teste_loja.tscn (tempo de carga e
+  subida das escadas; DROPS_FOTO e DROPS_L_VISTAS tiram foto).
+- Comprou: o carro que você veio dirigindo fica parado onde deixou e o novo aparece numa vaga livre do pátio.
+- Personagem: parado, andar, trotar e correr vêm de captura de movimento de gente de verdade (CMU, ver LICENCAS). Caminho:
+  .bvh -> ferramentas/mocap_clipes.py -> mocap_clipes.json -> ferramentas/avatar_anims.tscn -> drops_anims.res.
+  A árvore de animação está em Pessoa._montar_arvore/_andar_captura; scripts/corpo_vivo.gd faz a cabeça olhar pra onde a
+  câmera olha, o peito puxar a curva e o tronco sentir arrancada e freada. Teste: testes/teste_passeio.tscn (mede o pé
+  patinando; DROPS_FOTO grava os quadros).
+- Ronco: giro, volume e brilho sobem com a velocidade; troca cedo e macia; estouro e espirro raros e baixos
+  (scripts/ronco_motor.gd, tabela TROCA/PICO). Teste: testes/teste_som.tscn.
+
 Garagem (tela inicial)
 - Arraste na tela pra girar o carro, pinça ou rodinha do mouse pra aproximar.
 - Abas: MEDIDAS (rebaixamento, aro, flanco, tala, cambagem), PINTURA (cor, acabamento, cor do reflexo), RODAS (20 modelos, cor, borda), NEON e SOM (paredão deitado, paredão em pé, tampão).

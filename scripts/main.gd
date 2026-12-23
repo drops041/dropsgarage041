@@ -1239,7 +1239,8 @@ func _sons_carro(dt: float, vel: float, acel: float, freio: float, mao: bool) ->
 	if ronco:
 		if not pe and _motor_ligado and not ronco.ligado:
 			ronco.ligar()
-		ronco.atualizar(dt, vel, maxf(10.0, float(dados.get("vmax", 50)) * 0.9), 0.0 if pe else acel, mao)
+		var prep: Array = Dados.MOTOR[clampi(int(cfg.get("motor", 0)), 0, Dados.MOTOR.size() - 1)]
+		ronco.atualizar(dt, vel, maxf(10.0, float(dados.get("vmax", 50)) * 0.9 * float(prep[3])), 0.0 if pe else acel, mao)
 		_som_pneu(dt, vel, freio, mao)
 		return
 	if som_motor == null or som_motor.stream == null:
@@ -1996,6 +1997,8 @@ func _a_pe(_dt: float) -> void:
 	v = v.limit_length(1.0)
 	var frente := Vector3(sin(ape_yaw + PI), 0, cos(ape_yaw + PI))
 	var direita := Vector3(-frente.z, 0, frente.x)
+	pessoa.olha = true                              # (23/12) a cabeça acompanha a câmera
+	pessoa.olha_yaw = atan2(frente.x, frente.z)
 	if not pessoa.ocupado():   # trabalhando na oficina: o boneco anda sozinho até a peça
 		pessoa.desejo = frente * -v.y + direita * v.x
 		pessoa.correndo = stick_v.length() > 0.92 or Input.is_physical_key_pressed(KEY_SHIFT)
@@ -2999,7 +3002,7 @@ func _teste_posto() -> void:
 			for i in 90:
 				ronco.atualizar(dtq, 0.0, 45.0, 1.0)
 				if i % 15 == 0: linha.append(int(ronco.rpm))
-			print("tp acelerando parado (corta em 6900): ", linha)
+			print("tp acelerando parado (até uns 4200): ", linha)
 			linha.clear()
 			var v := 0.0
 			for i in 900:
@@ -3595,7 +3598,15 @@ func _teste21() -> void:
 	if _f % F != 0:
 		return
 	var cx := mapa.xf("concessionaria")
+	var foto := func(n: String) -> void:
+		if ft != "":
+			get_viewport().get_texture().get_image().save_png(ft % n)
 	match int(_f / F):
+		8:
+			pessoa.global_position = cx * Vector3(4.5, 0.1, 7.5)
+			ape_yaw = atan2(cx.basis.z.x, cx.basis.z.z) + 0.25
+		10:
+			foto.call("1_patio")
 		1:
 			intro = 0.0
 			Dados.entrar_historia()
@@ -3626,6 +3637,7 @@ func _teste21() -> void:
 		13:
 			log.call("perto do Drafael (loja)")
 			historia._apertou()
+			foto.call("2_drafael")
 			print("t21 dialogo: ", historia.dialogo_l.text.replace("\n", " / "))
 		14:
 			var alvo := {}
@@ -3649,6 +3661,7 @@ func _teste21() -> void:
 			pessoa.global_position = cx * ((alvo["pos"] as Vector3) + Vector3(1.6, 0.1, 0))
 		17:
 			historia.dialogo.visible = false
+			foto.call("3_andar2")
 			Dados.dinheiro = 52000
 			historia._atualizar_botao()
 			log.call("perto da G5")
@@ -3724,7 +3737,7 @@ func _teste17() -> void:
 			oficina._fazer_servico("carro", "f", "LIXAR")
 		23:
 			log.call("lixou")
-			oficina._fazer_servico("carro", "a", "DESAMASSAR")
+			oficina._fazer_servico("carro", "d", "DESAMASSAR")
 		30:
 			log.call("desamassou")
 			oficina._alvo_pintura = ""
@@ -3732,18 +3745,20 @@ func _teste17() -> void:
 		37:
 			log.call("pintou")
 			foto.call("4_ficha")
-		38:
+			oficina._fazer_servico("carro", "p", "POLIR")   # (23/12) o pedido agora tem polimento
+		45:
+			log.call("poliu")
 			var cc := mapa.xf("concessionaria")
 			entrar_carro_ja()
-		39:
+		46:
 			var cc := mapa.xf("concessionaria")
 			var fr: Vector3 = cc.basis * Vector3(1, 0, 0)
 			teletransportar(cc * Vector3(0, 0.5, 5.0), atan2(fr.x, fr.z))
-		41:
+		48:
 			log.call("na loja: acao=" + historia._acao)
 			foto.call("5_loja")
 			historia._apertou()
-		42:
+		49:
 			foto.call("6_entregue")
 			log.call("entregou")
 			Dados.sair_historia()

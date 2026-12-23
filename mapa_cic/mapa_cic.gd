@@ -380,6 +380,8 @@ func _obstaculos(no: Node, lista: Array) -> void:
 	var corpo := StaticBody3D.new()
 	corpo.name = "Obstaculos"
 	for o in lista:
+		if _na_loja(float(o[0]), float(o[1])):
+			continue
 		var cs := CollisionShape3D.new()
 		var cil := CylinderShape3D.new()
 		cil.radius = float(o[2])
@@ -472,6 +474,15 @@ static func _variantes_arvore() -> Array:
 
 
 ## põe as árvores 3D nas células do bloco (uma MultiMesh por célula e variação = poucas chamadas de desenho)
+## (23/12) terreno da loja do Drafael (prédio + pátio): nem árvore nem tronco invisível lá dentro
+func _na_loja(x: float, z: float) -> bool:
+	if not dados.has("concessionaria"):
+		return false
+	var t := xf("concessionaria")
+	var l := t.affine_inverse() * Vector3(x, t.origin.y, z)
+	return absf(l.x) < 17.5 and l.z > -19.0 and l.z < 12.0
+
+
 func _arvores_reais(no: Node, lista: Array) -> void:
 	var vars := _variantes_arvore()
 	if lista.is_empty() or vars.is_empty():
@@ -482,6 +493,8 @@ func _arvores_reais(no: Node, lista: Array) -> void:
 			var dl := drops_local(Vector3(float(q[0]), float(q[1]), float(q[2])))
 			if dl.x > -7.5 and dl.x < 11.5 and dl.z > -3.0 and dl.z < 33.0:   # (18/12 noite) + anexo da esquerda
 				continue
+		if _na_loja(float(q[0]), float(q[2])):
+			continue
 		var v := int(absf(float(q[0]) * 7.31 + float(q[2]) * 3.17)) % vars.size()
 		var chave := "%d_%d_%d" % [int(q[4]), int(q[5]), v]
 		if not grupos.has(chave):
