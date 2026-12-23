@@ -67,6 +67,14 @@ var _manga: Node3D
 var _aperto := 0.0                   # 0..1 do gatilho puxado
 var _t_anim := 0.0
 const OMBRO_TELA := Vector3(0.36, -0.52, 0.14)   # de onde vem o braço (fora da tela, embaixo à direita)
+# (22/12) DEBRUÇAR: mirando numa parte deitada (teto, capô, tampa) que está longe, o pintor se inclina sobre o carro
+# (a câmera vai pra frente e um pouco pra baixo, e o braço estica mais). Testado no PC: do lado do carro o meio do
+# teto ficava a 1,5–1,8 m do olho e o braço só chegava a 1,58 m, nem na escadinha dava
+const DEBRUCA_FRENTE := 0.4
+const DEBRUCA_BAIXO := 0.08
+const DEBRUCA_BRACO := 0.2
+var _debruca := 0.0          # 0..1, suave
+var _quer_debrucar := false
 # (20/12) o braço é o DO PRÓPRIO BONECO (IK); a luva+manga acima só se o esqueleto não servir
 var _ik: BracoIK
 var _ik_nos: Array = []
@@ -168,6 +176,8 @@ func fechar() -> void:
 	_gat = null
 	_tirar_ik()
 	_subir_escada(false)
+	_debruca = 0.0
+	_quer_debrucar = false
 	_colisao(false)
 	if hud:
 		hud.visible = false
@@ -364,6 +374,8 @@ func camera(_dt: float) -> bool:
 	var olho: Vector3 = m.pessoa.lisa() + Vector3.UP * ((OLHO_AGACHADO if m.pessoa.agachado else OLHO_EM_PE)
 		+ (BracoPintor.ALTURA if escada else 0.0))
 	var plano := Vector3(-sin(m.ape_yaw), 0, -cos(m.ape_yaw))
+	_debruca = move_toward(_debruca, 1.0 if _quer_debrucar else 0.0, _dt * 2.5)
+	olho += plano * DEBRUCA_FRENTE * _debruca + Vector3.DOWN * DEBRUCA_BAIXO * _debruca
 	olho += plano * 0.1
 	m.cam_pos = olho
 	m.cam.global_position = olho
@@ -383,8 +395,15 @@ func _mirar() -> void:
 	_alvo = hit["position"] if _tem_alvo else de + dir * 3.0
 	# o braço leva a pistola na direção da mira até onde alcança: o bico fica entre o olho e a lataria
 	var ate := _alvo - de
-	_dist = maxf(ate.length() - BRACO, 0.05) if _tem_alvo else 99.0
-	_ponta = (_alvo - ate.normalized() * minf(_dist, ate.length())) if _tem_alvo else de + dir * BRACO
+	var braco := BRACO + DEBRUCA_BRACO * _debruca
+	_dist = maxf(ate.length() - braco, 0.05) if _tem_alvo else 99.0
+	_ponta = (_alvo - ate.normalized() * minf(_dist, ate.length())) if _tem_alvo else de + dir * braco
+	# parte deitada (normal pra cima) abaixo do olho e longe: debruça; perto ou na lateral: volta a ficar reto
+	var deitada: bool = _tem_alvo and (hit["normal"] as Vector3).y > 0.55 and _alvo.y < de.y - 0.05
+	if not deitada:
+		_quer_debrucar = false
+	elif _dist > DIST_BOA.y + 0.1:
+		_quer_debrucar = true
 	# a pistola aponta pro ponto mirado; a névoa em leque sai do bico (partículas: X = jato, Z = comprimento)
 	if _arma:
 		var alvo_arma := _alvo if _tem_alvo else de + dir * 2.0

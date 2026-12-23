@@ -3429,6 +3429,30 @@ func _teste_pintura() -> void:
 		print("t21 braço do boneco (IK): ", mao._ik != null, " alcance ", snappedf(mao._ik.alcance if mao._ik else 0.0, 0.01),
 			" mão→alvo ", snappedf(mao._ik.mao_global.distance_to(mao._alvo_mao.global_position) if mao._ik else -1.0, 0.001),
 			" ombro→alvo ", snappedf(mao._ik.ombro_global().distance_to(mao._alvo_mao.global_position) if mao._ik else -1.0, 0.001))
+		# (22/12) alcance do teto e do capô: no chão e em cima da escadinha
+		var cx: AABB = visual.caixa_lataria()
+		for alvo_n in ["teto", "capo"]:
+			var pl: Vector3 = cx.get_center()
+			pl.y = cx.end.y if alvo_n == "teto" else cx.position.y + cx.size.y * 0.62
+			if alvo_n == "capo":
+				pl.z = cx.end.z - cx.size.z * 0.15 if visual.corpo.global_basis.z.dot(carro.global_basis.z) > 0 else cx.position.z + cx.size.z * 0.15
+			var pg: Vector3 = visual.corpo.global_transform * pl
+			for esc in [false, true]:
+				mao._subir_escada(esc)
+				mao.camera(0.016)
+				var dcam2: Vector3 = (pg - cam.global_position).normalized()
+				mao.pitch = asin(clampf(dcam2.y, -0.99, 0.99))
+				ape_yaw = atan2(-dcam2.x, -dcam2.z)
+				for _k in 60:   # ~1 s: dá tempo de debruçar
+					mao.camera(0.016)
+					dcam2 = (pg - cam.global_position).normalized()
+					mao.pitch = asin(clampf(dcam2.y, -0.99, 0.99))
+					ape_yaw = atan2(-dcam2.x, -dcam2.z)
+					mao.camera(0.0)
+					mao._mirar()
+				print("t21 ", alvo_n, " escadinha=", esc, " acertou=", mao._tem_alvo, " dist=", snappedf(mao._dist, 0.01),
+					" olho→ponto=", snappedf(cam.global_position.distance_to(pg), 0.01), " debruçou ", snappedf(mao._debruca, 0.01))
+		mao._subir_escada(false)
 		var y0 := cam.global_position.y
 		mao._subir_escada(true)
 		mao.camera(0.016)
