@@ -35,6 +35,11 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 	["nc4", "Savoia NC4"], ["weds", "Kranz Bazar"], ["r557", "Rim 557"],
 	["jerez", "Jerez"], ["jettagli", "Jeta GLX"], ["tiguan", "Despacito R"], ["id4", "Volt Aero"],
 	["raptor", "Raptora Beadlock"], ["aco15", "Calota de Fábrica"], ["antera", "Antares 109"], ["vsxv", "Trampo VS"]]
+## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
+## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
+## A regra é sempre começar o teste com os carros como vieram.
+const VERSAO_JOGO := "2026-12-22b"
+var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
 
@@ -213,6 +218,8 @@ func _ready() -> void:
 			idx = i
 	if FileAccess.file_exists(ARQUIVO):
 		var salvo = JSON.parse_string(FileAccess.get_file_as_string(ARQUIVO))
+		if salvo is Dictionary and str(salvo.get("versao", "")) != VERSAO_JOGO and not OS.has_environment("DROPS_TESTE"):
+			_resetar_carros(salvo)
 		if salvo is Dictionary:
 			configs = salvo.get("configs", {})
 			idx = clampi(int(salvo.get("idx", idx)), 0, carros.size() - 1)
@@ -412,7 +419,7 @@ func salvar() -> void:
 	var lv := _livre if modo == "historia" else {"idx": idx, "configs": configs, "dinheiro": dinheiro}
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"v31": true, "v43": true, "v44": true, "v45": true, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
+		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
 	if modo == "historia":
 		var h := FileAccess.open(ARQUIVO_HISTORIA, FileAccess.WRITE)
 		if h:
@@ -451,6 +458,30 @@ func sair_historia() -> void:
 	dinheiro = int(_livre.get("dinheiro", 1000000))
 	_livre = {}
 	salvar()
+
+
+## versão nova do jogo: todos os carros voltam ao original (livre e história), sem apagar as preferências
+func _resetar_carros(salvo: Dictionary) -> void:
+	print("Versão nova (", salvo.get("versao", "sem versão"), " -> ", VERSAO_JOGO, "): carros voltam ao original")
+	salvo["configs"] = {}
+	salvo.erase("carro")
+	salvo.erase("idx")
+	salvo.erase("v44")   # entra de novo na G5 Cross, o carro principal
+	if salvo.get("modo", "livre") == "historia":
+		salvo["modo"] = "livre"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ARQUIVO_HISTORIA))
+	_apagar_pasta("user://tinta/")   # tinta borrifada e lixa de todos os carros (os dois modos)
+	resetou_versao = true
+
+
+static func _apagar_pasta(p: String) -> void:
+	var d := DirAccess.open(p)
+	if d == null:
+		return
+	for sub in d.get_directories():
+		_apagar_pasta(p + sub + "/")
+	for arq in d.get_files():
+		DirAccess.remove_absolute(p + arq)
 
 
 ## começa a história do zero (apaga o progresso da história; o modo livre não muda)

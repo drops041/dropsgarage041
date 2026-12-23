@@ -30,6 +30,9 @@ var _passo := 0
 
 func _ready() -> void:
 	CarroVisual.detalhe_total = true   # na garagem o carro aparece com todos os detalhes
+	if Dados.resetou_versao:
+		Dados.resetou_versao = false
+		_aviso_versao.call_deferred()
 	_sala()
 	cam = Camera3D.new()
 	cam.fov = 50.0
@@ -1312,3 +1315,26 @@ func _opcoes(lista: Array, chave: String, atual: String, colunas: int) -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_mudar.bind(chave, o[0]))
 		g.add_child(b)
+
+
+## (22/12) aviso de versão nova: os carros voltaram ao original
+func _aviso_versao() -> void:
+	var l := Label.new()
+	l.text = "VERSÃO NOVA DO JOGO (%s): todos os carros voltaram ao original" % Dados.VERSAO_JOGO
+	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_color_override("font_color", Color("#ffd21f"))
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 8)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	l.position.y = 90
+	var cl := CanvasLayer.new()
+	cl.layer = 50
+	add_child(cl)
+	cl.add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
+	l.position.y = 90
+	var tw := create_tween()
+	tw.tween_interval(6.0)
+	tw.tween_property(l, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(cl.queue_free)
