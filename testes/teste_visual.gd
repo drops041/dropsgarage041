@@ -27,8 +27,13 @@ func _ready() -> void:
 	mapa.alvo = cam
 	mapa.raio_carregar = 45.0
 	mapa.raio_descarregar = 120.0
+	if OS.has_environment("DROPS_RUA"):   # com o quarteirão da Drops em volta (foto da rua)
+		mapa.raio_carregar = 130.0
+		mapa.raio_descarregar = 200.0
+		mapa.so_blocos = ["bloco_6_7"]
 	mapa.colocar_alvo_no_spawn = false
 	mapa.luzes_dos_postes = false   # igual ao jogo (main._cidade)
+	mapa.sombras_cidade = Dados.grafico_alto()
 	add_child(mapa)
 	cam.global_position = mapa.drops_ponto(Vector3(0, 1.7, 15))
 	info = Label.new()
@@ -66,7 +71,7 @@ func _ready() -> void:
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	Graficos.ajustar(amb.environment, sol, false)
 	cam.global_position = mapa.drops_ponto(Vector3(0, 1.7, 15))
-	await get_tree().create_timer(10.0).timeout
+	await get_tree().create_timer(float(OS.get_environment("DROPS_ESPERA")) if OS.has_environment("DROPS_ESPERA") else 10.0).timeout
 	var vs := OS.get_environment("DROPS_V_VISTAS")
 	if vs == "":
 		vs = ("frente:0.6,1.45,15.6>-2.55,0.7,18.0;lado:-2.4,1.3,14.6>-2.55,0.7,18.0;"
@@ -80,6 +85,8 @@ func _ready() -> void:
 		cam.global_position = mapa.drops_ponto(Vector3(a[0], a[1], a[2]))
 		cam.look_at(mapa.drops_ponto(Vector3(b[0], b[1], b[2])))
 		cam.fov = 70.0
+		if Graficos.ceu_real(amb.environment.duplicate()):
+			amb.environment.tonemap_exposure = Graficos.EXPO_DENTRO if a[2] > 13.0 else Graficos.EXPO_RUA
 		if nome.begins_with("interior"):   # mesma conta da câmera do INTERIOR da oficina (Oficina._camera_interior)
 			var d: Dictionary = Dados.carro()
 			var aF := float(d["axF"])
@@ -94,6 +101,7 @@ func _ready() -> void:
 			cam.fov = 78.0
 		await get_tree().create_timer(2.0).timeout
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO") % nome)
+		print("vram MB ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, " texturas ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, " malhas ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576)
 	get_tree().quit()
 
 
@@ -133,8 +141,9 @@ func _ambiente_do_jogo() -> void:
 	ceu.sun_curve = 0.08
 	var sky := Sky.new()
 	sky.sky_material = ceu
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
+	if not Graficos.ceu_real(env):   # (22/12) no PC o céu é uma foto HDR de fim de tarde
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("a8a097")
 	env.ambient_light_energy = 0.72
@@ -203,3 +212,7 @@ func _carro() -> void:
 	visual.global_position = xf * Oficina.ELEV
 	var eixo: Vector3 = xf.basis * Oficina.ELEV_EIXO
 	visual.global_rotation.y = atan2(eixo.x, eixo.z)
+	if OS.has_environment("DROPS_V_CARRO"):   # carro noutro lugar: "x,y,z,giro em graus" (coordenadas da Drops)
+		var q := OS.get_environment("DROPS_V_CARRO").split_floats(",")
+		visual.global_position = mapa.no_chao(xf * Vector3(q[0], 0, q[2]), q[1])
+		visual.global_rotation.y = xf.basis.get_euler().y + deg_to_rad(q[3])

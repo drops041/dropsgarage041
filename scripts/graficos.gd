@@ -1,4 +1,6 @@
 class_name Graficos
+## (22/12) céu de verdade (foto HDR de fim de tarde, Poly Haven), prédio fazendo sombra, imagem desenhada maior que a
+##         tela e reduzida (some o serrilhado) e um vigia que baixa a qualidade sozinho se o FPS cair (Dados.nivel_ultra)
 ## (18/12) QUALIDADE DO GRÁFICO — o que deixa o jogo menos "chapado":
 ##   ALTO  (padrão no PC): luz ambiente vindo do céu (cada lado do carro/casa com um tom), luz que rebate de
 ##         perto (SSIL), sombra de contato mais forte e tom de cor de câmera (AgX).
@@ -6,6 +8,41 @@ class_name Graficos
 ##         reflexo na tela (SSR), sombra do sol em tudo até 120 m e névoa com volume (raio de sol no ar).
 ##   LEVE : como era (celular/navegador).
 ## Chamado pela cidade (main), pela garagem e pela oficina quando abre e quando troca no painel.
+
+
+const CEU := "res://imagens/hdri/fim_de_tarde.hdr"
+const EXPO_RUA := 1.16        # exposição na rua e dentro da oficina: o "olho" se acostuma quando passa de um pro outro
+const EXPO_DENTRO := 0.84
+
+## céu de fim de tarde com nuvem de verdade; o sol da foto fica na mesma direção do sol do jogo.
+## Devolve false no celular/navegador (lá continua o céu simples, que é mais leve)
+static func ceu_real(env: Environment) -> bool:
+	if Dados.leve() or not Dados.grafico_alto() or not ResourceLoader.exists(CEU):
+		return false
+	var ps := PanoramaSkyMaterial.new()
+	ps.panorama = load(CEU)
+	ps.energy_multiplier = 1.3
+	var sk := Sky.new()
+	sk.sky_material = ps
+	sk.radiance_size = Sky.RADIANCE_SIZE_256
+	env.sky = sk
+	env.background_mode = Environment.BG_SKY
+	env.fog_sky_affect = 0.12            # a névoa cobria o céu inteiro de bege
+	env.fog_aerial_perspective = 0.55    # de longe os prédios puxam pra cor do céu
+	return true
+
+
+## quanto maior que a tela a imagem 3D é desenhada no ULTRA (tela de 768 linhas: 1,5x). Cada nível do vigia baixa um pouco
+static func escala_ultra(altura_tela: float) -> float:
+	var alvo: float = [1152.0, 960.0, 0.0, 0.0][clampi(Dados.nivel_ultra, 0, 3)]
+	return clampf(alvo / maxf(altura_tela, 1.0), 1.0, 1.6)
+
+
+## placa de vídeo de PC que aguenta o ULTRA
+static func placa_forte() -> bool:
+	var nome := RenderingServer.get_video_adapter_name().to_lower()
+	var re := RegEx.create_from_string("gtx\\s*(10[678]0|16\\d0|98[05])|rtx|rx\\s*(5[67]00|[679]\\d{3})|arc.*[ab][57]\\d0")
+	return re.search(nome) != null
 
 
 static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) -> void:
@@ -34,7 +71,7 @@ static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) ->
 	env.ssil_radius = 2.0
 	env.ssil_intensity = 0.45
 	# luz global de verdade
-	env.sdfgi_enabled = ultra and forward and not fechado   # na oficina fechada escurecia tudo (a luz de lá é a do HDR)
+	env.sdfgi_enabled = ultra and forward and not fechado and Dados.nivel_ultra < 3   # na oficina fechada escurecia tudo (a luz de lá é a do HDR)
 	if env.sdfgi_enabled:
 		env.sdfgi_use_occlusion = true
 		env.sdfgi_cascades = 4
@@ -49,11 +86,12 @@ static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) ->
 		env.ssr_fade_out = 2.0
 		env.ssr_depth_tolerance = 0.4
 	# névoa com volume: raio de sol no ar no fim de tarde / pó dentro da oficina
-	env.volumetric_fog_enabled = ultra and forward and not fechado   # dentro da oficina deixava tudo amarelado
+	env.volumetric_fog_enabled = ultra and forward and not fechado and Dados.nivel_ultra < 3   # dentro da oficina deixava tudo amarelado
 	if env.volumetric_fog_enabled:
-		env.volumetric_fog_density = 0.012 if fechado else 0.0035
+		env.volumetric_fog_density = 0.012 if fechado else 0.002
 		env.volumetric_fog_albedo = Color(0.95, 0.88, 0.8)
 		env.volumetric_fog_anisotropy = 0.55
+		env.volumetric_fog_sky_affect = 0.12   # o céu é foto de verdade: a névoa não pode tingir ele de roxo
 		env.volumetric_fog_length = 40.0 if fechado else 140.0
 		env.volumetric_fog_ambient_inject = 0.15
 	env.glow_enabled = true
@@ -66,11 +104,21 @@ static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) ->
 			sol.shadow_blur = 1.2
 			sol.light_volumetric_fog_energy = 1.4
 		elif alto:
-			sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-			sol.directional_shadow_max_distance = 45.0
+			sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS   # (22/12) agora prédio e árvore fazem sombra
+			sol.directional_shadow_max_distance = 80.0
 	var vp := Engine.get_main_loop().root as Viewport if Engine.get_main_loop() else null
-	if vp and ultra:
-		# antisserrilhado temporal junto com o MSAA: some o "chiado" das bordas finas (grade, fio, folha)
-		vp.use_taa = true
+	if vp and ultra and forward:
+		RenderingServer.gi_set_use_half_resolution(true)   # luz global calculada na metade: quase igual e bem mais leve
+		var esc := escala_ultra(float(DisplayServer.window_get_size().y))
+		vp.scaling_3d_scale = esc
+		if esc > 1.15:
+			# imagem maior que a tela, reduzida: borda lisa sem o "fantasma" do antisserrilhado temporal
+			vp.use_taa = false
+			if not Dados.placa_sem_msaa():
+				vp.msaa_3d = Viewport.MSAA_2X
+		else:
+			vp.use_taa = true   # some o "chiado" das bordas finas (grade, fio, folha)
 	elif vp:
 		vp.use_taa = false
+		if alto and vp.scaling_3d_scale > 1.0:
+			vp.scaling_3d_scale = 1.0

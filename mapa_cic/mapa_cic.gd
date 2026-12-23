@@ -44,6 +44,8 @@ var _t := 0.0
 var _luzes: Array[OmniLight3D] = []
 var _shader_chao: Shader
 var _grao: Texture2D
+var _asf_pbr: Texture2D
+var _asf_grao: Texture2D
 var _detalhe: Texture2D        # asfalto (R), calçada de pedrinha (G) e grama (B) de perto
 var _grama: Texture2D          # (v41) foto de grama (Grass, textura que o usuário mandou)
 @export var distancia_sinalizacao := 170.0
@@ -71,6 +73,9 @@ func _ready() -> void:
 		_grao = load(pasta + "blocos/tex/grao.png")
 	if ResourceLoader.exists(pasta + "blocos/tex/detalhe.png"):
 		_detalhe = load(pasta + "blocos/tex/detalhe.png")
+	if ResourceLoader.exists(pasta + "blocos/tex/asfalto_pbr.png") and Dados.grafico_alto():
+		_asf_pbr = load(pasta + "blocos/tex/asfalto_pbr.png")
+		_asf_grao = load(pasta + "blocos/tex/asfalto_grao.jpg")
 	if ResourceLoader.exists(pasta + "blocos/tex/grama.jpg"):
 		_grama = load(pasta + "blocos/tex/grama.jpg")
 	_criar_chao_e_bordas()
@@ -348,6 +353,10 @@ func _preparar(no: Node) -> void:
 					sm.set_shader_parameter("grao", _grao)
 				if _detalhe:
 					sm.set_shader_parameter("detalhe", _detalhe)
+				if _asf_pbr:
+					sm.set_shader_parameter("asfalto_pbr", _asf_pbr)
+					sm.set_shader_parameter("asfalto_grao", _asf_grao)
+					sm.set_shader_parameter("tem_asfalto", true)
 				if _grama:
 					sm.set_shader_parameter("grama", _grama)
 					sm.set_shader_parameter("tem_grama", true)
@@ -570,6 +579,10 @@ uniform sampler2D grao : filter_linear_mipmap, repeat_enable;
 uniform sampler2D detalhe : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grama : source_color, filter_linear_mipmap_anisotropic, repeat_enable;   // (v41) foto de grama de verdade
 uniform bool tem_grama = false;
+// (22/12) asfalto de verdade (foto escaneada, Poly Haven): relevo da brita (RG), aspereza (B) e o grão
+uniform sampler2D asfalto_pbr : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D asfalto_grao : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool tem_asfalto = false;
 // (v35) dentro da Drops e do barracão o chão do bloco some (o piso de lá fica 2-3 cm acima e brigava com ele)
 uniform mat4 furo_a = mat4(0.0);
 uniform vec4 lim_a = vec4(0.0);
@@ -614,9 +627,20 @@ void fragment() {
 		vec3 gt2 = texture(grama, wpos.xz * 0.07 + vec2(0.3, 0.6)).rgb / vec3(0.365, 0.454, 0.204);
 		c = mix(c, c * clamp(mix(gt, gt2, 0.35), 0.4, 1.8), m_gra * medio);
 	}
+	float asp = mix(0.93, 0.8, m_asf);
+	if (tem_asfalto && m_asf > 0.01 && dist < 70.0) {
+		vec2 ua = wpos.xz * 0.42;
+		vec3 pb = texture(asfalto_pbr, ua).rgb;
+		float some = (1.0 - smoothstep(18.0, 70.0, dist)) * m_asf;
+		c *= mix(1.0, texture(asfalto_grao, ua).r * 1.99, some * 0.6) * mix(1.0, 1.35, m_asf);   // asfalto gasto de sol, não preto
+		vec2 rel = (pb.rg * 2.0 - 1.0) * some * 0.85;
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(rel.x, 0.0, -rel.y, 0.0)).xyz);
+		// onde os pneus passam o asfalto é mais liso: com o sol baixo ele brilha de leve, como na rua de verdade
+		asp = mix(asp, clamp(pb.b * 0.95 - (d2.r - 0.5) * 0.35, 0.42, 0.95), some);
+	}
 	ALBEDO = c;
-	ROUGHNESS = mix(0.93, 0.8, m_asf);
-	SPECULAR = mix(0.25, 0.35, m_asf);
+	ROUGHNESS = asp;
+	SPECULAR = mix(0.25, 0.42, m_asf);
 }
 """
 	return s

@@ -81,6 +81,7 @@ func _botao(pai: Node, t: String, largura: int) -> Button:
 
 func _graficos() -> void:
 	# leve -> alto -> ultra -> leve
+	Dados.nivel_ultra = 0   # escolheu na mão: começa cheio de novo
 	Dados.graficos = {"leve": "alto", "alto": "ultra"}.get(Dados.graficos, "leve")
 	Dados.salvar()
 	atualiza()

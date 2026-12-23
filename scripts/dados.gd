@@ -38,7 +38,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-22d"
+const VERSAO_JOGO := "2026-12-22e"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -117,13 +117,49 @@ var tutorial_feito := false     # (v36) dicas da primeira vez já vistas
 var dicas := {}                  # (v37) dicas da oficina já mostradas (elevador, rodas)
 var sala_garagem := "nova"   # (v41) "nova": oficina com textura (pneus, bancada vermelha); "antiga": a sala escura de antes
 var graficos := "alto"          # (v33) "alto": resolução cheia, antiserrilhado, sombra dos carros; "leve": o modo antigo do celular
+var nivel_ultra := 0         # (22/12) o vigia do FPS sobe isso até o jogo rodar liso: 0 cheio, 1/2 imagem menor, 3 sem luz global
+var _fps_ruim := 0
+var _cena_fps: Node
+var _t_fps := -12.0          # espera a cena carregar antes de medir
 var _espectro: AudioEffectSpectrumAnalyzerInstance
 var grave := 0.0          # 0..1, batida do grave da música (pro carro pular e o neon piscar)
 var _sem_sinal := 0.0
 var _t := 0.0
 
 
+## (22/12) vigia do FPS no ULTRA: 6 segundos seguidos abaixo de 42 baixa um degrau (e guarda, pra próxima vez já abrir liso)
+func _vigiar_fps(dt: float) -> void:
+	if not grafico_ultra() or OS.has_environment("DROPS_TESTE") or DisplayServer.get_name() == "headless":
+		return
+	if get_tree().current_scene != _cena_fps:   # tela nova: espera carregar antes de medir
+		_cena_fps = get_tree().current_scene
+		_t_fps = -12.0
+		_fps_ruim = 0
+	_t_fps += dt
+	if _t_fps < 1.0:
+		return
+	_t_fps = 0.0
+	if not DisplayServer.window_is_focused():
+		_fps_ruim = 0
+		return
+	_fps_ruim = _fps_ruim + 1 if Engine.get_frames_per_second() < 42.0 else 0
+	if _fps_ruim < 6:
+		return
+	_fps_ruim = 0
+	_t_fps = -6.0
+	if nivel_ultra < 3:
+		nivel_ultra += 1
+	else:
+		graficos = "alto"
+	print("vigia do FPS: ", Engine.get_frames_per_second(), " -> ", graficos, " nível ", nivel_ultra)
+	salvar()
+	var cena := get_tree().current_scene
+	if cena and cena.has_method("aplicar_graficos"):
+		cena.aplicar_graficos()
+
+
 func _process(dt: float) -> void:
+	_vigiar_fps(dt)
 	var g := 0.0
 	if musica and musica.playing and _espectro:
 		var e := _espectro.get_magnitude_for_frequency_range(30.0, 140.0).length()
@@ -276,6 +312,9 @@ func _ready() -> void:
 			volume_musica = clampf(float(salvo.get("volume_musica", 0.8)), 0.0, 1.0)
 			musica_ligada = bool(salvo.get("musica_ligada", true))
 			graficos = str(salvo.get("graficos", "alto"))
+			nivel_ultra = clampi(int(salvo.get("nivel_ultra", 0)), 0, 3)
+			if not salvo.has("v46") and Graficos.placa_forte():
+				graficos = "ultra"   # (22/12) v46: placa boa (GTX 1060 pra cima) passa pro ULTRA uma vez; dá pra trocar no painel
 			reforma = bool(salvo.get("reforma", true))
 			sala_garagem = str(salvo.get("sala_garagem", "nova"))
 			tutorial_feito = bool(salvo.get("tutorial", false))
@@ -283,6 +322,8 @@ func _ready() -> void:
 			faixa = clampi(int(salvo.get("faixa", 0)), 0, MUSICAS.size() - 1)
 			if str(salvo.get("modo", "livre")) == "historia" and not OS.has_environment("DROPS_TESTE") and not OS.has_environment("DROPS_LIVRE"):
 				_voltar_historia = true   # fechou o jogo no modo história: volta nele
+	if not FileAccess.file_exists(ARQUIVO) and Graficos.placa_forte():
+		graficos = "ultra"
 	if not FileAccess.file_exists(ARQUIVO) and ResourceLoader.exists(AVATAR):
 		personagem = "avatar"
 	if OS.has_environment("DROPS_VISUAL"):   # testes: visual do protagonista em JSON
@@ -454,7 +495,7 @@ func salvar() -> void:
 	var lv := _livre if modo == "historia" else {"idx": idx, "configs": configs, "dinheiro": dinheiro}
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
+		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "nivel_ultra": nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
 	if modo == "historia":
 		var h := FileAccess.open(ARQUIVO_HISTORIA, FileAccess.WRITE)
 		if h:

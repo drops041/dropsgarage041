@@ -234,8 +234,10 @@ func _ambiente() -> void:
 	ceu.sun_curve = 0.08
 	var sky := Sky.new()
 	sky.sky_material = ceu
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
+	_ceu_real = Graficos.ceu_real(env)
+	if not _ceu_real:   # (22/12) no PC o céu é uma foto HDR de fim de tarde
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("a8a097")     # neutro/quente: o azul do céu deixava asfalto e calçada azulados
 	env.ambient_light_energy = 0.72
@@ -314,6 +316,7 @@ func aplicar_graficos() -> void:
 func _cidade() -> void:
 	mapa = MapaCIC.new()
 	mapa.name = "MapaCIC"
+	mapa.sombras_cidade = Dados.grafico_alto() and not Dados.leve()   # (22/12) prédio, muro e árvore fazem sombra no PC
 	mapa.luzes_dos_postes = false   # fim de tarde: as lâmpadas acendem (brilho), sem luz extra pesada no modo compatível
 	if Dados.so_oficina():   # pré-teste da oficina: só o quarteirão da Drops em volta (a casa e a rua da frente)
 		mapa.raio_carregar = 130.0    # (blocos de 300 m: só o da Drops, a 112 m do centro dele)
@@ -1454,8 +1457,20 @@ func _tempos(dt: float) -> void:
 		_tp = [0.0, 0.0, 0.0, 0]
 
 
+## (22/12) o "olho" se acostuma: dentro da oficina/barracão a imagem fecha um pouco, na rua abre (leva ~1,5 s)
+var _ceu_real := false
+func _adaptar_olho(dt: float) -> void:
+	if not _ceu_real or ambiente == null or cam == null:
+		return
+	var p := cam.global_position
+	var dentro: bool = (oficina != null and oficina.dentro(p)) or (barracao != null and barracao.dentro(p))
+	var alvo := Graficos.EXPO_DENTRO if dentro else Graficos.EXPO_RUA
+	ambiente.tonemap_exposure = lerpf(ambiente.tonemap_exposure, alvo, 1.0 - exp(-dt * 1.8))
+
+
 func _process(dt: float) -> void:
 	_mixar_galpao()
+	_adaptar_olho(dt)
 	if OS.has_environment("DROPS_MEM"):   # medição de desempenho (só no teste)
 		_memf += 1
 		if _memf == 120:
