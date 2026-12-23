@@ -1852,6 +1852,12 @@ func entrar_carro() -> void:
 		oficina.fechar_pintura()
 	if oficina and oficina.mao and oficina.mao.ativo:
 		oficina.mao.fechar()
+	if historia and historia.perto_do_parado():   # (23/12) o seu carro parado: passa a usar ele
+		if oficina and oficina.carro_alto:
+			toast("DESCE O ELEVADOR ANTES DE TROCAR DE CARRO")
+			return
+		historia.trocar_pro_parado()
+		pessoa.global_position = carro.global_position
 	if pessoa.global_position.distance_to(carro.global_position) > 4.0:
 		toast("CHEGA PERTO DO CARRO")
 		return
@@ -1994,9 +2000,12 @@ func _a_pe(_dt: float) -> void:
 		pessoa.desejo = frente * -v.y + direita * v.x
 		pessoa.correndo = stick_v.length() > 0.92 or Input.is_physical_key_pressed(KEY_SHIFT)
 	var perto := pessoa.global_position.distance_to(carro.global_position) < 4.0
+	var no_meu: bool = historia != null and historia.perto_do_parado()
+	(botoes["entrar"] as Button).text = "ENTRAR NO SEU CARRO" if no_meu and historia._parado_id in Dados.historia.get("garagem", []) \
+		else ("ENTRAR NO CARRO DO CLIENTE" if no_meu else "ENTRAR NO CARRO")
 	# (23/12) tela limpa: ENTRAR NO CARRO e ABRIR PORTAS só perto do carro e de mão vazia
-	var maos: bool = oficina != null and oficina.posto != null and (oficina.posto.na_mao != "" or oficina.banco.na_mao)
-	(botoes["entrar"] as Button).visible = perto and not maos
+	var maos: bool = oficina != null and oficina.posto != null and (oficina.posto.na_mao != "" or oficina.banco.na_mao or oficina.mao.ativo)
+	(botoes["entrar"] as Button).visible = (perto or no_meu) and not maos
 	partes_box.visible = perto and not maos and not visual.partes.is_empty() and not (oficina and oficina.barra_aberta)
 	(botoes["dancar"] as Button).button_pressed = pessoa.dancando
 
@@ -2076,6 +2085,9 @@ func _input(e: InputEvent) -> void:
 			oficina.alternar_barra()
 		elif k == KEY_B and pe and oficina and oficina.banco:
 			oficina.banco.tecla()
+		elif k == KEY_F9 and OS.is_debug_build() and Dados.modo == "historia":   # (23/12) SÓ NO TESTE: sobe um nível
+			Dados.ganhar_xp(Dados.xp_do_nivel(Dados.nivel() + 1) - int(Dados.historia.get("xp", 0)), "teste")
+			if visual: visual._usar_reforma()
 		elif k == KEY_N:   # (22/12) liga/desliga toda a música, em qualquer lugar
 			Dados.tocar_musica(not Dados.som_ligado())
 			toast("MÚSICA LIGADA (N desliga)" if Dados.musica_ligada else "MÚSICA DESLIGADA (N liga)", 1.4)
@@ -2364,7 +2376,9 @@ func _hud() -> void:
 	pe_botoes = HBoxContainer.new()
 	pe_botoes.add_theme_constant_override("separation", 12)
 	pe_botoes.visible = false
+	pe_botoes.grow_horizontal = Control.GROW_DIRECTION_BEGIN   # (23/12) cresceu? cresce pra esquerda, nunca pra fora da tela
 	hud.add_child(pe_botoes)
+	pe_botoes.minimum_size_changed.connect(func(): _alinhar_pe.call_deferred())   # botão apareceu/mudou de texto
 	var dancar := _botao_ui("DANÇAR", "dancar")
 	dancar.reparent(pe_botoes)
 	dancar.custom_minimum_size = Vector2(150, 70)
@@ -2449,6 +2463,39 @@ func _salvar_ar() -> void:
 	Dados.mudar("rebaixo_tras", roundf(rebaixo_t))
 
 
+## (23/12) os botões de baixo (a pé) sempre encostados no canto direito, por dentro da tela
+func _alinhar_pe() -> void:
+	if pe_botoes == null or not pe_botoes.is_inside_tree():
+		return
+	var t := get_viewport().get_visible_rect().size
+	var m := 26.0 + _margem_segura()
+	pe_botoes.reset_size()
+	pe_botoes.position = Vector2(t.x - m - pe_botoes.size.x, t.y - m - 80)
+
+
+## (23/12) ferramenta na mão: some o que não dá pra clicar com o mouse preso na mira (mapa, garagem, foto...);
+## volta tudo igual quando termina
+var _escondidos: Array = []
+func tela_trabalho(sim: bool) -> void:
+	for c in _escondidos:
+		if is_instance_valid(c):
+			(c as CanvasItem).visible = true
+	_escondidos.clear()
+	toast_l.position.y = get_viewport().get_visible_rect().size.y * (0.28 if sim else 0.2)   # embaixo do painel da ferramenta
+	if not sim:
+		return
+	toast_t = minf(toast_t, 0.3)
+	var lista: Array = [minimapa, rua_label]
+	for k in ["garagem", "foto", "musica", "camera", "ar"]:
+		lista.append(botoes.get(k))
+	if role and role.dinheiro_l:
+		lista.append(role.dinheiro_l)
+	for c in lista:
+		if c != null and (c as CanvasItem).visible:
+			(c as CanvasItem).visible = false
+			_escondidos.append(c)
+
+
 func _posicionar_botoes() -> void:
 	if hud == null:
 		return
@@ -2483,8 +2530,7 @@ func _posicionar_botoes() -> void:
 		ar_painel.position = Vector2(m + 96, m + 230)
 	botoes["descer"].position = Vector2(t.x - m - bw, m + 198)
 	stick.position = Vector2(m + 10, t.y - m - 210)
-	pe_botoes.reset_size()
-	pe_botoes.position = Vector2(t.x - m - pe_botoes.size.x, t.y - m - 80)
+	_alinhar_pe()
 	partes_box.position = Vector2(t.x * 0.5 - 200, t.y - m - 160)
 	toast_l.size = Vector2(t.x, 60)
 	toast_l.position = Vector2(0, t.y * 0.2)
@@ -2853,9 +2899,22 @@ func _teste_banco() -> void:
 
 
 ## (23/12) ferramentas nos cantos: pega a pistola, pinta, guarda, pega a lixadeira/martelinho; e o ronco novo
+## testes: algum botão/texto/painel passa da borda da tela?
+func _conferir_tela(onde: String) -> void:
+	var tela := get_viewport().get_visible_rect()
+	for c in hud.find_children("*", "Control", true, false):
+		if not (c is Button or c is Label or c is PanelContainer) or not (c as Control).is_visible_in_tree():
+			continue
+		var r := (c as Control).get_global_rect()
+		if r.position.x < -1 or r.position.y < -1 or r.end.x > tela.size.x + 1 or r.end.y > tela.size.y + 1:
+			print("FORA DA TELA [", onde, "] ", c.get_class(), " '", c.get("text") if c.get("text") != null else c.name, "' ", r)
+
+
 func _teste_posto() -> void:
 	var po: PostoFerramentas = oficina.posto if oficina else null
-	if OS.has_environment("DROPS_FOTO2") and _f in [69, 74, 82, 100, 105, 171, 177]:
+	if _f > 30 and _f % 4 == 0:
+		_conferir_tela("quadro %d" % _f)
+	if OS.has_environment("DROPS_FOTO2") and _f in [69, 74, 82, 100, 105, 171, 177, 194]:
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO2") % str(_f))
 	match _f:
 		5:
@@ -2863,6 +2922,8 @@ func _teste_posto() -> void:
 			for i in Dados.carros.size():
 				if Dados.carros[i]["id"] == "saveirog5":
 					Dados.idx = i
+			Dados.configs.erase("saveirog5")
+			for s in ["", "_lixa", "_polir"]: CamadaTinta.apagar("saveirog5" + s)
 			_criar_carro(carro.global_position + Vector3.UP * 0.8, carro.rotation.y)
 		20:
 			var mid := (float(dados["axF"]) + float(dados["axR"])) / 2.0
@@ -2904,7 +2965,10 @@ func _teste_posto() -> void:
 				po.fazer(ac)
 				print("tp canto da funilaria olhando pro ", alvo, ": ", ac, " -> ", po.na_mao)
 				po.guardar()
-			po.pegar("lixa")
+			po.pegar(OS.get_environment("DROPS_FERR") if OS.has_environment("DROPS_FERR") else "lixa")
+			if OS.get_environment("DROPS_FERR") == "martelo":   # foto dos dois últimos amassados
+				visual.c["amassados"] = (visual.c["amassados"] as Array).slice(0, 2)
+				visual._usar_reforma()
 			oficina.alternar_barra()
 		168:
 			pessoa.global_position = mapa.drops_ponto(Oficina.ELEV + Vector3(1.75, 0.05, -0.4))
@@ -2912,12 +2976,21 @@ func _teste_posto() -> void:
 			print("tp lixa no carro: E = ", oficina._acao)
 			oficina.interagir()
 			print("tp lixando: ", oficina.mao.ativo, " ", oficina.mao.ferramenta)
+			if not OS.has_environment("DROPS_FERR"):
+				oficina.mao.fechar()
+		179:
 			oficina.mao.fechar()
-			oficina.alternar_barra()
-		178:
 			print("tp barra com M: ", oficina.barra_elev.visible, " botões ", oficina.barra_elev.get_child(0).get_child_count())
+			_conferir_tela("barra de serviços aberta")
+			oficina.alternar_barra()
+			pessoa.global_position = carro.global_position + Vector3(0, 0.1, 14.0)   # longe: some tudo
+		188:   # (23/12) volta até onde só o SERVIÇOS (M) aparece: antes ele nascia com a barra "zerada" e saía da tela
+			pessoa.global_position = oficina._centro_carro() + (pessoa.global_position - oficina._centro_carro()).normalized() * 5.2
+		194:
+			print("tp só o serviços: visível ", botoes["servicos"].visible, " entrar ", botoes["entrar"].visible, " em ", (botoes["servicos"] as Control).get_global_rect())
+			_conferir_tela("só o serviços")
 			entrar_carro()
-		186:
+		202:
 			print("tp entrou no carro: mão '", po.na_mao, "' motor ligado ", ronco.ligado, " partida tocando ", ronco._partida.playing)
 			var dtq := 1.0 / 60.0
 			var linha := []
@@ -2934,6 +3007,242 @@ func _teste_posto() -> void:
 				ronco.atualizar(dtq, v, 45.0, 1.0)
 				if i % 60 == 0: linha.append("%dª %d" % [ronco.marcha + 1, int(ronco.rpm)])
 			print("tp arrancada: ", linha)
+			get_tree().quit()
+
+
+## (23/12) um "pintor" anda em volta do carro e passa a ferramenta em tudo que ele enxerga (em pé, agachado e no
+## banco). A cobertura tem que chegar em 100%; depois a politriz; confere cor, custo e o acabamento liso
+func _pintor(camada: CamadaTinta, cor_t: Color, taxa: float) -> int:
+	var cx := visual.caixa_lataria()
+	var esp := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.new()
+	q.collision_mask = PinturaMao.COLISAO
+	var n := 0
+	var chao := -visual.base_y
+	for olho in [1.02, 1.62, 2.05]:
+		for k in 72:
+			var a := TAU * k / 72.0
+			var meio := cx.get_center()
+			var de := Vector3(meio.x + sin(a) * (cx.size.x * 0.5 + 0.75), chao + olho, meio.z + cos(a) * (cx.size.z * 0.5 + 0.75))
+			q.from = visual.corpo.global_transform * de
+			for i in 60:
+				for j in 16:
+					var alvo := cx.position + Vector3(0.5, 0.0, 0.0) * cx.size + Vector3(0, (j + 0.5) / 16.0 * cx.size.y, (i + 0.5) / 60.0 * cx.size.z)
+					alvo.x = clampf(de.x, cx.position.x + 0.15, cx.end.x - 0.15)
+					if olho > 2.0:                # no banco: teto, capô e tampa
+						alvo = Vector3(meio.x + (j / 15.0 - 0.5) * cx.size.x, cx.position.y + cx.size.y * 0.6, alvo.z)
+					if Vector2(alvo.x - de.x, alvo.z - de.z).length() > (1.5 if olho < 2.0 else 1.9):
+						continue
+					q.to = visual.corpo.global_transform * (de + (alvo - de) * 2.5)
+					var hit: Dictionary = esp.intersect_ray(q)
+					if hit.is_empty() or not (hit["collider"] as Node).has_meta("malha"):
+						continue
+					camada.pintar(visual.ponto_no_carro((hit["collider"] as Node).get_meta("malha"), hit["position"]), cor_t, taxa, 0.08 if taxa < 1.0 else 0.135)
+					n += 1
+	return n
+
+
+## (23/12) nível, prêmio, pintura por nível e pedidos sorteados do PC
+func _teste_nivel() -> void:
+	if OS.has_environment("DROPS_FOTO2") and _f in [66, 78, 96, 120]:
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO2") % str(_f))
+	match _f:
+		5:
+			intro = 0.0
+			Dados.entrar_historia()
+			Dados.dinheiro = 20000
+			Dados.historia = {"etapa": "loja", "garagem": ["saveirog5"], "nivel": 1, "xp": 0, "servicos_feitos": 2}
+			Dados.idx = Dados.indice_de("saveirog5")
+			_criar_carro(carro.global_position + Vector3.UP * 0.3, carro.rotation.y)
+			historia = Historia.new()
+			historia.m = self
+			add_child(historia)
+		50:
+			descer()
+			if hud.find_child("NivelHud", true, false) == null:   # (modo oficina não tem o mapa nem o nível)
+				_hud_mapa()
+				_posicionar_botoes()
+				var nh := NivelHud.new(self)
+				hud.add_child(nh)
+			var d0 := Dados.dinheiro
+			for q in [[140, "lixou na mão"], [100, "pintou na mão"]]:
+				Dados.ganhar_xp(q[0], q[1])
+			print("tn 240 XP: nível ", Dados.nivel(), " faixa ", Dados.xp_faixa(), " ganhou ", Dados.reais(Dados.dinheiro - d0), " pele ", Dados.pele_do_pintor())
+		70:
+			var linha := []
+			while Dados.nivel() < 11:
+				var d1 := Dados.dinheiro
+				Dados.ganhar_xp(Dados.xp_do_nivel(Dados.nivel() + 1) - int(Dados.historia["xp"]), "")
+				linha.append("%d: +%d pele %.2f polir x%.1f" % [Dados.nivel(), Dados.dinheiro - d1, Dados.pele_do_pintor(), Dados.vel_polir(Dados.pele_do_pintor())])
+			print("tn ", linha)
+			var pele10: bool = oficina.tinta_fresca()
+			print("tn nível 11 pintou: precisa polir ", pele10, " polido ", Dados.cfg().get("polido"))
+			Dados.historia["nivel"] = 1
+			Dados.historia["xp"] = 0
+			for k in 200:
+				Dados.historia.erase("pedido")
+				var p: Dictionary = historia._pedido_sorteado()
+				Dados.historia["ultimo_pedido"] = p["carro"]
+				if k < 4:
+					print("tn pedido: ", p["cliente"], " · ", p["nome_carro"], " · ", (p["itens"] as Array).map(func(i): return i["nome"]), " paga ", p["pago"])
+				if Dados.indice_de(p["carro"]) < 0 or int(p["pago"]) <= int(p["custo"]) or int(Dados.carros[Dados.indice_de(p["carro"])]["preco"]) > 40000:
+					print("tn RUIM ", p)
+		80:
+			while true:
+				Dados.historia.erase("pedido")
+				if (historia._pedido_sorteado()["itens"] as Array).size() == 4:   # pintura sem amassado
+					break
+			var pd: Dictionary = Dados.historia["pedido"]
+			historia._aceitar(pd)
+			print("tn aceitou ", pd["nome_carro"], ": usando ", Dados.carro()["id"], " amassados ", (visual.c.get("amassados", []) as Array).size(), " tinta velha ", visual.desgaste("carro")["v"], " feitos ", historia.feitos(), " pedido guardado ", Dados.historia.has("pedido"))
+			historia.abrir_pc("servico")
+		100:
+			historia.pc_painel.visible = false
+			for q in [["desgaste", {}], ["cor", historia.cor_do_pedido()]]:
+				Dados.mudar(q[0], q[1])
+			oficina.tinta_fresca()
+			print("tn pintou nível 1: fosca ", Dados.cfg().get("fosca"), " feitos ", historia.feitos())
+			oficina.polimento_pronto()
+			print("tn poliu: ", historia.feitos())
+		110:
+			entrar_carro_ja()
+			carro.global_position = historia._no_chao(Historia.G3_LOCAL, 0.5)
+			carro.linear_velocity = Vector3.ZERO
+		118:
+			print("tn na rua: ação ", historia._acao, " botão ", historia.botao.text)
+			historia._entregar()
+			Dados.ganhar_xp(400, "")
+		124:
+			print("tn entregou: xp ", Dados.historia["xp"], " nível ", Dados.nivel(), " texto ", historia._quem.text)
+			historia._carona()
+			print("tn no meu carro: ", Dados.carro()["id"], " parado ", historia.parado)
+			get_tree().quit()
+
+
+## (23/12) seu carro fica parado onde você deixou enquanto faz o do cliente; dá pra entrar nele; entregou = carona
+func _teste_parado() -> void:
+	match _f:
+		5:
+			intro = 0.0
+			Dados.entrar_historia()
+			Dados.dinheiro = 20000
+			Dados.historia = {"etapa": "primeiro_carro", "garagem": ["saveirog5"], "nivel": 1, "xp": 0}
+			Dados.idx = Dados.indice_de("saveirog5")
+			_criar_carro(carro.global_position + Vector3.UP * 0.3, carro.rotation.y)
+			historia = Historia.new()
+			historia.m = self
+			add_child(historia)
+		50:
+			descer()
+			print("tk antes: carro ", Dados.carro()["id"], " em ", carro.global_position.snapped(Vector3.ONE * 0.1))
+			historia._aceitar({})
+			print("tk aceitou: usando ", Dados.carro()["id"], " | parado ", historia._parado_id, " em ", historia.parado.global_position.snapped(Vector3.ONE * 0.1),
+				" | itens ", historia.servico()["itens"].map(func(i): return i["nome"]), " pago ", historia.servico()["pago"], " dinheiro ", Dados.dinheiro)
+		60:
+			print("tk salvo: ", Dados.historia.get("parado"), " distância entre os dois ", snappedf(carro.global_position.distance_to(historia.parado.global_position), 0.1))
+			pessoa.global_position = historia.parado.global_position + historia.parado.global_basis.x * 1.8 + Vector3.UP * 0.2
+		66:
+			print("tk do lado do meu: ", historia.perto_do_parado(), " botão '", botoes["entrar"].text, "' visível ", botoes["entrar"].visible)
+			entrar_carro()
+		72:
+			print("tk entrei no meu: usando ", Dados.carro()["id"], " a pé ", pe, " parado ", historia._parado_id, " altura do meu ", snappedf(carro.global_position.y - historia._piso(carro.global_position).y, 0.01))
+			descer()
+		80:
+			pessoa.global_position = historia.parado.global_position + historia.parado.global_basis.x * 1.8 + Vector3.UP * 0.2
+		86:
+			print("tk do lado do cliente: botão '", botoes["entrar"].text, "'")
+			entrar_carro()
+		92:
+			print("tk voltei pro do cliente: ", Dados.carro()["id"], " parado ", historia._parado_id, " cor do pedido ", historia.cor_do_pedido())
+			Dados.mudar("desgaste", {})
+			Dados.mudar("cor", "#d40000")
+			print("tk pintei de vermelho ferrari: ", historia.feitos())
+			oficina.polimento_pronto()
+			print("tk poli: ", historia.feitos())
+			historia._repor_parado()
+		100:
+			print("tk recarregou o jogo: parado ", historia._parado_id)
+			historia._entregar()
+			print("tk entregou: botão da conversa ", historia.dialogo_botoes.get_child_count())
+			historia._carona()
+		106:
+			print("tk carona: usando ", Dados.carro()["id"], " em ", carro.global_position.snapped(Vector3.ONE * 0.1), " parado ", historia.parado, " salvo ", Dados.historia.get("parado"))
+			get_tree().quit()
+
+
+func _teste_polir() -> void:
+	var mo: PinturaMao = oficina.mao if oficina else null
+	if OS.has_environment("DROPS_FOTO2") and _f in [83, 145, 153, 168, 173, 180]:
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO2") % str(_f))
+	match _f:
+		5:
+			intro = 0.0
+			var alvo := OS.get_environment("DROPS_CARRO") if OS.has_environment("DROPS_CARRO") else "saveirog3"
+			Dados.idx = Dados.indice_de(alvo)
+			for k in ["amassados", "polido", "fosca", "cor", "desgaste", "lixado"]:
+				if Dados.configs.has(alvo): Dados.configs[alvo].erase(k)
+			_criar_carro(carro.global_position + Vector3.UP * 0.8, carro.rotation.y)
+		20:
+			var mid := (float(dados["axF"]) + float(dados["axR"])) / 2.0
+			var ez: Vector3 = mapa.drops_xf.basis * Oficina.ELEV_EIXO
+			teletransportar(mapa.drops_ponto(Oficina.ELEV) - ez * mid, atan2(ez.x, ez.z))
+		70:
+			descer()
+			print("tq ", dados["id"], ": tinta velha, dá pra polir? ", oficina.pode_polir())
+			if OS.has_environment("DROPS_FOTO2"):   # foto do painel com a pistola e a politriz
+				primeira_pessoa = true
+				toast_t = 0.0
+				pessoa.global_position = mapa.drops_ponto(PostoFerramentas.PINTURA + Vector3(-0.1, 0.05, 1.05))
+				var pn := oficina.posto._pecas["politriz"] as Node3D
+				var dv: Vector3 = pessoa.global_position - pn.global_position
+				ape_yaw = atan2(dv.x, dv.z)
+				ape_pitch = -0.08
+		84:
+			visual.fechar_tudo()
+			if OS.has_environment("DROPS_FOTO2"):
+				primeira_pessoa = false
+				pessoa.global_position = mapa.drops_ponto(Oficina.ELEV + Vector3(1.75, 0.05, -0.4))
+		90:
+			mo.pedir_cor = false
+			mo.cor = Color("#b5121b")
+			mo.abrir("pistola")
+		150:
+			print("tq amostras ", mo._amostras.size(), " mediu ", mo._medir, " cobertura antes ", mo.cobertura)
+			var t0 := Time.get_ticks_msec()
+			var n := _pintor(mo.camada, mo.cor, 0.6)
+			mo._medir_cobertura()
+			print("tq pintor: ", n, " gotas em ", Time.get_ticks_msec() - t0, " ms -> cobertura ", snappedf(mo.cobertura, 0.001), " falta '", mo._falta, "' texto ")
+			mo._mostrar_falta(true)
+			print("tq pontinhos do que falta: ", mo._marcas.multimesh.visible_instance_count)
+			if OS.has_environment("DROPS_PONTOS"):
+				for p in mo._amostras:
+					if float(mo.camada.ler(p)[0]) < PinturaMao.COBERTO:
+						print("tqp ", snapped(p, Vector3.ONE * 0.01), " ", visual.lugar(p))
+		154:
+			print("tq tela: ", mo.info.text)
+			mo.fechar()
+			print("tq fechou: cor ", Dados.cfg().get("cor"), " fosca ", Dados.cfg().get("fosca"), " polido ", Dados.cfg().get("polido"), " camada ", visual.camada != null, " precisa polir ", visual.precisa_polir(), " dá pra polir ", oficina.pode_polir())
+		160:
+			mo.abrir("politriz")
+			print("tq politriz ativa ", mo.ativo, " ", mo.ferramenta, " grade ", mo.lixa_c != null)
+			if OS.has_environment("DROPS_FOTO2"):   # metade polida
+				ape_yaw -= 0.25
+				mo.pitch = -0.32
+				for k in 400:
+					var am: Vector3 = mo._amostras[randi() % mo._amostras.size()]
+					if am.z > 0.35:
+						mo.lixa_c.pintar(am, Color.WHITE, 1.0, 0.16)
+				mo.lixa_c.enviar()
+		170:
+			_pintor(mo.lixa_c, Color.WHITE, 1.0)
+			mo._medir_lixa()
+			print("tq poliu ", snappedf(mo.lixado, 0.001))
+		174:
+			print("tq tela: ", mo.info.text)
+			mo.fechar()
+			print("tq polida: polido ", Dados.cfg().get("polido"), " fosca ", Dados.cfg().get("fosca"), " shader ", visual.mat_pintura.get_shader_parameter("polido"), " dá pra polir de novo ", oficina.pode_polir())
+			Dados.mudar("cor", "#1f6fd1")
+			print("tq pintou pelo menu: polido ", Dados.cfg().get("polido"))
 			get_tree().quit()
 
 
@@ -3639,11 +3948,11 @@ func _teste_pintura() -> void:
 			print("t21 quadro ", _f, " alvo ", mao._tem_alvo, " dist ", snappedf(mao._dist, 0.01), " ponto ", mapa.drops_local(mao._alvo).snapped(Vector3.ONE * 0.01))
 	if _f == 190:
 		foto.call("1_uma_passada")
-		print("t21 depois de 1 passada: cob ", mao.cobertura, " fina ", mao.fina, " esc ", mao.escorrido)
+		print("t21 depois de 1 passada: cob ", mao.cobertura, " fina ", mao.fina)
 	if _f == 460 and mao:
 		mao.teste_spray = false
 		stick_v = Vector2.ZERO
-		print("t21 depois de 4 passadas: cob ", mao.cobertura, " fina ", mao.fina, " esc ", mao.escorrido)
+		print("t21 depois de 4 passadas: cob ", mao.cobertura, " fina ", mao.fina)
 		foto.call("2_quatro_passadas")
 	if _f == 466 and mao:
 		print("t21 braço do boneco (IK): ", mao._ik != null, " alcance ", snappedf(mao._ik.alcance if mao._ik else 0.0, 0.01),
@@ -3697,7 +4006,7 @@ func _teste_pintura() -> void:
 			if d[i] > 0:
 				cnt += 1
 				mx = maxi(mx, d[i])
-		print("t21 parado: esc ", mao.escorrido, " celulas com tinta ", cnt, " max ", mx / 127.5, " alvo ", mao._tem_alvo, " dist ", mao._dist)
+		print("t21 parado: celulas com tinta ", cnt, " max ", mx / 127.5, " alvo ", mao._tem_alvo, " dist ", mao._dist)
 	if _f == 520:
 		if _cam_t == null:
 			_cam_t = Camera3D.new(); _cam_t.far = 300.0; _cam_t.fov = 60.0; add_child(_cam_t)
@@ -4194,6 +4503,15 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "banco":
 		_teste_banco()
 		return
+	if OS.get_environment("DROPS_TESTE") == "nivel":
+		_teste_nivel()
+		return
+	if OS.get_environment("DROPS_TESTE") == "parado":
+		_teste_parado()
+		return
+	if OS.get_environment("DROPS_TESTE") == "polir":
+		_teste_polir()
+		return
 	if OS.get_environment("DROPS_TESTE") == "reforma":
 		_teste_reforma()
 		return
@@ -4550,6 +4868,7 @@ func _hud_mapa() -> void:
 			abrir_mapa())
 	minimapa.draw.connect(_desenhar_minimapa)
 	hud.add_child(minimapa)
+	hud.add_child(NivelHud.new(self))   # (23/12) nível e experiência (modo história)
 	rua_label = Label.new()
 	rua_label.add_theme_font_size_override("font_size", 18)
 	rua_label.add_theme_color_override("font_color", Color.WHITE)

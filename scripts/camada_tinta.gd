@@ -9,6 +9,7 @@ extends RefCounted
 const CELULA := 0.035      # m: tamanho de cada célula (a tinta fica com a borda suave de ~3 cm)
 const MAX_LADO := 170      # carro muito grande: a célula cresce pra grade não passar disso
 const DEMAO := 127.5       # espessura de uma demão certinha, em 0..255
+const TETO := 165.0        # (23/12) 1,3 demão: passou disso não engrossa mais (tinta não escorre)
 const PASTA := "user://tinta/"
 
 var origem := Vector3.ZERO         # canto mínimo da grade (espaço do corpo do carro)
@@ -90,11 +91,16 @@ func pintar(p: Vector3, cor: Color, qtd: float, raio: float) -> void:
 				var add := base * (1.0 - d2 / r2)
 				var i := (linha + x) * 4
 				var a := dados[i + 3]
-				# (18/12) passou de uma demão: a tinta engrossa bem mais devagar (a 2ª passada por cima não
-				# escorre; escorrer agora é ficar parado com a pistola no mesmo lugar)
+				# passou de uma demão: engrossa bem mais devagar e para no teto (a cor nova ainda cobre a antiga)
 				if a > DEMAO:
 					add *= 0.3
-				var soma := minf(255.0, a + add)
+				if a >= TETO:
+					var tc := minf(1.0, add / 40.0)
+					dados[i] = int(lerpf(dados[i], cr, tc) + _rng.randf())
+					dados[i + 1] = int(lerpf(dados[i + 1], cg, tc) + _rng.randf())
+					dados[i + 2] = int(lerpf(dados[i + 2], cb, tc) + _rng.randf())
+					continue
+				var soma := minf(TETO + 1.0, a + add)
 				var ganho := int(soma - a + _rng.randf())   # sorteio: 0,3 vira 1 em 30% das vezes
 				if ganho <= 0:
 					continue

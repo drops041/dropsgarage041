@@ -336,6 +336,7 @@ const PRECO_COR_AEROFOLIO := 600
 var _base_cfg := {}
 var _base_id := ""
 var conta_box: HBoxContainer
+var _so_sem_conta: Array = []    # botões que somem enquanto tem orçamento pra pagar ou desfazer
 var conta_l: Label
 var _janela_conta: PanelContainer
 
@@ -397,11 +398,31 @@ func _total(itens: Array) -> int:
 	return t
 
 
+## (23/12) a barra de baixo tem que caber: carro com muita parte que abre (F-150, Tiguan...) empurrava o
+## SAIR PRO ROLÊ pra fora da tela. Se não couber, os botões perdem o "ABRIR" e, em último caso, a letra diminui.
+func _caber_baixo() -> void:
+	if raiz_ui == null or not is_inside_tree():
+		return
+	var baixo := raiz_ui.get_node("baixo") as HBoxContainer
+	var cabe := get_viewport().get_visible_rect().size.x - 2.0 * baixo.position.x
+	for passo in [["ABRIR ", 16], ["", 16], ["", 13], ["", 11]]:
+		for b in partes_box.get_children():
+			if b.has_meta("parte") and not b.is_queued_for_deletion():
+				(b as Button).text = str(passo[0]) + str(b.get_meta("parte"))
+				(b as Button).add_theme_font_size_override("font_size", int(passo[1]))
+		if baixo.get_combined_minimum_size().x <= cabe:
+			break
+	baixo.size.x = cabe
+
+
 func _atualizar_conta() -> void:
 	if conta_box == null:
 		return
 	var t := _total(_orcamento())
 	conta_box.visible = t > 0
+	for b in _so_sem_conta:   # (23/12) com conta aberta não cabia tudo e o SAIR PRO ROLÊ saía da tela
+		(b as Button).visible = t <= 0
+	_caber_baixo.call_deferred()
 	if conta_l:
 		conta_l.text = "ORÇAMENTO " + Dados.reais(t)
 	if saldo_l:
@@ -520,7 +541,9 @@ func _trocar_carro(passo: int) -> void:
 		b.add_theme_font_size_override("font_size", 16)
 		var chave: String = k
 		b.pressed.connect(func(): visual.abrir(chave))
+		b.set_meta("parte", str(visual.partes[k]["nome"]).to_upper())
 		partes_box.add_child(b)
+	_caber_baixo.call_deferred()
 	sub_l.text = str(Dados.carro()["sub"]).to_upper()
 	_guardar_base()
 	_montar_aba()
@@ -857,6 +880,8 @@ func _ui() -> void:
 	modo_b.pressed.connect(_trocar_modo)
 	baixo.add_child(modo_b)
 	modo_b.visible = not Dados.demo()
+	if modo_b.visible:
+		_so_sem_conta.append(modo_b)
 	if Dados.modo == "historia":
 		# NOVO JOGO: começa a história do zero (aperta 2 vezes pra confirmar; o modo livre não muda)
 		var novo := _botao("NOVO JOGO")
@@ -872,6 +897,7 @@ func _ui() -> void:
 			Dados.zerar_historia()
 			Carregando.ir("res://cenas/historia_abertura.tscn"))
 		baixo.add_child(novo)
+		_so_sem_conta.append(novo)
 		if OS.has_environment("DROPS_TESTE_NOVO"):   # teste: aperta NOVO JOGO 2 vezes
 			get_tree().create_timer(2.0).timeout.connect(func():
 				print("novo: antes dinheiro=", Dados.dinheiro, " garagem=", Dados.historia.get("garagem"))
@@ -886,6 +912,7 @@ func _ui() -> void:
 		esconde.text = "MOSTRAR MENU" if not painel_aberto else "ESCONDER MENU"
 		_posicionar())
 	baixo.add_child(esconde)
+	_so_sem_conta.append(esconde)
 	var orig := _botao("ORIGINAL")
 	orig.add_theme_font_size_override("font_size", 15)
 	orig.custom_minimum_size = Vector2(0, 50)
@@ -984,6 +1011,7 @@ func _posicionar() -> void:
 	var baixo := raiz_ui.get_node("baixo") as Control
 	baixo.position = Vector2(30 + esq, t.y - h_baixo + 12)
 	baixo.size = Vector2(t.x - 60 - esq - dir, 52)
+	_caber_baixo.call_deferred()
 
 
 ## pontos do carrossel: o escolhido no meio (spot amarelo), os vizinhos descendo pelo arco dos lados

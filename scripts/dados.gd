@@ -38,7 +38,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-23a"
+const VERSAO_JOGO := "2026-12-23b"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -60,6 +60,7 @@ const CUSTO_PINTURA := [8000, 25000]
 const CUSTO_LAVAR := 300
 const CUSTO_LIXAR := 800
 const CUSTO_DESAMASSAR := 1500
+const CUSTO_POLIR := 600         # (23/12) massa de polir e boina: a pintura só fica lisa depois do polimento
 ## preparação do motor (por carro, cfg "motor" 0..3): [nome, preço, força x, velocidade x]
 const MOTOR := [["Original", 0, 1.0, 1.0], ["Estágio 1 · filtro, escape e remap", 3000, 1.10, 1.04],
 	["Estágio 2 · comando e cabeçote", 8000, 1.25, 1.09], ["Estágio 3 · turbo", 20000, 1.5, 1.18]]
@@ -81,7 +82,7 @@ static func custo_pintura(d: Dictionary) -> int:
 
 ## custo de um serviço da cabine ("s" lavar, "f" lixar, "a" desamassar)
 static func custo_servico(chave: String, so_peca := false) -> int:
-	var c: int = {"s": CUSTO_LAVAR, "f": CUSTO_LIXAR, "a": CUSTO_DESAMASSAR, "d": CUSTO_DESAMASSAR}.get(chave, 0)
+	var c: int = {"s": CUSTO_LAVAR, "f": CUSTO_LIXAR, "a": CUSTO_DESAMASSAR, "d": CUSTO_DESAMASSAR, "p": CUSTO_POLIR}.get(chave, 0)
 	return int(round(c * (PECA_FRACAO if so_peca else 1.0)))
 
 
@@ -275,6 +276,9 @@ func _ready() -> void:
 	musica = AudioStreamPlayer.new()
 	add_child(musica)
 	musica.finished.connect(func(): proxima_musica())   # acabou a música: toca a próxima
+	var lim := AudioEffectHardLimiter.new()   # (23/12) motor + pneu + música juntos passavam do teto e estalavam
+	lim.ceiling_db = -0.5
+	AudioServer.add_bus_effect(0, lim)
 	var ef := AudioEffectSpectrumAnalyzer.new()
 	ef.buffer_length = 0.1
 	AudioServer.add_bus_effect(0, ef)
@@ -480,6 +484,9 @@ func mudar(chave: String, valor) -> void:
 		if chave == par[0] and not configs[id].has(par[1]):
 			configs[id][par[1]] = cfg()[par[1]]   # mexer na dianteira não leva a traseira junto
 	configs[id][chave] = valor
+	if chave in ["cor", "cor2", "acabamento", "cores_pecas"]:
+		configs[id].erase("polido")   # (23/12) pintou de novo: o polimento antigo não vale mais
+		configs[id].erase("fosca")
 	if chave == "roda":
 		configs[id].erase("rodas")   # escolheu o jogo inteiro (loja da garagem): some o "roda por roda" do elevador
 	salvar()
@@ -707,6 +714,70 @@ func tem_carro(id: String) -> bool:
 
 
 ## (modo história) paga uma peça/serviço; no modo livre é tudo de graça. false = não tem dinheiro
+# ---------------------------------------------------------------- (23/12) NÍVEL E EXPERIÊNCIA (modo história)
+signal xp_ganho(qtd: int, motivo: String)
+signal nivel_subiu(nivel: int, premio: int)
+## XP somado pra chegar em cada nível (1, 2, 3...). Um carro feito inteiro na mão dá uns 290: nível 5 depois de uns
+## 3 carros, nível 10 depois de uns 13. Do 10 pra cima, +900 cada
+const XP_NIVEL := [0, 120, 300, 550, 850, 1250, 1700, 2250, 2900, 3700]
+## quanta casca de laranja a pintura sai, por nível (1 = cascuda, 0 = lisinha da pistola)
+const PELE_NIVEL := [1.0, 0.93, 0.86, 0.79, 0.5, 0.43, 0.36, 0.29, 0.22, 0.0]
+
+
+func nivel() -> int:
+	return maxi(1, int(historia.get("nivel", 1)))
+
+
+func xp_do_nivel(n: int) -> int:
+	if n <= XP_NIVEL.size():
+		return XP_NIVEL[n - 1]
+	return XP_NIVEL[-1] + 900 * (n - XP_NIVEL.size())
+
+
+## [quanto já fez dentro do nível, quanto precisa]
+func xp_faixa() -> Array:
+	var a := xp_do_nivel(nivel())
+	return [maxi(0, int(historia.get("xp", 0)) - a), xp_do_nivel(nivel() + 1) - a]
+
+
+func xp_fracao() -> float:
+	var f := xp_faixa()
+	return clampf(float(f[0]) / float(f[1]), 0.0, 1.0)
+
+
+## passou de nível: ganha R$ 100 no primeiro, R$ 200 no segundo, R$ 300 no terceiro...
+func ganhar_xp(qtd: int, motivo := "") -> void:
+	if modo != "historia" or qtd <= 0:
+		return
+	historia["xp"] = int(historia.get("xp", 0)) + qtd
+	xp_ganho.emit(qtd, motivo)
+	while int(historia["xp"]) >= xp_do_nivel(nivel() + 1):
+		historia["nivel"] = nivel() + 1
+		var premio := 100 * (nivel() - 1)
+		dinheiro += premio
+		nivel_subiu.emit(nivel(), premio)
+	salvar()
+
+
+## casca de laranja que a tinta sai da sua pistola. Modo livre (sem nível): pintor do meio do caminho
+func pele_do_pintor() -> float:
+	if modo != "historia":
+		return 0.5
+	return PELE_NIVEL[mini(nivel(), PELE_NIVEL.size()) - 1]
+
+
+## quanto mais lisa a pintura saiu, mais rápido o polimento
+func vel_polir(pele: float) -> float:
+	return 1.0 / (0.3 + 0.7 * clampf(pele, 0.0, 1.0))
+
+
+func novidade_do_nivel(n: int) -> String:
+	match n:
+		5: return "Sua pintura já sai bem mais lisa e o polimento ficou mais rápido!"
+		10: return "Sua pintura sai LISINHA da pistola: nem precisa mais polir!"
+	return "Sua mão tá melhorando: a pintura sai um pouco mais lisa" if n < 10 else ""
+
+
 func pagar(valor: int) -> bool:
 	if modo != "historia" or valor <= 0:
 		return true

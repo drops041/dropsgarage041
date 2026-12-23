@@ -3,7 +3,8 @@ extends Node
 ## (18/12) SIMULADOR DE PINTURA — PISTOLA NA MÃO, em PRIMEIRA PESSOA.
 ## Na cabine, PINTAR abre primeiro o misturador (escolhe a cor) e depois põe a pistola na mão: você vê pelos olhos
 ## do pintor, com a pistola na tela. O mouse mira, o botão esquerdo pinta: a tinta sai em LEQUE (faixa achatada)
-## e cobre onde bate (CamadaTinta). Longe ou rápido = tinta fina (falha); parado ou perto = grossa (escorre).
+## e cobre onde bate (CamadaTinta). Longe ou rápido = tinta fina (falha). (23/12) Não escorre mais: só conta a
+## COBERTURA, e a tinta sai com casca de laranja — fica lisa depois do POLIMENTO (politriz, ferramenta "politriz").
 ## A mira fica verde na distância certa. Z desfaz a última passada, R deita o leque, Q agacha, C cores, ESC sai.
 ## Ao sair: se o carro ficou todo coberto de uma cor só, vira a cor do carro; senão a tinta fica guardada.
 
@@ -34,7 +35,12 @@ var leque_em_pe := true              # R deita/levanta o leque (passada de lado 
 var camada: CamadaTinta
 var cobertura := 0.0                 # 0..1 da lataria (vista de fora) com a demão certa
 var fina := 0.0                      # com tinta, mas fina (falha)
-var escorrido := 0.0
+const META := 0.94                   # (23/12) cobriu isso da lataria que dá pra ver: conta como 100%
+const COBERTO := 0.5                 # demãos num ponto pra contar como pintado (é o que o shader mostra fechado)
+var _falta := ""                     # em que parte do carro mais falta
+var _marcas: MultiMeshInstance3D     # tecla T: pontinhos amarelos onde ainda falta
+var _ver_falta := false
+static var _amostras_de := {}        # id do carro -> pontos da lataria vistos de fora (medir de novo é lento)
 var teste_spray := false             # (testes automáticos) pinta sem o mouse
 var _corpos: Array[StaticBody3D] = []
 var _amostras := PackedVector3Array()
@@ -72,7 +78,7 @@ const OMBRO_TELA := Vector3(0.36, -0.52, 0.14)   # de onde vem o braço (fora da
 const AVANCO_MAX := 1.15             # m em cima de parte deitada
 const AVANCO_LADO := 0.5             # m na lateral (martelinho e lixa)
 const OLHO_PISTOLA := 0.92           # do olho à lataria: braço (0,68) + 24 cm do bico
-const OLHO_FERRAMENTA := {"martelo": 0.6, "lixa": 0.64}
+const OLHO_FERRAMENTA := {"martelo": 0.6, "lixa": 0.64, "politriz": 0.7}
 var _avanco := 0.0                   # m, suave
 var _comp := 99.0                    # do olho (sem avançar) até a lataria
 var _deitada := false
@@ -82,11 +88,12 @@ var _ik: BracoIK
 var _ik_nos: Array = []
 var _alvo_mao: Node3D
 # tela
-var ferramenta := "pistola"          # (19/12) "pistola" | "martelo" (tirar amassado) | "lixa" (lixadeira orbital)
-var lixa_c: CamadaTinta              # grade do que já foi lixado (A = quanto)
+var ferramenta := "pistola"          # "pistola" | "martelo" (tirar amassado) | "lixa" (lixadeira) | "politriz" (23/12)
+var lixa_c: CamadaTinta              # grade do que já foi lixado (A = quanto); com a politriz, do que já foi polido
 var lixado := 0.0                    # 0..1 da lataria (vista de fora) já lixada
 var pedir_cor := true                # (23/12) abre o misturador só na primeira vez depois de pegar a pistola
 var _t_ajuda := 0.0
+var _giro_boina := 0.0
 var _golpe := 0.0                    # martelinho: tempo do golpe (>0 = no meio da batida)
 var _bateu := false
 var _som_bate: AudioStreamPlayer3D
@@ -123,12 +130,17 @@ func abrir(qual := "pistola") -> void:
 	if m.pessoa.global_position.distance_to(m.carro.global_position) > 30.0:
 		m.toast("TRAZ O CARRO PRA OFICINA PRA PINTAR", 2.2)
 		return
+	if ferramenta == "politriz" and not of.pode_polir(true):
+		return
 	ativo = true
 	_cobrou = false
 	_desfazer.clear()
 	camada = m.visual.camada_tinta()
 	camada.mudou = false
-	lixa_c = m.visual.camada_lixa() if ferramenta == "lixa" else null
+	lixa_c = m.visual.camada_lixa() if ferramenta == "lixa" else (m.visual.camada_polir() if ferramenta == "politriz" else null)
+	if ferramenta == "politriz" and camada.vazia():
+		camada = null
+		m.visual.descartar_camada()     # só olhando: não deixa uma grade vazia contando como tinta nova
 	if lixa_c:
 		lixa_c.mudou = false
 	m.visual.mostrar_dentes(ferramenta == "martelo")
@@ -147,6 +159,7 @@ func abrir(qual := "pistola") -> void:
 	_montar_tela()
 	_montar_pistola()
 	hud.visible = true
+	m.tela_trabalho(true)
 	m.pe_botoes.visible = false
 	m.stick.visible = false
 	m.partes_box.visible = false
@@ -155,6 +168,9 @@ func abrir(qual := "pistola") -> void:
 	_textos_ferramenta()
 	_t_ajuda = 9.0                      # as teclas aparecem um pouco e somem (H mostra de novo)
 	if ferramenta == "pistola":
+		if pedir_cor and m.historia and m.historia.cor_do_pedido() != "":   # (23/12) já vem na cor que o cliente quer
+			cor = Color(m.historia.cor_do_pedido())
+			m.toast("Cor do pedido já no misturador", 2.4)
 		_mostrar_cores(pedir_cor)           # primeiro escolhe a cor, depois pinta
 		pedir_cor = false
 	else:
@@ -191,6 +207,8 @@ func fechar() -> void:
 	_colisao(false)
 	if hud:
 		hud.visible = false
+	_mostrar_falta(false)
+	m.tela_trabalho(false)
 	if painel_cor:
 		painel_cor.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -213,30 +231,52 @@ func _terminar() -> void:
 	camada.enviar()
 	_medir_cobertura()
 	var unica := _cor_unica()
-	if cobertura >= 0.96 and escorrido < 0.02 and unica.a > 0.0:
-		var hexa := "#" + unica.to_html(false)
+	if cobertura >= META and unica.a > 0.0:
+		var hexa := _cor_certa(unica)
 		m.visual.camada = camada   # (ainda é a mesma; o atualizar abaixo descarta ela porque a cor mudou)
 		Dados.mudar("cores_pecas", {})
 		of.pintura_nova()   # (19/12) carro todo pintado: a tinta velha, a ferrugem e a lixa somem
 		Dados.mudar("cor", hexa)
+		var polir_depois: bool = of.tinta_fresca()
 		m.cfg = Dados.cfg()
 		m.visual.atualizar(m.cfg)
-		m.toast("PINTURA COMPLETA! Cobertura %d%%" % roundi(cobertura * 100.0), 2.6)
+		m.toast("PINTURA COMPLETA! Pra ficar lisa, passa a POLITRIZ (canto da pintura)" if polir_depois else "PINTURA COMPLETA, LISINHA! Nem precisa polir", 4.0)
+		Dados.ganhar_xp(60, "pintou na mão")
 	elif camada.vazia():
 		m.visual.descartar_camada()
 	elif camada.mudou:
 		camada.salvar(str(m.visual.d["id"]))
-		m.toast("Tinta guardada · cobertura %d%% · falha %d%% · escorrido %d%%" % [roundi(cobertura * 100.0), roundi(fina * 100.0), roundi(escorrido * 100.0)], 3.0)
+		of.tinta_fresca(false)
+		if cobertura >= META:
+			m.toast("Carro todo coberto, em mais de uma cor. Tinta guardada.", 3.0)
+		else:
+			m.toast("Tinta guardada · cobertura %d%%%s" % [roundi(_pct(cobertura)), "" if _falta == "" else " · falta " + _falta], 3.0)
 	camada = null
 
 
 ## cor média se a lataria toda está de uma cor só (alfa 0 = não)
+## (23/12) a grade guarda a cor arredondada (saía #b4121b no lugar de #b5121b e o serviço do cliente não fechava):
+## usa a cor certinha da pistola ou a que o cliente pediu, se for praticamente a mesma
+func _cor_certa(c: Color) -> String:
+	var opcoes: Array = [cor]
+	if m.historia and m.historia.cor_do_pedido() != "":
+		opcoes.push_front(Color(m.historia.cor_do_pedido()))
+	for o in opcoes:
+		if Vector3(o.r, o.g, o.b).distance_to(Vector3(c.r, c.g, c.b)) < 0.1:
+			return "#" + (o as Color).to_html(false)
+	return "#" + c.to_html(false)
+
+
+func _pct(v: float) -> float:
+	return minf(100.0, v / META * 100.0)
+
+
 func _cor_unica() -> Color:
 	var soma := Vector3.ZERO
 	var cores: Array[Color] = []
 	for p in _amostras:
 		var l := camada.ler(p)
-		if float(l[0]) >= 0.6:
+		if float(l[0]) >= COBERTO:
 			var c: Color = l[1]
 			cores.append(c)
 			soma += Vector3(c.r, c.g, c.b)
@@ -279,13 +319,23 @@ func _colisao(sim: bool) -> void:
 		_corpos.append(b)
 
 
-## pontos da lataria vistos de fora (raios de fora pra dentro): é com eles que mede a cobertura
+## pontos da lataria vistos de fora (raios de fora pra dentro): é com eles que mede a cobertura.
+## (23/12) antes o raio entrava pelo vidro e pela caixa de roda e contava lataria de DENTRO, onde a pistola não chega:
+## o carro inteiro pintado dava 80%. Agora só vale ponto que aparece de fora, sem vidro, plástico ou roda na frente,
+## e que não olha pro chão. Fica guardado por carro.
 func _preparar_amostras() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	if not ativo:
 		return
 	_amostras = PackedVector3Array()
+	var chave := str(m.visual.d["id"]) + str(m.visual.c.get("sem_pecas", []))
+	if _amostras_de.has(chave):
+		_amostras = _amostras_de[chave]
+		_medir = true
+		_medir_agora()
+		return
+	var visual: CarroVisual = m.visual
 	var cx: AABB = m.visual.caixa_lataria()
 	var corpo: Node3D = m.visual.corpo
 	var esp := get_viewport().get_world_3d().direct_space_state
@@ -293,11 +343,32 @@ func _preparar_amostras() -> void:
 	q.collision_mask = COLISAO
 	_rng.seed = 7
 	var tent := 0
-	while _amostras.size() < AMOSTRAS and tent < AMOSTRAS * 4:
+	var t0 := Time.get_ticks_msec()
+	var t_ini := t0
+	while _amostras.size() < AMOSTRAS and tent < AMOSTRAS * 6:
 		tent += 1
-		# de um ponto em volta do carro (nunca de baixo) até um ponto lá dentro
-		var de_loc := cx.get_center() + Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.1, 1), _rng.randf_range(-1, 1)).normalized() * cx.size.length()
-		var ate_loc := cx.get_center() + (Vector3(_rng.randf(), _rng.randf(), _rng.randf()) - Vector3(0.5, 0.5, 0.5)) * cx.size * 0.6
+		if Time.get_ticks_msec() - t0 > 6:      # aos poucos, pra não dar tranco ao pegar a ferramenta
+			await get_tree().process_frame
+			if not ativo or m.visual != visual:
+				visual.soltar_malhas()
+				return
+			t0 = Time.get_ticks_msec()
+		# do OLHO de quem pinta: em pé ou agachado em volta do carro, ou em cima do banco, mirando num ponto dele
+		var no_banco := tent % 3 == 0
+		var chao := -visual.base_y
+		var fora := _rng.randf_range(0.45, 1.0)
+		var de_loc := Vector3(0, chao + (OLHO_EM_PE + 0.45 if no_banco else _rng.randf_range(OLHO_AGACHADO, OLHO_EM_PE)), 0)
+		if _rng.randf() < cx.size.z / (cx.size.z + cx.size.x):          # num dos lados
+			de_loc.x = cx.get_center().x + (cx.size.x * 0.5 + fora) * (1.0 if _rng.randf() < 0.5 else -1.0)
+			de_loc.z = _rng.randf_range(cx.position.z, cx.end.z)
+		else:                                                             # na frente ou atrás
+			de_loc.x = _rng.randf_range(cx.position.x, cx.end.x)
+			de_loc.z = cx.get_center().z + (cx.size.z * 0.5 + fora) * (1.0 if _rng.randf() < 0.5 else -1.0)
+		var ate_loc := Vector3(clampf(de_loc.x, cx.position.x, cx.end.x), cx.position.y + _rng.randf() * cx.size.y * 0.8, clampf(de_loc.z, cx.position.z, cx.end.z))
+		ate_loc += Vector3(_rng.randf_range(-0.7, 0.7), 0, _rng.randf_range(-0.7, 0.7))
+		if no_banco:                                                      # teto e capô, até o meio do carro
+			ate_loc = Vector3(_rng.randf_range(cx.position.x, cx.end.x), cx.position.y + cx.size.y * 0.55, clampf(de_loc.z + _rng.randf_range(-0.9, 0.9), cx.position.z, cx.end.z))
+		ate_loc = de_loc + (ate_loc - de_loc).normalized() * 3.0
 		q.from = corpo.global_transform * de_loc
 		q.to = corpo.global_transform * ate_loc
 		var hit: Dictionary = esp.intersect_ray(q)
@@ -306,9 +377,28 @@ func _preparar_amostras() -> void:
 		var b := hit["collider"] as Node
 		if b == null or not b.has_meta("malha"):
 			continue
-		_amostras.append(m.visual.ponto_no_carro(b.get_meta("malha"), hit["position"]))
+		if (corpo.global_basis.inverse() * (hit["normal"] as Vector3)).normalized().y * signf((hit["normal"] as Vector3).dot(q.from - q.to)) < -0.35:
+			continue                             # olhando pro chão: ninguém pinta por baixo
+		var ate_olho: float = q.from.distance_to(hit["position"])
+		if ate_olho > (BRACO + 0.8 + (AVANCO_MAX if no_banco else 0.0)):
+			continue                             # longe demais do braço
+		var pc: Vector3 = m.visual.ponto_no_carro(b.get_meta("malha"), hit["position"])
+		if not visual.aparece(pc, (de_loc - pc).normalized()):
+			continue
+		_amostras.append(pc)
+	visual.soltar_malhas()
+	if OS.has_environment("DROPS_TESTE"):
+		print("pintura: ", _amostras.size(), " pontos medidos em ", tent, " tentativas, ", Time.get_ticks_msec() - t_ini, " ms")
+	_amostras_de[chave] = _amostras
 	_medir = true
-	_medir_cobertura()
+	_medir_agora()
+
+
+func _medir_agora() -> void:
+	if ferramenta in ["lixa", "politriz"]:
+		_medir_lixa()
+	elif ferramenta == "pistola":
+		_medir_cobertura()
 
 
 func _medir_cobertura() -> void:
@@ -316,19 +406,65 @@ func _medir_cobertura() -> void:
 		return
 	var ok := 0
 	var fin := 0
-	var esc := 0
+	var faltam: Array[Vector3] = []
 	for p in _amostras:
 		var e := float(camada.ler(p)[0])
-		if e > 1.55:   # mesmo ponto em que o shader mostra o escorrido
-			esc += 1
-		if e >= 0.75:
+		if e >= COBERTO:
 			ok += 1
-		elif e > 0.08:
-			fin += 1
+		else:
+			faltam.append(p)
+			if e > 0.08:
+				fin += 1
 	var t := float(_amostras.size())
 	cobertura = ok / t
 	fina = fin / t
-	escorrido = esc / t
+	_achar_falta(faltam)
+
+
+## em que parte do carro mais falta (e os pontinhos da tecla T)
+func _achar_falta(faltam: Array[Vector3]) -> void:
+	_falta = ""
+	var conta := {}
+	for p in faltam:
+		var l: String = m.visual.lugar(p)
+		conta[l] = int(conta.get(l, 0)) + 1
+		if int(conta[l]) > int(conta.get(_falta, 0)):
+			_falta = l
+	if not _ver_falta or _marcas == null:
+		return
+	var n := mini(faltam.size(), _marcas.multimesh.instance_count)
+	for i in n:
+		_marcas.multimesh.set_instance_transform(i, Transform3D(Basis(), faltam[i]))
+	_marcas.multimesh.visible_instance_count = n
+
+
+## (23/12) tecla T: mostra em cima do carro onde ainda falta (pintar, lixar ou polir)
+func _mostrar_falta(sim: bool) -> void:
+	_ver_falta = sim
+	if not sim:
+		if _marcas and is_instance_valid(_marcas):
+			_marcas.queue_free()
+		_marcas = null
+		return
+	_marcas = MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var e := SphereMesh.new()
+	e.radius = 0.011
+	e.height = 0.022
+	e.radial_segments = 8
+	e.rings = 4
+	var mt := StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.albedo_color = Oficina.AMARELO
+	e.material = mt
+	mm.mesh = e
+	mm.instance_count = AMOSTRAS
+	mm.visible_instance_count = 0
+	_marcas.multimesh = mm
+	_marcas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visual.corpo.add_child(_marcas)
+	_medir_agora()
 
 
 # ---------------------------------------------------------------- todo quadro
@@ -360,6 +496,9 @@ func _process(dt: float) -> void:
 		if not _pintou_nesta:
 			_pintou_nesta = true
 			_guardar_desfazer()
+			if bool(m.visual.c.get("polido", false)):   # tinta nova em cima de carro polido: perde o polimento
+				m.visual.c["polido"] = false
+				m.visual._usar_reforma()
 		_pintar(dt)
 	_som_ar(dt)
 	_t_tex += dt
@@ -488,6 +627,8 @@ const PEGADA := {
 	"martelo": Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(0.024, 0.0, 0.092)),
 	# palma empurrando o punho de trás contra a lata, dedos por cima
 	"lixa": Transform3D(Basis(Vector3(0, -0.8, 0.6), Vector3(0, 0.6, 0.8), Vector3(-1, 0, 0)), Vector3(0.0, -0.075, -0.05)),
+	# (23/12) politriz: a mão fecha no punho de trás do motor
+	"politriz": Transform3D(Basis(Vector3(0, -0.8, 0.6), Vector3(0, 0.6, 0.8), Vector3(-1, 0, 0)), Vector3(0.0, -0.13, -0.05)),
 }
 
 ## põe o braço direito do boneco segurando o punho (IK) e o esquerdo descansando do lado. false = esqueleto não serve
@@ -806,6 +947,9 @@ func _input(e: InputEvent) -> void:
 			and ferramenta == "martelo" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		bater()
 		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_T and ferramenta != "martelo":
+		_mostrar_falta(not _ver_falta)
+		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_H:
 		_t_ajuda = 0.0 if _t_ajuda > 0.0 else 9999.0
 		get_viewport().set_input_as_handled()
@@ -873,7 +1017,7 @@ func _montar_tela() -> void:
 	hud.add_child(mira_txt)
 	var caixa := PanelContainer.new()
 	caixa.add_theme_stylebox_override("panel", _fundo())
-	caixa.position = Vector2(24, 96)
+	caixa.position = Vector2(26, 26)     # (23/12) no lugar do mapa, que some enquanto trabalha (antes ficava por cima dele)
 	caixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(caixa)
 	_caixa_info = caixa
@@ -938,8 +1082,20 @@ func _atualizar_tela() -> void:
 	mira.add_theme_stylebox_override("panel", s)
 	mira_txt.text = txt
 	mira_txt.add_theme_color_override("font_color", cor_m)
-	barra_cob.value = cobertura * 100.0
-	info.text = ("Cobertura %d%%   Falha %d%%   Escorrido %d%%" % [roundi(cobertura * 100.0), roundi(fina * 100.0), roundi(escorrido * 100.0)]) if _medir else "Medindo a lataria..."
+	_texto_progresso("Cobertura", cobertura, "CARRO TODO COBERTO! ESC pra terminar")
+
+
+## (23/12) só o que interessa: quanto falta e onde falta
+func _texto_progresso(nome: String, v: float, pronto: String) -> void:
+	barra_cob.value = _pct(v)
+	if not _medir:
+		info.text = "Medindo a lataria..."
+	elif v >= META:
+		info.text = pronto
+	else:
+		info.text = "%s %d%%" % [nome, floori(_pct(v))]
+		if v > 0.55 and _falta != "":
+			info.text += "  ·  falta " + _falta + "  (T mostra)"
 
 
 func _mostrar_cores(sim: bool) -> void:
@@ -1216,10 +1372,13 @@ func _textos_ferramenta() -> void:
 			_ajuda.text = "Mouse: mirar no contorno amarelo · Clique: bater\nQ: agachar · ESPAÇO: puxar o banco · WASD: andar · M: serviços · ESC: terminar"
 		"lixa":
 			_tit.text = "LIXADEIRA  ·  H: teclas"
-			_ajuda.text = "Mouse: mirar · Segura o botão esquerdo: lixar\nQ: agachar · ESPAÇO: puxar o banco · WASD: andar · M: serviços · ESC: terminar"
+			_ajuda.text = "Mouse: mirar · Segura o botão esquerdo: lixar · T: onde falta\nQ: agachar · ESPAÇO: puxar o banco · WASD: andar · M: serviços · ESC: terminar"
+		"politriz":
+			_tit.text = "POLIMENTO  ·  H: teclas"
+			_ajuda.text = "Mouse: mirar · Segura o botão esquerdo: polir · T: onde falta\nQ: agachar · ESPAÇO: puxar o banco · WASD: andar · M: serviços · ESC: terminar"
 		_:
 			_tit.text = "PINTURA  ·  H: teclas"
-			_ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer\nR: leque em pé/deitado · Q: agachar · ESPAÇO: puxar o banco · C: cores\nWASD: andar · M: serviços · ESC: terminar"
+			_ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer · T: onde falta\nR: leque em pé/deitado · Q: agachar · ESPAÇO: puxar o banco · C: cores\nWASD: andar · M: serviços · ESC: terminar"
 
 
 ## onde a mira bate na lataria: [ponto no mundo, ponto no espaço do corpo] ou [] se não bate
@@ -1236,6 +1395,19 @@ func _alvo_lataria() -> Array:
 	if b == null or not b.has_meta("malha"):
 		return []
 	return [hit["position"], m.visual.ponto_no_carro(b.get_meta("malha"), hit["position"])]
+
+
+## o amassado mais perto de você (pra dizer em que parte do carro ele está)
+func _mais_perto() -> Array:
+	var eu: Vector3 = m.visual.corpo.global_transform.affine_inverse() * (m.cam as Camera3D).global_position
+	var melhor: Array = []
+	var dist := INF
+	for a in m.visual.c.get("amassados", []):
+		var d := eu.distance_to(Vector3(float(a[0]), float(a[1]), float(a[2])))
+		if d < dist:
+			dist = d
+			melhor = a
+	return melhor
 
 
 func _dente_perto(p: Vector3) -> int:
@@ -1281,13 +1453,19 @@ func _processar_ferramenta(dt: float) -> void:
 			_ao_alcance()
 		var n := (m.visual.c.get("amassados", []) as Array).size()
 		info.text = ("Amassados: %d" % n) if n > 0 else "SEM AMASSADO! Agora é lixar e pintar."
+		if n > 0 and n <= 3:   # (23/12) nos últimos, fala onde está
+			info.text += "  ·  " + m.visual.lugar_do_dente(_mais_perto())
 		barra_cob.value = 100.0 * (1.0 - minf(n / 8.0, 1.0))
 	else:
 		var quer := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or teste_spray
 		var lixando := quer and perto
+		if lixando and ferramenta == "politriz" and not of.pagar_polimento():
+			lixando = false
 		if lixando:
 			cor_m = Color(0.3, 1, 0.4)
-			lixa_c.pintar(alvo[1], Color.WHITE, LIXA_TAXA * dt, LIXA_RAIO)
+			# (23/12) politriz: pintor com mais nível deixa a tinta mais lisa e o polimento rende mais
+			var rende: float = Dados.vel_polir(float(m.visual.c.get("fosca", 1.0))) if ferramenta == "politriz" else 1.0
+			lixa_c.pintar(alvo[1], Color.WHITE, LIXA_TAXA * rende * dt, LIXA_RAIO * lerpf(1.0, 1.25, clampf((rende - 1.0) / 2.0, 0.0, 1.0)))
 		elif not alvo.is_empty() and not perto:
 			txt = "CHEGA MAIS PERTO"
 		elif perto:
@@ -1302,6 +1480,11 @@ func _processar_ferramenta(dt: float) -> void:
 			var pt := _bico.get_node_or_null("po") as CPUParticles3D
 			if pt:
 				pt.emitting = lixando
+			if ferramenta == "politriz":      # a boina gira (e continua um pouco depois de soltar)
+				_giro_boina = lerpf(_giro_boina, 26.0 if lixando else 0.0, 1.0 - exp(-dt * 5.0))
+				var bo := _arma.find_child("boina", true, false) as Node3D
+				if bo:
+					bo.rotate_object_local(Vector3.UP, _giro_boina * dt)
 		_som_ar(dt)
 		_t_tex += dt
 		if _t_tex > 1.0 / 15.0:
@@ -1311,8 +1494,10 @@ func _processar_ferramenta(dt: float) -> void:
 		if _t_cob > 0.5 and _medir:
 			_t_cob = 0.0
 			_medir_lixa()
-		info.text = ("Lixado: %d%% da lataria" % roundi(lixado * 100.0)) if _medir else "Medindo a lataria..."
-		barra_cob.value = lixado * 100.0
+		if ferramenta == "politriz":
+			_texto_progresso("Polido", lixado, "TUDO POLIDO, LISINHO! ESC pra terminar")
+		else:
+			_texto_progresso("Lixado", lixado, "TUDO LIXADO! ESC pra terminar")
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color(cor_m.r, cor_m.g, cor_m.b, 0.25)
 	s.border_color = cor_m
@@ -1348,6 +1533,7 @@ func _impacto(alvo: Array, perto: bool) -> void:
 	if float(a[4]) < 0.0025:
 		lista.remove_at(i)
 		m.toast("AMASSADO TIRADO! Faltam %d" % lista.size() if lista.size() > 0 else "TODOS OS AMASSADOS TIRADOS!", 1.6)
+		Dados.ganhar_xp(5, "martelinho")
 	else:
 		lista[i] = a
 	m.visual.c["amassados"] = lista
@@ -1361,10 +1547,14 @@ func _medir_lixa() -> void:
 	if lixa_c == null or _amostras.is_empty():
 		return
 	var ok := 0
+	var faltam: Array[Vector3] = []
 	for p in _amostras:
-		if float(lixa_c.ler(p)[0]) >= 0.6:
+		if float(lixa_c.ler(p)[0]) >= COBERTO:
 			ok += 1
+		else:
+			faltam.append(p)
 	lixado = ok / float(_amostras.size())
+	_achar_falta(faltam)
 
 
 func _terminar_ferramenta() -> void:
@@ -1372,10 +1562,23 @@ func _terminar_ferramenta() -> void:
 		lixa_c.enviar()
 		_medir_lixa()
 		if lixa_c.mudou:
+			if lixado >= META:
+				lixado = 1.0
+				of.lixou_tudo()                   # (23/12) o serviço do cliente conta a ferrugem como lixada
 			m.visual.salvar_lixa()
 			m.visual.c["lixado"] = lixado
 			Dados.mudar("lixado", lixado)
-			m.toast("Lixado %d%% da lataria. Agora é pintar." % roundi(lixado * 100.0), 2.4)
+			m.toast("Lixado %d%% da lataria. Agora é pintar." % roundi(_pct(lixado)), 2.4)
+	elif ferramenta == "politriz" and lixa_c:
+		lixa_c.enviar()
+		_medir_lixa()
+		if lixado >= META:
+			of.polimento_pronto()
+			m.toast("POLIDA! Pintura lisinha, igual espelho", 3.0)
+			Dados.ganhar_xp(40, "poliu na mão")
+		elif lixa_c.mudou:
+			m.visual.salvar_polir()
+			m.toast("Polido %d%%%s" % [roundi(_pct(lixado)), "" if _falta == "" else " · falta " + _falta], 2.6)
 	elif ferramenta == "martelo":
 		Dados.salvar()
 	lixa_c = null
@@ -1401,7 +1604,7 @@ func _montar_ferramenta() -> void:
 			_som_bate.volume_db = -4.0
 			add_child(_som_bate)
 	else:
-		var lx := Ferramenta.lixadeira_tela()
+		var lx := Ferramenta.politriz_tela() if ferramenta == "politriz" else Ferramenta.lixadeira_tela()
 		_arma.add_child(lx)
 		_braco_do_boneco(lx)
 		_bico = lx.get_node("ponta") as Node3D
@@ -1412,6 +1615,7 @@ func _montar_ferramenta() -> void:
 			add_child(_som)
 		_som.stream = _som_lixadeira()
 		_som.stream.set_meta("lixadeira", true)
+		_som.pitch_scale = 0.62 if ferramenta == "politriz" else 1.0   # politriz: giro baixo, som mais grave
 	for mi in _arma.find_children("*", "GeometryInstance3D", true, false):
 		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

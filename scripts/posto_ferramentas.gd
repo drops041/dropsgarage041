@@ -8,13 +8,13 @@ const PINTURA := Vector3(-0.83, 0.0, 13.72)       # parede da frente da cabine, 
 const FUNILARIA := Vector3(-5.03, 0.0, 21.92)     # parede do fundo da lateral, no outro canto
 const DIST := 1.35                                # quão perto do painel
 const DIST_CARRO := 1.7                           # quão perto da lataria pra começar a trabalhar
-const NOMES := {"pistola": "PISTOLA", "lixa": "LIXADEIRA", "martelo": "MARTELINHO"}
-const TRABALHO := {"pistola": "PINTAR", "lixa": "LIXAR", "martelo": "DESAMASSAR"}
-const NA_MAO := {"pistola": "pistola", "lixa": "lixadeira", "martelo": "martelo"}   # modelo que o boneco segura
+const NOMES := {"pistola": "PISTOLA", "lixa": "LIXADEIRA", "martelo": "MARTELINHO", "politriz": "POLITRIZ"}
+const TRABALHO := {"pistola": "PINTAR", "lixa": "LIXAR", "martelo": "DESAMASSAR", "politriz": "POLIR"}
+const NA_MAO := {"pistola": "pistola", "lixa": "lixadeira", "martelo": "martelo", "politriz": "politriz"}   # modelo que o boneco segura
 
 var of: Oficina
 var m: Node
-var na_mao := ""                                  # "" | "pistola" | "lixa" | "martelo"
+var na_mao := ""                                  # "" | "pistola" | "politriz" | "lixa" | "martelo"
 var _pecas := {}                                  # ferramenta pendurada: nome -> Node3D
 var _corpos: Array[StaticBody3D] = []
 var _segurando := ""                              # o que está no modelo da mão agora
@@ -29,7 +29,7 @@ func _init(oficina: Oficina) -> void:
 func _ready() -> void:
 	var pin := _painel(PINTURA, 0.0, "PINTURA")
 	var gancho := Node3D.new()
-	gancho.position = Vector3(0.0, 1.62, 0.17)
+	gancho.position = Vector3(-0.18, 1.62, 0.17)
 	pin.add_child(gancho)
 	var pist := PistolaHVLP.criar(Color("ffd400"))
 	pist.rotation = Vector3(0.0, PI / 2.0, 0.0)   # de lado, caneca pra cima
@@ -37,6 +37,16 @@ func _ready() -> void:
 	pist.scale = Vector3.ONE * 1.25               # um tiquinho maior: dá pra ver de longe
 	gancho.add_child(pist)
 	_pecas["pistola"] = gancho
+	# (23/12) politriz do lado da pistola: pintou, dá o brilho (boina virada pra quem olha)
+	var pz := Node3D.new()
+	pz.position = Vector3(0.17, 1.5, 0.03)
+	pin.add_child(pz)
+	var pl := Ferramenta.politriz_tela()
+	pl.rotation.x = PI / 2.0                      # boina pra frente, motor pra cima
+	pl.position = Vector3(0.0, 0.0, 0.05)
+	pl.scale = Vector3.ONE * 1.1
+	pz.add_child(pl)
+	_pecas["politriz"] = pz
 	# latas de tinta em cima do armário e o copo de mistura
 	var cores := [Color("b5121b"), Color("1f6fd1"), Color("f4f4f1"), Color("ffd400")]
 	for i in 4:
@@ -180,16 +190,27 @@ func dist_carro() -> float:
 ## painel mais perto: qual ferramenta a pessoa quer (a da mão pra guardar, ou a que ela está olhando)
 func _no_painel(l: Vector3) -> String:
 	if l.x < -0.3 and Vector2(l.x - PINTURA.x, l.z - PINTURA.z).length() < DIST:   # (de fora é a botoeira do elevador)
-		return "pistola"
+		return na_mao if na_mao in ["pistola", "politriz"] else _olhando(["pistola", "politriz"])
 	if Vector2(l.x - FUNILARIA.x, l.z - FUNILARIA.z).length() < DIST:
 		if na_mao in ["lixa", "martelo"]:
 			return na_mao
-		# as duas estão no mesmo painel: vale a que está mais no meio da visão
-		var cam: Camera3D = m.cam
-		var a := func(n: String) -> float:
-			return cam.global_position.direction_to((_pecas[n] as Node3D).global_position).angle_to(-cam.global_basis.z)
-		return "martelo" if a.call("martelo") < a.call("lixa") else "lixa"
+		return _olhando(["lixa", "martelo"])
 	return ""
+
+
+## as duas estão no mesmo painel: vale a que está mais no meio da visão
+func _olhando(nomes: Array) -> String:
+	var cam: Camera3D = m.cam
+	var melhor := ""
+	var menor := INF
+	for n in nomes:
+		var a := cam.global_position.direction_to((_pecas[n] as Node3D).global_position).angle_to(-cam.global_basis.z)
+		if n in ["pistola", "politriz"] and (n == "politriz") == (m.visual != null and m.visual.precisa_polir()):
+			a -= 0.1                              # na dúvida, a que serve agora: tinta nova sem polir = politriz
+		if a < menor:
+			menor = a
+			melhor = n
+	return melhor
 
 
 func acao(l: Vector3) -> String:

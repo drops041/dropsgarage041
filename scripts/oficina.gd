@@ -637,6 +637,20 @@ func _altura_sapata_carro() -> float:
 	return 0.1
 
 
+## (23/12) trocou de carro com o outro lá em cima: o elevador volta vazio pro chão
+func baixar_ja() -> void:
+	if not carro_alto and subindo == 0:
+		return
+	subindo = 0
+	altura = 0.0
+	carro_alto = false
+	m.elev_y = 0.0
+	if _som_motor:
+		_som_motor.stop()
+	_travar(false)
+	_posicionar_elevador()
+
+
 func _alternar_elevador() -> void:
 	if subindo != 0:
 		return
@@ -784,11 +798,7 @@ func _mostrar_botao() -> void:
 
 ## os botões de baixo (ação + entrar no carro) ficam encostados no canto direito, qualquer que seja o texto
 func _alinhar_botoes() -> void:
-	var pb: Control = m.pe_botoes
-	pb.reset_size()
-	var t: Vector2 = m.get_viewport().get_visible_rect().size
-	var mg: float = 26.0 + m._margem_segura()
-	pb.position = Vector2(t.x - mg - pb.size.x, t.y - mg - 80)
+	m._alinhar_pe()
 
 
 func trocar_linha() -> void:
@@ -1149,7 +1159,7 @@ func _montar_barra() -> void:
 	# (18/12 noite) ícones no lugar dos textos grandes: [id, ícone, nome pequeno, dica]
 	var itens := [["pintura", "cores", "CORES", "Cores e acabamento"],
 		["rodas", "rodas", "RODAS", "Cor das rodas"], ["interior", "interior", "INTERIOR", "Cor do interior"],
-		["funilaria", "funilaria", "FUNILARIA", "Lavar, lixar e desamassar"], ["pecas", "pecas", "PEÇAS", "Tirar e colocar portas, capô e tampa"],
+		["funilaria", "funilaria", "FUNILARIA", "Lavar, lixar, desamassar e polir"], ["pecas", "pecas", "PEÇAS", "Tirar e colocar portas, capô e tampa"],
 		["elevador", "subir", "ELEVADOR", "Subir / descer o elevador"]]
 	for it in itens:
 		var b := Button.new()
@@ -1302,7 +1312,7 @@ func _encher_funilaria() -> void:
 	_servico(m.visual)
 	if _conteudo.get_child_count() == antes:
 		var ok := Label.new()
-		ok.text = "Lataria em dia: sem sujeira, ferrugem nem amassado."
+		ok.text = "Lataria em dia: sem sujeira, ferrugem nem amassado, e pintura lisa."
 		ok.add_theme_font_size_override("font_size", 17)
 		_conteudo.add_child(ok)
 
@@ -1369,12 +1379,13 @@ func _servico(v: CarroVisual) -> void:
 	var lixado := float(v.c.get("lixado", 0.0)) if v.lixa else 0.0
 	var velha := float(dg.get("v", 0.0)) * (1.0 - lixado)
 	var fer := float(dg["f"]) * (1.0 - lixado)
-	var tem: bool = dg["s"] > 0.01 or dg["a"] > 0.01 or velha > 0.01 or fer > 0.01 or (alvo == "carro" and not dentes.is_empty())
+	var polir_ja := alvo == "carro" and v.precisa_polir()
+	var tem: bool = polir_ja or dg["s"] > 0.01 or dg["a"] > 0.01 or velha > 0.01 or fer > 0.01 or (alvo == "carro" and not dentes.is_empty())
 	if not tem:
 		return
 	_titulo("Vistoria" + ("" if _alvo_pintura == "" else ": " + v.nome_peca(_alvo_pintura).to_lower()))
 	var ordem := Label.new()
-	ordem.text = "Ordem: lavar → desamassar → lixar → pintar.\nNa mão: pega o martelinho e a lixadeira no canto da cabine."
+	ordem.text = "Ordem: lavar → desamassar → lixar → pintar → polir.\nNa mão: pega a ferramenta no canto da cabine."
 	ordem.add_theme_font_size_override("font_size", 13)
 	ordem.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8))
 	_conteudo.add_child(ordem)
@@ -1394,6 +1405,9 @@ func _servico(v: CarroVisual) -> void:
 			txt += ("  ·  " if txt != "" else "") + "Ferrugem %d%%" % roundi(fer * 100.0)
 		var bs: Array = [["BONECO FAZ", _fazer_servico.bind(alvo, "f", "LIXAR")]]
 		linhas.append([txt, maxf(velha, fer), bs])
+	if polir_ja:
+		var preco := " · " + Dados.reais(Dados.CUSTO_POLIR) if Dados.modo == "historia" and not bool(v.c.get("polir_pago", false)) else ""
+		linhas.append(["Pintura sem polir" + preco, 0.3, [["BONECO FAZ", _fazer_servico.bind("carro", "p", "POLIR")]]])
 	for ln in linhas:
 		var linha := HBoxContainer.new()
 		linha.add_theme_constant_override("separation", 8)
@@ -1434,6 +1448,88 @@ func restaurar_carro() -> void:
 	Dados.mudar("lixado", 0.0)
 	_mudar("desgaste", {})
 	m.toast("CARRO RESTAURADO!", 1.6)
+
+
+# ---------------------------------------------------------------- (23/12) polimento
+## dá pra polir agora? (avisar = fala por que não)
+func pode_polir(avisar := false) -> bool:
+	var v: CarroVisual = m.visual
+	var txt := ""
+	if bool(v.c.get("polido", false)):
+		txt = "ESSA PINTURA JÁ TÁ POLIDA"
+	elif not v.precisa_polir():
+		var dg := v.desgaste("carro")
+		if float(dg["v"]) > 0.05 or float(dg["f"]) > 0.05 or float(v.c.get("lixado", 0.0)) > 0.0 and v.lixa != null:
+			txt = "TINTA VELHA NÃO PEGA BRILHO: lixa e pinta primeiro"
+	if txt != "" and avisar:
+		m.toast(txt, 2.2)
+	return txt == ""
+
+
+## o material sai do bolso uma vez por pintura (modo história), na primeira encostada da politriz
+var _avisou_grana := 0
+func pagar_polimento() -> bool:
+	if Dados.modo != "historia" or bool(Dados.cfg().get("polir_pago", false)):
+		return true
+	if not Dados.pagar(Dados.CUSTO_POLIR):
+		if Time.get_ticks_msec() - _avisou_grana > 2500:
+			_avisou_grana = Time.get_ticks_msec()
+			m.toast("SEM DINHEIRO: polir custa " + Dados.reais(Dados.CUSTO_POLIR), 2.2)
+		return false
+	Dados.mudar("polir_pago", true)
+	m.visual.c["polir_pago"] = true
+	m.toast("Massa de polir e boina: " + Dados.reais(Dados.CUSTO_POLIR), 2.2)
+	return true
+
+
+## acabou de pintar: a tinta nova está com casca de laranja, esperando a politriz
+## (quanto depende do nível do pintor). true = precisa polir; no nível 10 a tinta já sai lisa
+func tinta_fresca(carro_todo := true) -> bool:
+	var pele := Dados.pele_do_pintor()
+	if pele <= 0.01 and carro_todo:
+		polimento_pronto()
+		return false
+	if carro_todo:
+		Dados.mudar("fosca", pele)
+		m.visual.c["fosca"] = pele
+	Dados.mudar("polido", false)
+	Dados.mudar("polir_pago", false)
+	m.visual.c["polido"] = false
+	m.visual.c["polir_pago"] = false
+	m.visual.descartar_polir()
+	return pele > 0.01
+
+
+func polimento_pronto() -> void:
+	Dados.mudar("polido", true)
+	Dados.mudar("fosca", 0.0)
+	Dados.mudar("polir_pago", false)
+	m.visual.c["polido"] = true
+	m.visual.c["fosca"] = 0.0
+	m.visual.c["polir_pago"] = false
+	m.visual.descartar_polir()
+	if m.visual.camada:
+		m.visual.camada.salvar(str(m.visual.d["id"]))
+	m.cfg = Dados.cfg()
+
+
+## (23/12) lixou o carro inteiro na mão: vale igual ao boneco (a ferrugem e a tinta velha saíram)
+func lixou_tudo() -> void:
+	var v: CarroVisual = m.visual
+	var lx := v.camada_lixa()
+	for i in range(3, lx.dados.size(), 4):
+		lx.dados[i] = 255
+	lx.sujo = true
+	lx.mudou = true
+	lx.enviar()
+	if float(Dados.cfg().get("lixado", 0.0)) < 1.0:
+		Dados.ganhar_xp(40, "lixou na mão")
+	var dg: Dictionary = (Dados.cfg().get("desgaste", {}) as Dictionary).duplicate(true)
+	for k in dg:
+		(dg[k] as Dictionary)["f"] = 0.0
+	Dados.mudar("desgaste", dg)
+	v.c["desgaste"] = dg
+	v._aplicar_cores_pecas()
 
 
 ## (19/12) carro todo pintado (pistola cobriu tudo ou cor nova pelo menu): tinta velha, ferrugem e lixa somem
@@ -1478,13 +1574,15 @@ var _pintando_ja := false
 
 ## serviço: [animação, segundos, texto, ferramenta na mão]
 const ANIM_SERVICO := {"s": ["Interact", 5.0, "LAVANDO", "esponja"], "f": ["Interact", 6.0, "LIXANDO", "lixadeira"],
-	"a": ["Idle_Torch", 5.0, "PUXANDO O AMASSADO", "spotter"], "d": ["TreeChopping", 6.0, "BATENDO O MARTELINHO", "martelo"]}
+	"p": ["Interact", 7.0, "POLINDO", "politriz"], "a": ["Idle_Torch", 5.0, "PUXANDO O AMASSADO", "spotter"], "d": ["TreeChopping", 6.0, "BATENDO O MARTELINHO", "martelo"]}
 
 func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 	if m.pessoa and m.pessoa.ocupado():
 		return
 	# (modo história) o material do serviço sai do seu bolso
 	var custo := Dados.custo_servico(chave, alvo != "carro")
+	if chave == "p" and bool(Dados.cfg().get("polir_pago", false)):
+		custo = 0   # já tinha comprado a massa pra polir na mão
 	if not Dados.pagar(custo):
 		m.toast("SEM DINHEIRO: " + nome + " custa " + Dados.reais(custo), 2.0)
 		return
@@ -1492,8 +1590,8 @@ func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 	var antes: Dictionary = (Dados.cfg().get("desgaste", {}) as Dictionary).duplicate(true)
 	var dg: Dictionary = antes.duplicate(true)
 	var dentes0: Array = (v.c.get("amassados", []) as Array).duplicate(true)
-	if chave == "d":
-		pass   # (19/12) amassados de verdade: o desgaste não muda, os pontos somem
+	if chave in ["d", "p"]:
+		pass   # (19/12) amassados de verdade: o desgaste não muda, os pontos somem. (23/12) polir também não
 	elif alvo == "carro":
 		# carro todo: zera aquilo no corpo e em todas as peças
 		for k in dg.keys():
@@ -1508,6 +1606,14 @@ func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 		if _som_chave:
 			_som_chave.global_position = _centro_carro()
 			_som_chave.play()
+		Dados.ganhar_xp(10 if chave == "s" else 15, {"s": "lavado", "f": "lixado", "a": "desamassado", "d": "desamassado", "p": "polido"}.get(chave, ""))
+		if chave == "p":
+			polimento_pronto()
+			m.toast("POLIDA! Pintura lisinha, igual espelho", 2.4)
+			m.visual.atualizar(m.cfg)
+			if painel_pintura and painel_pintura.visible:
+				_encher_painel()
+			return
 		m.toast({"LAVAR": "LAVADO! ", "LIXAR": "LIXADO! ", "DESAMASSAR": "DESAMASSADO! "}.get(nome, "") + "Agora é só pintar.", 1.6)
 		if chave == "d":
 			v.c["amassados"] = []
@@ -1544,9 +1650,14 @@ func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 			for a in dd:
 				a[4] = float(a[4]) * (1.0 - k)
 			v.c["amassados"] = dd
+		elif chave == "p" and float(v.c.get("fosca", 0.0)) > 0.0:
+			v.c["fosca"] = maxf(1.0 - k, 0.01)
 		v._aplicar_cores_pecas()
 		m.toast("%s... %d%%" % [an[2], roundi(k * 100.0)], 0.6)
-	m.pessoa.trabalhar(posto[0], posto[1], str(an[0]), float(an[1]), fim, prog, str(an[3]))
+	var dur := float(an[1])
+	if chave == "p":
+		dur /= Dados.vel_polir(float(v.c.get("fosca", 1.0)))   # pintura que saiu mais lisa pole mais rápido
+	m.pessoa.trabalhar(posto[0], posto[1], str(an[0]), dur, fim, prog, str(an[3]))
 
 
 ## desgaste no meio do serviço (k = 0 antes, 1 pronto)
@@ -1645,9 +1756,14 @@ func _mudar(chave: String, valor) -> void:
 			cp[id] = valor
 		chave = "cores_pecas"
 		valor = cp
+	var tinta_velha: bool = float(m.visual.desgaste("carro")["v"]) > 0.05 or float(Dados.cfg().get("lixado", 0.0)) > 0.0
 	Dados.mudar(chave, valor)
 	if chave == "cor":
 		pintura_nova()   # (19/12) carro todo pintado de cor nova: sai a tinta velha e a ferrugem
+	if chave in ["cor", "cor2", "acabamento"]:
+		tinta_fresca()   # (23/12) tinta nova: só fica lisa depois de polir
+	if chave == "cor" and tinta_velha:   # (testar cor à vontade não dá experiência)
+		Dados.ganhar_xp(15, "pintado")
 	m.cfg = Dados.cfg()
 	m.visual.atualizar(m.cfg)
 	if chave in ["cor_roda", "borda"] and "rodas_vis" in m:

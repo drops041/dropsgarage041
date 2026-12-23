@@ -87,6 +87,7 @@ func montar(dados: Dictionary, cfg: Dictionary, rodas_paradas := true) -> void:
 	sm.albedo_texture = _sombra_tex()
 	sm.render_priority = -1
 	sombra.material_override = sm
+	sombra.set_meta("sombra", true)
 	add_child(sombra)
 	atualizar(cfg)
 
@@ -326,6 +327,7 @@ func _aplicar_cores_pecas() -> void:
 ## o shader afunda a lataria em volta (qualquer carro, sem modelo amassado de fora) e o martelinho tira um por um.
 const MAX_DENTES := 12
 var lixa: CamadaTinta            # quanto já foi lixado (R da grade, igual à tinta)
+var polir: CamadaTinta           # (23/12) quanto já foi polido (A da grade)
 var vendo_dentes := false        # contorno amarelo dos amassados (martelinho na mão)
 
 
@@ -354,6 +356,15 @@ func _usar_reforma() -> void:
 			sm.set_shader_parameter("lixa", lixa.tex)
 			sm.set_shader_parameter("lixa_min", lixa.origem)
 			sm.set_shader_parameter("lixa_tam", lixa.tam)
+		# (23/12) polimento
+		sm.set_shader_parameter("fosca", float(c.get("fosca", 0.0)))
+		sm.set_shader_parameter("pele_tinta", Dados.pele_do_pintor())
+		sm.set_shader_parameter("polido", bool(c.get("polido", false)))
+		sm.set_shader_parameter("tem_polir", polir != null)
+		if polir:
+			sm.set_shader_parameter("polir", polir.tex)
+			sm.set_shader_parameter("polir_min", polir.origem)
+			sm.set_shader_parameter("polir_tam", polir.tam)
 
 
 func mostrar_dentes(sim: bool) -> void:
@@ -371,6 +382,7 @@ func camada_lixa() -> CamadaTinta:
 
 func _carregar_lixa() -> void:
 	lixa = CamadaTinta.carregar(str(d["id"]) + "_lixa")
+	polir = CamadaTinta.carregar(str(d["id"]) + "_polir") if not bool(c.get("polido", false)) else null
 	_usar_reforma()
 
 
@@ -388,22 +400,185 @@ func descartar_lixa() -> void:
 	_usar_reforma()
 
 
+# ---------------------------------------------------------------- (23/12) polimento
+## tem tinta nova esperando a politriz? (carro todo pintado agora, ou tinta da pistola guardada na grade)
+func precisa_polir() -> bool:
+	return not bool(c.get("polido", false)) and (float(c.get("fosca", 0.0)) > 0.01 or (camada != null and Dados.pele_do_pintor() > 0.01))
+
+
+func camada_polir() -> CamadaTinta:
+	if polir == null:
+		polir = CamadaTinta.nova(caixa_lataria())
+		_usar_reforma()
+	return polir
+
+
+func salvar_polir() -> void:
+	if polir and not polir.vazia():
+		polir.salvar(str(d["id"]) + "_polir")
+
+
+func descartar_polir() -> void:
+	polir = null
+	CamadaTinta.apagar(str(d["id"]) + "_polir")
+	_usar_reforma()
+
+
 ## carro novo na sua mão: ainda não passou pela regra da reforma? Chega acabado (salva no carro).
 ## Só pro carro do jogador (carro da rua, do encontro e da loja continua bonito).
 func garantir_sucata() -> void:
+	if not (c.get("amassados", []) as Array).is_empty() and not c.has("dentes_ok"):
+		# (23/12) carro salvo antes do conserto: tira os amassados que nasceram em lataria escondida
+		var bons := (c["amassados"] as Array).filter(func(a): return dente_a_vista(Vector3(float(a[0]), float(a[1]), float(a[2])), float(a[3])))
+		c["amassados"] = bons
+		c["dentes_ok"] = true
+		Dados.mudar("amassados", bons)
+		Dados.mudar("dentes_ok", true)
+		_usar_reforma()
+		return
 	if c.has("amassados") or not Dados.reforma or Dados.indice_de(str(d["id"])) < 0:
 		return
 	var s := gerar_sucata()
+	if bool(c.get("so_tinta", false)):            # (23/12) serviço só de pintura: tinta velha, sem amassado
+		s["amassados"] = []
 	c["amassados"] = s["amassados"]
 	c["desgaste"] = s["desgaste"]
+	c["dentes_ok"] = true
+	Dados.mudar("dentes_ok", true)
 	Dados.mudar("amassados", s["amassados"])
 	Dados.mudar("desgaste", s["desgaste"])
 	_aplicar_cores_pecas()
 
 
+## (23/12) o amassado tem que dar pra ver e bater: olhando de fora (do lado, da ponta ou de cima), a primeira coisa
+## que aparece ali é a lataria pintada, e em volta dele também. Antes alguns nasciam na chapa de dentro da porta, atrás
+## do para-choque ou debaixo de um friso: contavam no "Amassados: 1", mas não tinha como achar.
+var _tri := {}                   # Mesh -> [TriangleMesh, faces até cada superfície]
+var _tampam: Array = []          # [malha, espaço do corpo, caixa] de tudo que pode ficar na frente
+
+func dente_a_vista(p: Vector3, raio := 0.12) -> bool:
+	if _tampam.is_empty():
+		for n in corpo.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.mesh and mi.visible:
+				var t := repouso(mi)
+				_tampam.append([mi, t, t * mi.get_aabb()])
+		var de_fora := corpo.transform.affine_inverse()   # capota da caçamba, som, kit... (fora do "corpo")
+		for f in get_children():
+			if f == corpo or f == neon_chao or f in rodas or not (f is Node3D) or not (f as Node3D).visible or f.has_meta("sombra"):
+				continue
+			var lista: Array = f.find_children("*", "MeshInstance3D", true, false)
+			if f is MeshInstance3D:
+				lista.append(f)
+			for n in lista:
+				var mi := n as MeshInstance3D
+				if mi.mesh and mi.visible:
+					var t := Transform3D.IDENTITY
+					var a: Node = mi
+					while a != self:
+						if a is Node3D:
+							t = (a as Node3D).transform * t
+						a = a.get_parent()
+					_tampam.append([mi, de_fora * t, de_fora * t * mi.get_aabb()])
+	if atras_da_roda(p):
+		return false
+	var cx := caixa_lataria()
+	var q := (p - cx.get_center()) / (cx.size * 0.5)
+	var fora := Vector3(signf(q.x), 0, 0)
+	if absf(q.z) > 0.84 and absf(q.x) < 0.8:
+		fora = Vector3(0, 0, signf(q.z))
+	elif absf(q.x) < 0.75:
+		fora = Vector3.UP
+	var u := Vector3(0, 0, 1) if absf(fora.z) < 0.5 else Vector3(1, 0, 0)
+	var v := fora.cross(u)
+	if not _lata_na_frente(p, fora, 0.012):
+		return false
+	var boas := 0
+	for o in [u, -u, v, -v]:
+		if _lata_na_frente(p + (o as Vector3) * raio * 0.55, fora, 0.07):
+			boas += 1
+	return boas >= 3
+
+
+## lataria escondida atrás da roda (parede de dentro da caixa de roda)
+func atras_da_roda(p: Vector3) -> bool:
+	var cx := caixa_lataria()
+	if absf(p.x - cx.get_center().x) > cx.size.x * 0.5 - 0.09:
+		return false
+	for z in [float(d["axF"]), float(d["axR"])]:
+		if Vector2(p.y - float(d["wy"]), p.z - z).length() < float(d["ra"]) + 0.12:
+			return true
+	return false
+
+
+## (23/12) esse ponto da lataria dá pra ver (e pintar) de fora? dir = de onde se olha. Vidro, plástico e roda tampam
+func aparece(p: Vector3, dir: Vector3) -> bool:
+	if _tampam.is_empty():
+		dente_a_vista(p)                      # monta a lista do que pode tampar
+	return not atras_da_roda(p) and _lata_na_frente(p, dir, 0.02, caixa_lataria().size.length())   # de fora do carro todo (não de dentro da cabine)
+
+
+func soltar_malhas() -> void:
+	_tri.clear()
+	_tampam.clear()
+
+
+## de 1 m pra fora até o ponto: a primeira superfície é a pintura do carro, na fundura do ponto (com a folga)?
+func _lata_na_frente(p: Vector3, fora: Vector3, folga: float, longe := 1.0) -> bool:
+	var de := p + fora * longe
+	var perto := INF
+	var pintada := false
+	for x in _tampam:
+		if not (x[2] as AABB).grow(0.005).intersects_segment(de, p - fora * folga):
+			continue
+		var mi := x[0] as MeshInstance3D
+		if not _tri.has(mi.mesh):
+			var ate := []
+			var soma := 0
+			for s in mi.mesh.get_surface_count():
+				var ar := mi.mesh.surface_get_arrays(s)
+				var ix = ar[Mesh.ARRAY_INDEX]
+				soma += (ix.size() if ix != null and ix.size() > 0 else (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+				ate.append(soma)
+			_tri[mi.mesh] = [mi.mesh.generate_triangle_mesh(), ate]
+		var tm := _tri[mi.mesh][0] as TriangleMesh
+		if tm == null:
+			continue
+		var inv := (x[1] as Transform3D).affine_inverse()
+		var hit := tm.intersect_ray(inv * de, (inv.basis * -fora).normalized())
+		if hit.is_empty():
+			continue
+		var dist := de.distance_to((x[1] as Transform3D) * (hit["position"] as Vector3))
+		if dist < perto:
+			perto = dist
+			var s := 0
+			while s < (_tri[mi.mesh][1] as Array).size() - 1 and int(hit["face_index"]) >= int(_tri[mi.mesh][1][s]):
+				s += 1
+			var o := mi.get_surface_override_material(s) if s < mi.get_surface_override_material_count() else null
+			pintada = o is ShaderMaterial and (o as ShaderMaterial).shader == mat_pintura.shader
+	return pintada and absf(perto - longe) <= folga
+
+
+## em que parte do carro ele está (pra achar os últimos)
+func lugar_do_dente(a: Array) -> String:
+	return lugar(Vector3(float(a[0]), float(a[1]), float(a[2])))
+
+
+func lugar(p: Vector3) -> String:
+	var cx := caixa_lataria()
+	var q := (p - cx.get_center()) / (cx.size * 0.5)
+	if q.y > 0.72:
+		return "no teto"
+	if absf(q.z) > 0.86 and absf(q.x) < 0.86:
+		return "na frente do carro" if q.z > 0.0 else "na traseira"
+	if absf(q.x) > 0.72:
+		return ("lado esquerdo" if q.x > 0.0 else "lado direito") + (", na frente" if q.z > 0.3 else (", atrás" if q.z < -0.3 else ", no meio"))
+	return "em cima do capô" if q.z > 0.0 else "em cima, atrás"
+
+
 ## sorteia (pelo id do carro, sempre igual) uns amassados em lugares que amassam de verdade: portas e
 ## para-lamas (lado), para-choques (frente/trás) e às vezes um no capô; e o desgaste da tinta
-func gerar_sucata() -> Dictionary:
+func gerar_sucata(conferir := true) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(d["id"]) + "sucata")
 	var cx := caixa_lataria()
@@ -439,7 +614,7 @@ func gerar_sucata() -> Dictionary:
 	var dentes: Array = []
 	var escolher := func(lista: Array, quantos: int) -> void:
 		var tent := 0
-		while quantos > 0 and not lista.is_empty() and tent < 200:
+		while quantos > 0 and not lista.is_empty() and tent < 400:
 			tent += 1
 			var p: Vector3 = lista[rng.randi_range(0, lista.size() - 1)]
 			var longe := true
@@ -450,12 +625,16 @@ func gerar_sucata() -> Dictionary:
 			if not longe:
 				continue
 			var r := rng.randf_range(0.08, 0.17)
+			if conferir and not dente_a_vista(p, r):
+				continue
 			dentes.append([p.x, p.y, p.z, r, rng.randf_range(0.013, 0.026) * (r / 0.12)])
 			quantos -= 1
 	escolher.call(lados, 5)
 	escolher.call(pontas, 2)
 	if rng.randf() < 0.6:
 		escolher.call(cima, 1)
+	_tri.clear()
+	_tampam.clear()
 	var dg := {"carro": {"f": rng.randf_range(0.3, 0.55), "s": rng.randf_range(0.45, 0.7), "a": 0.0,
 		"v": rng.randf_range(0.6, 0.85)}}
 	# uma ou duas peças piores (porta que pegou mais sol, capô descascado)
@@ -1181,10 +1360,10 @@ func _suavizar(m: MeshInstance3D, s: int) -> void:
 		arr[Mesh.ARRAY_TANGENT] = null
 		malha = ArrayMesh.new()
 		for j in m.mesh.get_surface_count():
-			if j == s:
-				malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-			else:
-				malha.add_surface_from_arrays(m.mesh.surface_get_primitive_type(j), m.mesh.surface_get_arrays(j))
+			var aj: Array = arr if j == s else m.mesh.surface_get_arrays(j)
+			for k in 4:
+				aj[Mesh.ARRAY_CUSTOM0 + k] = null   # (23/12) modelo com UV extra (Monaro): sem isso a superfície sumia
+			malha.add_surface_from_arrays(m.mesh.surface_get_primitive_type(j), aj)
 			malha.surface_set_material(j, m.mesh.surface_get_material(j))
 		_lisos[chave] = malha
 		if OS.has_environment("DROPS_TEMPO"):

@@ -539,6 +539,18 @@ Entrar na oficina: na rua, entre de carro pela porta da Drops que volta pra gara
 Mapa: dados © colaboradores do OpenStreetMap (licença ODbL); lotes e curvas de nível: IPPUC / Prefeitura de Curitiba.
 Os dois precisam aparecer nos créditos do jogo.
 
+(23/12, tarde) NÍVEL, POLIMENTO E CONSERTOS
+- NÍVEL no alto da tela (modo história): cada serviço dá XP; passou de nível ganha R$ 100, 200, 300...
+  A pintura melhora com o nível: 1 = bem cascuda; 5 = mais lisa e o polimento rende mais; 10 = sai lisinha, sem polir.
+  Tabelas em scripts/dados.gd (XP_NIVEL e PELE_NIVEL); a tela é scripts/nivel_hud.gd. F9 sobe um nível (só no teste).
+- POLIMENTO: politriz no painel da PINTURA (E pega). Tinta nova sai com casca de laranja e só fica lisa depois de polir.
+  Custa R$ 600 de material no modo história e entra no pedido do cliente. O boneco também pole (M > FUNILARIA).
+- Tinta não escorre mais: só conta a COBERTURA, e só do que dá pra ver e alcançar de fora. T mostra onde falta.
+- Amassados só nascem em lataria à vista; nos 3 últimos o painel fala onde estão.
+- Seu carro fica parado onde você deixou enquanto faz o do cliente (dá pra entrar nele); entregou, você volta pra ele.
+- PC da oficina: depois dos 2 serviços do Drafael, pedidos sorteados sem fim (entrega na rua, em frente ao portão).
+- Menu sempre dentro da tela (testes/teste_fora_tela.tscn confere todos os carros).
+
 (23/12) O QUE MUDOU
 - ABERTURA NOVA (videos/abertura_drops.ogv, 14,5 s), filmada com o próprio jogo. Refazer: testes/filme_abertura.tscn grava os
   quadros (DROPS_FILME=pasta, em partes: DROPS_CENAS=1,2 / 3,4 / 5 / 6,7 / 8,9, com --fixed-fps 30), ferramentas/som/trilha_abertura.py

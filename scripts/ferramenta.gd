@@ -91,7 +91,7 @@ static func _particulas(pai: Node3D, tipo: String, cor: Color) -> CPUParticles3D
 
 
 ## em que mão cada ferramenta vai (depende da animação: no "Interact" e no "Idle_Torch" quem trabalha é a esquerda)
-const MAO := {"esponja": "l", "lixadeira": "l", "spotter": "l", "pistola": "l", "parafusadeira": "r"}
+const MAO := {"esponja": "l", "lixadeira": "l", "spotter": "l", "pistola": "l", "parafusadeira": "r", "politriz": "l"}
 
 ## cria a ferramenta (pai = BoneAttachment3D da mão). Mão esquerda = espelho da direita.
 static func criar(nome: String, cor := Color.WHITE, esquerda := false) -> Node3D:
@@ -117,6 +117,15 @@ static func criar(nome: String, cor := Color.WHITE, esquerda := false) -> Node3D
 			_cil(f, 0.066, 0.004, Vector3(0.056, 0.0, 0.0), Vector3.RIGHT, _mat(Color(0.75, 0.55, 0.35), 0.0, 1.0))
 			_cil(f, 0.012, 0.25, Vector3(-0.03, -0.14, 0.0), Vector3.UP, preto)   # fio
 			var pt := Node3D.new(); pt.position = Vector3(0.06, 0.0, 0.0); f.add_child(pt)
+			_particulas(pt, "po", cor)
+		"politriz":
+			# (23/12) politriz na mão do boneco: boina de espuma embaixo (lado da palma), motor atrás
+			_cil(f, 0.045, 0.08, Vector3(0.0, 0.0, 0.0), Vector3.RIGHT, _mat(Color(0.09, 0.09, 0.1), 0.2, 0.4), 0.034)
+			_cil(f, 0.03, 0.2, Vector3(-0.01, -0.12, 0.0), Vector3.UP, _mat(Color(1.0, 0.83, 0.0), 0.1, 0.4))
+			_cil(f, 0.078, 0.01, Vector3(0.045, 0.0, 0.0), Vector3.RIGHT, preto)
+			_cil(f, 0.085, 0.032, Vector3(0.065, 0.0, 0.0), Vector3.RIGHT, _mat(Color(0.96, 0.95, 0.9), 0.0, 1.0))
+			_cil(f, 0.007, 0.25, Vector3(-0.01, -0.33, 0.0), Vector3.UP, preto)   # fio
+			var pt := Node3D.new(); pt.position = Vector3(0.085, 0.0, 0.0); f.add_child(pt)
 			_particulas(pt, "po", cor)
 		"martelo":
 			# (19/12) martelinho de funileiro na mão do boneco: cabo pra frente (+Y) e cabeça em cima
@@ -196,6 +205,9 @@ static func som(nome: String) -> AudioStreamWAV:
 				lp += (ru - lp) * 0.08          # ruído abafado
 				var vai := 0.5 + 0.5 * sin(t * TAU * 1.5)   # vai e volta da mão
 				v = lp * 2.2 * (0.35 + 0.65 * vai * vai)
+			"politriz":
+				lp += (ru - lp) * 0.12          # giro baixo e grave, espuma na tinta
+				v = 0.4 * sin(t * TAU * 74.0) + 0.2 * sin(t * TAU * 148.0) + 0.08 * sin(t * TAU * 296.0) + lp * 0.7
 			"lixadeira":
 				lp += (ru - lp) * 0.35
 				v = 0.35 * sin(t * TAU * 118.0) + 0.15 * sin(t * TAU * 236.0) + lp * 0.5
@@ -242,6 +254,44 @@ static func martelo() -> Node3D:
 	_cil(r, 0.019, 0.06, Vector3(0.0, 0.27, -0.03), Vector3.FORWARD, aco)    # cabeça (lado de bater)
 	_cil(r, 0.021, 0.008, Vector3(0.0, 0.27, -0.063), Vector3.FORWARD, aco) # face de bater
 	_cil(r, 0.014, 0.07, Vector3(0.0, 0.27, 0.035), Vector3.FORWARD, aco, 0.004)   # ponta fina
+	return r
+
+
+## (23/12) POLITRIZ pra primeira pessoa: a boina de espuma olha pra +Y (pra onde a mira aponta), cabeçote de metal,
+## motor amarelo descendo pra trás e punho lateral. Filho "boina" gira; "ponta" fica na face da espuma
+static func politriz_tela() -> Node3D:
+	var r := Node3D.new()
+	r.name = "politriz"
+	var amarelo := _mat(Color(1.0, 0.83, 0.0), 0.1, 0.38)
+	var preto := _mat(Color(0.05, 0.05, 0.055), 0.2, 0.5)
+	var grafite := _mat(Color(0.12, 0.12, 0.13), 0.3, 0.4)
+	var metal := _mat(Color(0.7, 0.71, 0.73), 1.0, 0.28)
+	var espuma := _mat(Color(0.97, 0.96, 0.92), 0.0, 1.0)
+	var boina := Node3D.new()
+	boina.name = "boina"
+	boina.position = Vector3(0.0, 0.125, 0.0)
+	r.add_child(boina)
+	_cil(boina, 0.088, 0.012, Vector3(0.0, -0.022, 0.0), Vector3.UP, preto)                  # suporte de velcro
+	_cil(boina, 0.095, 0.026, Vector3.ZERO, Vector3.UP, espuma, 0.088)                       # espuma
+	_cil(boina, 0.0885, 0.004, Vector3(0.0, 0.014, 0.0), Vector3.UP, _mat(Color(0.9, 0.88, 0.8), 0.0, 1.0), 0.082)
+	for i in 6:                                                                              # gomos: dá pra ver girando
+		var g := _caixa(boina, Vector3(0.07, 0.003, 0.007), Vector3(cos(i * TAU / 6.0), 0.0, sin(i * TAU / 6.0)) * 0.045 + Vector3(0, 0.0155, 0), _mat(Color(0.74, 0.72, 0.64), 0.0, 1.0))
+		g.rotation.y = -i * TAU / 6.0
+	_cil(r, 0.014, 0.03, Vector3(0.0, 0.09, 0.0), Vector3.UP, metal)                          # eixo
+	_cil(r, 0.04, 0.05, Vector3(0.0, 0.055, 0.0), Vector3.UP, metal, 0.03)                    # cabeçote
+	_cil(r, 0.041, 0.055, Vector3(0.0, 0.005, 0.0), Vector3.UP, grafite)                       # punho de trás (palma)
+	_cil(r, 0.034, 0.012, Vector3(0.0, -0.028, 0.0), Vector3.UP, preto, 0.041)
+	_cil(r, 0.034, 0.17, Vector3(0.0, 0.03, -0.115), Vector3.FORWARD, amarelo, 0.03)           # motor
+	for i in 4:
+		_cil(r, 0.0345, 0.004, Vector3(0.0, 0.03, -0.09 - i * 0.012), Vector3.FORWARD, preto)   # aletas
+	_cil(r, 0.029, 0.03, Vector3(0.0, 0.03, -0.212), Vector3.FORWARD, preto)
+	_cil(r, 0.007, 0.16, Vector3(0.0, 0.03, -0.3), Vector3.FORWARD, preto)                     # fio
+	_cil(r, 0.013, 0.1, Vector3(-0.085, 0.05, 0.0), Vector3.RIGHT, preto)                      # punho lateral
+	_cil(r, 0.017, 0.008, Vector3(-0.135, 0.05, 0.0), Vector3.RIGHT, grafite)
+	var pt := Node3D.new()
+	pt.name = "ponta"
+	pt.position = Vector3(0.0, 0.142, 0.0)
+	r.add_child(pt)
 	return r
 
 

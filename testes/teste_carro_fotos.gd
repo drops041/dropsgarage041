@@ -52,6 +52,11 @@ func _ready() -> void:
 	add_child(we)
 	if OS.has_environment("DROPS_ACAB"):
 		cfg["acabamento"] = OS.get_environment("DROPS_ACAB")
+	if OS.has_environment("DROPS_COR"):
+		cfg["cor"] = OS.get_environment("DROPS_COR")
+	if OS.has_environment("DROPS_FOSCA"):     # (23/12) 1 = tinta sem polir; "polida" = depois da politriz
+		cfg["polido"] = OS.get_environment("DROPS_FOSCA") == "polida"
+		cfg["fosca"] = 0.0 if cfg["polido"] else float(OS.get_environment("DROPS_FOSCA"))
 	if OS.has_environment("DROPS_COR2"):
 		cfg["cor2"] = OS.get_environment("DROPS_COR2")
 	if OS.has_environment("DROPS_SEM_PECAS"):   # (19/12) ex.: PCA = sem o capô (ver o motor)

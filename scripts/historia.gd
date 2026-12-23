@@ -41,6 +41,9 @@ var aba_ficha: Button          # setinha na lateral que abre/fecha a ficha do se
 var _ficha_aberta := false
 var g3_parada: CarroVisual     # a G3 do Drafael parada na rua (só enfeite, até você aceitar)
 var _chamou := -100.0
+var parado: StaticBody3D       # (23/12) o SEU carro, parado onde você deixou enquanto faz o do cliente
+var _parado_id := ""
+var _entregue_na_rua := false
 ## o PC da oficina: mesinha encostada na parede da cabine, perto da porta (coordenadas da Drops)
 const PC_LOCAL := Vector3(0.05, 0.0, 25.3)
 
@@ -55,6 +58,100 @@ func _ready() -> void:
 	if Dados.historia.get("clandestina_marcada", false):
 		clandestina.ativar.call_deferred()
 	_atualizar_mundo()
+	_repor_parado.call_deferred()
+
+
+# ---------------------------------------------------------------- (23/12) seu carro fica onde você deixou
+## o carro que você estava usando vira um carro parado de verdade (dá pra bater nele e entrar de novo)
+func estacionar(id: String, pos: Vector3, giro: float) -> void:
+	_tirar_parado()
+	var i := Dados.indice_de(id)
+	if i < 0:
+		return
+	var d: Dictionary = Dados.carros[i]
+	parado = StaticBody3D.new()
+	parado.name = "MeuCarroParado"
+	add_child(parado)
+	parado.global_position = pos
+	parado.rotation.y = giro
+	var v := CarroVisual.new()
+	parado.add_child(v)
+	v.montar(d, Dados.cfg(i))
+	v.atualizar(Dados.cfg(i))
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(float(d["W"]) + 0.05, 1.15, float(d["axF"]) - float(d["axR"]) + 1.5)
+	cs.shape = bs
+	cs.position = Vector3(0, 0.72, (float(d["axF"]) + float(d["axR"])) / 2.0)
+	parado.add_child(cs)
+	_parado_id = id
+	Dados.historia["parado"] = {"id": id, "p": [pos.x, pos.y, pos.z], "g": giro}
+	Dados.salvar()
+
+
+func _tirar_parado() -> void:
+	if parado and is_instance_valid(parado):
+		parado.queue_free()
+	parado = null
+	_parado_id = ""
+	Dados.historia.erase("parado")
+
+
+## abriu o jogo (ou voltou da garagem) no meio de um serviço: o seu carro continua lá
+func _repor_parado() -> void:
+	var g: Dictionary = Dados.historia.get("parado", {})
+	if g.is_empty() or m.carro == null:
+		return
+	if str(g["id"]) == str(Dados.carro()["id"]):   # é o carro que você está usando
+		Dados.historia.erase("parado")
+		return
+	var pos := Vector3(g["p"][0], g["p"][1], g["p"][2])
+	estacionar(str(g["id"]), pos, float(g["g"]))
+	if m.carro.global_position.distance_to(pos) < 5.0:   # nasceu em cima dele: o do serviço vai pra rua
+		m._criar_carro(_vaga_na_rua(), _giro_pro_portao())
+
+
+## altura do chão embaixo do carro (dentro da oficina o piso não é o do mapa)
+func _piso(p: Vector3) -> Vector3:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.9, p - Vector3.UP * 3.0)
+	if m.carro:
+		q.exclude = [m.carro.get_rid()]
+	var hit: Dictionary = m.get_world_3d().direct_space_state.intersect_ray(q)
+	return hit["position"] if not hit.is_empty() else m.mapa.no_chao(p, 0.0)
+
+
+## vaga na rua em frente ao portão; se o seu carro já está nela, a próxima
+func _vaga_na_rua() -> Vector3:
+	for dx in [0.0, 6.5, -6.5, 13.0]:
+		var v := _no_chao(G3_LOCAL + Vector3(dx, 0, 0), 0.6)
+		if parado == null or parado.global_position.distance_to(v) > 5.2:
+			return v
+	return _no_chao(G3_LOCAL, 0.6)
+
+
+## a pé, do lado do seu carro parado (e mais perto dele do que do outro)?
+func perto_do_parado() -> bool:
+	if parado == null or not m.pe or m.pessoa == null:
+		return false
+	var a: float = m.pessoa.global_position.distance_to(parado.global_position)
+	return a < 3.4 and (m.carro == null or a < m.pessoa.global_position.distance_to(m.carro.global_position))
+
+
+## entrar no carro parado: ele vira o carro em uso e o outro fica parado no lugar
+func trocar_pro_parado() -> void:
+	if parado == null:
+		return
+	var id := _parado_id
+	var pos := parado.global_position
+	var giro := parado.rotation.y
+	var id2 := str(Dados.carro()["id"])
+	var pos2 := _piso(m.carro.global_position)
+	var giro2: float = m.carro.rotation.y
+	parado.get_child(0).visible = false
+	_tirar_parado()
+	Dados.idx = Dados.indice_de(id)
+	m._criar_carro(pos + Vector3.UP * 0.35, giro)
+	estacionar(id2, pos2, giro2)
 
 
 # ---------------------------------------------------------------- o pedido
@@ -71,6 +168,7 @@ func _pedido_g3() -> Dictionary:
 		{"id": "f", "nome": "Lixar a ferrugem", "custo": Dados.CUSTO_LIXAR},
 		{"id": "a", "nome": "Desamassar", "custo": Dados.CUSTO_DESAMASSAR},
 		{"id": "cor", "nome": "Pintar de " + COR_PEDIDA[0].to_lower(), "cor": COR_PEDIDA[1], "custo": Dados.custo_pintura(d)},
+		{"id": "polir", "nome": "Polir (pintura lisinha)", "custo": Dados.CUSTO_POLIR},   # (23/12) pedido do dono
 	]
 	var custo := 0
 	for it in itens:
@@ -96,6 +194,88 @@ func _pedido_vambora() -> Dictionary:
 		"pago": int(round(custo * Dados.HISTORIA_JURO)), "estado": "oferta"}
 
 
+# ---------------------------------------------------------------- (23/12) pedidos sem fim no PC
+## depois dos serviços do Drafael, sempre tem um cliente novo: carro e serviço sorteados. Quanto maior o seu nível,
+## mais caro o carro que confiam em você. Fica guardado até você aceitar ou pedir outro
+const CLIENTES := ["Juninho", "Tonhão", "Dona Cida", "Marquinhos", "Carlão", "Tati", "Seu Zé", "Bruna", "Betão", "Lucas"]
+const CORES_PEDIDO := ["Vermelho", "Preto", "Branco", "Azul Royal", "Amarelo Drops", "Verde Escuro", "Laranja", "Grafite", "Roxo", "Prata", "Vinho", "Azul Marinho"]
+
+
+func _pedido_sorteado() -> Dictionary:
+	var g: Dictionary = Dados.historia.get("pedido", {})
+	if not g.is_empty() and not Dados.tem_carro(str(g["carro"])):
+		return g
+	var teto := 40000 if Dados.nivel() < 4 else (100000 if Dados.nivel() < 7 else (300000 if Dados.nivel() < 10 else 1000000))
+	var lista: Array = []
+	for d in Dados.carros:
+		if int(d.get("preco", 0)) <= teto and not Dados.tem_carro(str(d["id"])) and str(d["id"]) != str(Dados.historia.get("ultimo_pedido", "")):
+			lista.append(d)
+	if lista.is_empty():
+		return {}
+	var d: Dictionary = lista[randi() % lista.size()]
+	var itens: Array = []
+	var tipo := randi() % 4
+	if tipo == 3:                                  # rodas e suspensão
+		var aro := mini([17, 18, 20][randi() % 3], CarroVisual.aro_maximo(d))
+		itens.append({"id": "aro", "nome": "Rodas aro %d" % aro, "valor": aro, "custo": Dados.custo_roda(aro)})
+		itens.append({"id": "ar", "nome": "Suspensão a ar", "custo": Dados.CUSTO_SUSPENSAO})
+		var reb := int(minf(10.0, CarroVisual.rebaixo_max(d)))
+		itens.append({"id": "rebaixo", "nome": "Socar: %d cm ou mais (frente e trás)" % reb, "valor": reb, "custo": 0})
+	else:                                          # reforma (com ou sem amassado) e pintura
+		var nome: String = CORES_PEDIDO[randi() % CORES_PEDIDO.size()]
+		var hexa := "#b5121b"
+		for c in Dados.CORES_TINTA:
+			if str(c[0]) == nome:
+				hexa = str(c[1])
+		itens.append({"id": "s", "nome": "Lavar", "custo": Dados.CUSTO_LAVAR})
+		itens.append({"id": "f", "nome": "Lixar a ferrugem", "custo": Dados.CUSTO_LIXAR})
+		if tipo > 0:
+			itens.append({"id": "a", "nome": "Desamassar", "custo": Dados.CUSTO_DESAMASSAR})
+		itens.append({"id": "cor", "nome": "Pintar de " + nome.to_lower(), "cor": hexa, "custo": Dados.custo_pintura(d)})
+		itens.append({"id": "polir", "nome": "Polir (pintura lisinha)", "custo": Dados.CUSTO_POLIR})
+	var custo := 0
+	for it in itens:
+		custo += int(it["custo"])
+	var p := {"carro": str(d["id"]), "nome_carro": str(d["nome"]), "cliente": CLIENTES[randi() % CLIENTES.size()], "itens": itens,
+		"custo": custo, "pago": int(round(custo * Dados.HISTORIA_JURO)), "estado": "oferta", "na_rua": true}
+	Dados.historia["pedido"] = p
+	Dados.salvar()
+	return p
+
+
+## o carro do cliente chega do jeito que ele precisa: zera o que sobrou de outro serviço igual
+func _preparar_carro(p: Dictionary) -> void:
+	var id := str(p["carro"])
+	Dados.configs.erase(id)
+	for s in ["", "_lixa", "_polir"]:
+		CamadaTinta.apagar(id + s)
+	var ids: Array = (p["itens"] as Array).map(func(i): return str(i["id"]))
+	if not ids.has("f"):                           # só rodas/suspensão: a lataria está boa
+		Dados.configs[id] = {"amassados": [], "dentes_ok": true, "desgaste": {}}
+	elif not ids.has("a"):
+		Dados.configs[id] = {"so_tinta": true}      # tinta velha e ferrugem, sem amassado
+
+
+## cor que o cliente do carro atual pediu ("" = não é um carro de serviço com pintura)
+func cor_do_pedido() -> String:
+	var sv := servico()
+	if str(sv.get("estado", "")) in ["fazendo", "pronto"] and str(sv.get("carro", "")) == str(Dados.carro()["id"]):
+		for it in sv.get("itens", []):
+			if str(it["id"]) == "cor":
+				return str(it["cor"])
+	return ""
+
+
+## "pintar de vermelho" vale qualquer vermelho parecido, não só o tom exato
+static func mesma_cor(a: Color, b: Color) -> bool:
+	if Vector3(a.r, a.g, a.b).distance_to(Vector3(b.r, b.g, b.b)) < 0.12:
+		return true
+	if a.s < 0.45 or b.s < 0.45:
+		return false
+	var dh := absf(a.h - b.h)
+	return minf(dh, 1.0 - dh) < 0.045 and absf(a.v - b.v) < 0.35
+
+
 ## cada item do pedido já foi feito? (olha o carro do serviço como está salvo)
 func feitos() -> Array:
 	var sv := servico()
@@ -108,7 +288,11 @@ func feitos() -> Array:
 	for it in sv.get("itens", []):
 		var ok := false
 		if str(it["id"]) == "cor":
-			ok = str(c.get("cor", "")).to_lower() == str(it["cor"]).to_lower() and (c.get("cores_pecas", {}) as Dictionary).is_empty()
+			ok = mesma_cor(Color(str(c.get("cor", "#000000"))), Color(str(it["cor"]))) and (c.get("cores_pecas", {}) as Dictionary).is_empty()
+		elif str(it["id"]) == "polir":
+			ok = bool(c.get("polido", false)) and not out.has(false)   # só vale por cima da pintura certa
+		elif str(it["id"]) == "a" and not (c.get("amassados", []) as Array).is_empty():
+			ok = false   # (23/12) antes já nascia marcado: só olhava a batida, não os amassados do martelinho
 		elif str(it["id"]) == "aro":
 			ok = int(c.get("aro", 0)) == int(it["valor"])
 		elif str(it["id"]) == "ar":
@@ -348,8 +532,15 @@ func _aceitar(p: Dictionary = {}) -> void:
 	if p.is_empty():
 		p = _pedido_g3()
 	p["estado"] = "fazendo"
+	if bool(p.get("na_rua", false)):
+		_preparar_carro(p)
+		Dados.historia.erase("pedido")
+		Dados.historia["ultimo_pedido"] = p["carro"]
 	Dados.historia["servico"] = p
 	Dados.dinheiro += int(p["pago"])
+	var meu := str(Dados.carro()["id"])                # (23/12) o seu carro não some mais: fica parado onde está
+	var meu_pos: Vector3 = _piso(m.carro.global_position) if m.carro else Vector3.ZERO
+	var meu_giro: float = m.carro.rotation.y if m.carro else 0.0
 	Dados.idx = Dados.indice_de(str(p["carro"]))
 	Dados.salvar()
 	# a G3 aparece na entrada da oficina; o seu carro fica guardado (volta quando você entregar a G3)
@@ -358,8 +549,14 @@ func _aceitar(p: Dictionary = {}) -> void:
 		g3_parada.queue_free()
 		g3_parada = null
 	if m.pe:
-		m._criar_carro(_no_chao(G3_LOCAL, 0.6), _giro_pro_portao())
-	m.toast("+" + Dados.reais(p["pago"]) + "  ·  Entra na G3 e leva ela pra dentro da oficina!", 4.0)
+		if m.oficina:
+			m.oficina.baixar_ja()
+		if meu != str(p["carro"]) and m.carro:
+			estacionar(meu, meu_pos, meu_giro)
+		m._criar_carro(_vaga_na_rua(), _giro_pro_portao())
+	var no_elev: bool = parado != null and m.oficina and Vector2(m.oficina.local(meu_pos).x - Oficina.ELEV.x, m.oficina.local(meu_pos).z - Oficina.ELEV.z).length() < 3.2
+	m.toast("+" + Dados.reais(p["pago"]) + "  ·  O carro do cliente tá na rua, em frente ao portão."
+		+ (" Tira o seu do elevador antes!" if no_elev else " Leva ele pra dentro da oficina!"), 5.0)
 	_atualizar_mundo()
 
 
@@ -371,23 +568,55 @@ func _entregar() -> void:
 	var sv := servico()
 	var lucro := int(sv.get("pago", 0)) - int(sv.get("custo", 0))
 	sv["estado"] = "entregue"
-	Dados.historia["xp"] = int(Dados.historia.get("xp", 0)) + XP_SERVICO
+	Dados.ganhar_xp(XP_SERVICO, "serviço entregue")
 	Dados.historia["servicos_feitos"] = int(Dados.historia.get("servicos_feitos", 0)) + 1
 	var primeiro := int(Dados.historia["servicos_feitos"]) == 1
-	Dados.historia["etapa"] = "volta_oficina" if primeiro else "loja"
+	var da_rua := bool(sv.get("na_rua", false))       # (23/12) cliente do PC: busca o carro em frente à oficina
+	if not da_rua:
+		Dados.historia["etapa"] = "volta_oficina" if primeiro else "loja"
 	Dados.historia.erase("servico")
 	# volta pro seu carro, ali mesmo no pátio da loja
 	var garagem: Array = Dados.historia.get("garagem", [])
 	if not garagem.is_empty():
 		Dados.idx = Dados.indice_de(str(garagem[garagem.size() - 1]))
 	Dados.salvar()
-	var pos: Vector3 = m.carro.global_position + Vector3.UP * 0.5
-	var giro: float = m.carro.rotation.y
-	m._criar_carro(pos, giro)
+	var carona := parado != null and _parado_id == str(Dados.carro()["id"])
+	if not carona:                                     # (jogo salvo antigo) seu carro aparece ali mesmo
+		var pos: Vector3 = m.carro.global_position + Vector3.UP * 0.5
+		var giro: float = m.carro.rotation.y
+		m._criar_carro(pos, giro)
 	var prox := "Já tenho mais um: um Vambora pra pôr aro 17 e suspensão a ar, socado. Volta pra tua oficina e dá uma olhada no PC, que tá tudo lá." if primeiro \
-		else "Logo eu trago mais serviço. E quando quiser trocar de carro, a loja é aqui!"
-	_falar("Ficou TOP, parceiro! Esse carro vai vender rapidinho.\nTeu lucro nesse serviço ficou em torno de " + Dados.reais(lucro) + " (depende do quanto você gastou de material).\n+" + str(XP_SERVICO) + " XP\n\n" + prox,
-		[["VALEU!", func(): pass]])
+		else "Os clientes tão falando de você: tem pedido novo direto no PC da oficina. E quando quiser trocar de carro, a loja é aqui!"
+	if da_rua:
+		var idc := str(sv.get("carro", ""))            # o carro foi embora: o próximo igual chega do zero
+		Dados.configs.erase(idc)
+		for s in ["", "_lixa", "_polir"]:
+			CamadaTinta.apagar(idc + s)
+		Dados.salvar()
+		_falar("Caraca, ficou muito TOP! Vou falar da Drops Garage pra todo mundo.\nLucro em torno de " + Dados.reais(lucro) + ".\n+" + str(XP_SERVICO)
+			+ " XP\n\nTem mais pedido no PC da oficina.", [["VALEU!", _carona if carona else func(): pass]], str(sv.get("cliente", "CLIENTE")).to_upper() + " · CLIENTE")
+		_entregue_na_rua = true
+		return
+	_entregue_na_rua = false
+	_falar("Ficou TOP, parceiro! Esse carro vai vender rapidinho.\nTeu lucro nesse serviço ficou em torno de " + Dados.reais(lucro) + " (depende do quanto você gastou de material).\n+" + str(XP_SERVICO) + " XP\n\n" + prox
+		+ ("\n\nBora que eu te deixo lá no teu carro." if carona else ""),
+		[["VALEU!", _carona if carona else func(): pass]])
+
+
+## (23/12) entregou o carro do cliente: o Drafael te leva de volta até onde o seu ficou parado
+func _carona() -> void:
+	if parado == null:
+		return
+	var pos := parado.global_position
+	var giro := parado.rotation.y
+	_tirar_parado()
+	Dados.salvar()
+	m.mapa.carregar_perto(pos)
+	m._criar_carro(pos + Vector3.UP * 0.35, giro)
+	m.cam_yaw = 0.0
+	m.cam_pos = pos - Vector3(sin(giro), 0, cos(giro)) * 7.0 + Vector3.UP * 2.5
+	if not _entregue_na_rua:
+		m.toast("O Drafael te deixou no seu carro", 3.0)
 
 
 # ---------------------------------------------------------------- loja: comprar, vender, trocar (22/11)
@@ -491,7 +720,7 @@ func _comprar(i: int, troca_id: String) -> void:
 	if not Dados.comprar(i):
 		_falar("Não deu: falta dinheiro.", [["OK", func(): pass, false]])
 		return
-	Dados.historia["xp"] = int(Dados.historia.get("xp", 0)) + 20
+	Dados.ganhar_xp(20, "carro novo")
 	Dados.salvar()
 	_carro_no_patio()
 	_falar(nome + " é teu! Deixei ele ali no pátio, é só pegar.\nSaldo: " + Dados.reais(Dados.dinheiro), [["BORA!", func(): pass]])
@@ -535,17 +764,17 @@ func _atualizar_ficha() -> void:
 	if tudo and sv["estado"] == "fazendo":
 		sv["estado"] = "pronto"
 		Dados.salvar()
-		m.toast("SERVIÇO PRONTO! Leva o carro pra Drafael Motors (C no mapa)", 4.0)
-	var txt := "[b][color=#ffd400]SERVIÇO DO DRAFAEL · " + str(sv.get("nome_carro", "G3")) + "[/color][/b]\n"
+		m.toast("SERVIÇO PRONTO! " + ("Leva o carro pra rua, em frente ao portão" if bool(sv.get("na_rua", false)) else "Leva o carro pra Drafael Motors (C no mapa)"), 4.0)
+	var txt := "[b][color=#ffd400]SERVIÇO · " + str(sv.get("cliente", "Drafael")).to_upper() + " · " + str(sv.get("nome_carro", "G3")) + "[/color][/b]\n"
 	var itens: Array = sv.get("itens", [])
 	for k in itens.size():
 		var ok: bool = k < f.size() and f[k]
 		txt += ("[color=#7dff8a]✔ " if ok else "[color=#ffffff]☐ ") + str(itens[k]["nome"]) + "[/color]\n"
 	txt += "[color=#9aa0aa]Recebido: " + Dados.reais(int(sv.get("pago", 0))) + "[/color]"
 	if sv["estado"] == "pronto":
-		txt += "\n[b][color=#ffd400]Pronto! Entrega na Drafael Motors (C)[/color][/b]"
+		txt += "\n[b][color=#ffd400]Pronto! " + ("Entrega na rua, em frente ao portão" if bool(sv.get("na_rua", false)) else "Entrega na Drafael Motors (C)") + "[/color][/b]"
 	elif sv["estado"] == "fazendo":
-		txt += "\n[color=#9aa0aa]Rodas e suspensão: PC da oficina · pintura e lavagem: cabine[/color]"
+		txt += "\n[color=#9aa0aa]Rodas e suspensão: PC da oficina · pintura, polimento e lavagem: cabine[/color]"
 	ficha_l.text = txt
 	var n_ok := 0
 	for x in f:
@@ -583,6 +812,12 @@ func _atualizar_botao() -> void:
 	elif clandestina and clandestina.pode_largar():
 		_acao = "correr"
 		botao.text = "CORRER CONTRA " + str(clandestina.dados_rival()[0]).to_upper()
+	elif str(sv.get("estado", "")) == "pronto" and bool(sv.get("na_rua", false)):
+		if not m.pe and m.carro and Dados.carro()["id"] == str(sv.get("carro", "")):
+			var vaga := _no_chao(G3_LOCAL, 0.0)
+			if Vector2(m.carro.global_position.x - vaga.x, m.carro.global_position.z - vaga.z).length() < 9.0 and m.carro.linear_velocity.length() < 2.0:
+				_acao = "entregar"
+				botao.text = "ENTREGAR PRO CLIENTE"
 	elif str(sv.get("estado", "")) == "pronto" and not m.pe and m.carro and m.mapa.tem("concessionaria") \
 			and Dados.carro()["id"] == str(sv.get("carro", "")):
 		var patio: Vector3 = m.mapa.xf("concessionaria") * Vector3(0, 0, 4.0)
@@ -720,7 +955,7 @@ func _encher_pc() -> void:
 		"servico":
 			var sv := servico()
 			if str(sv.get("estado", "")) in ["fazendo", "pronto"]:
-				_texto("Serviço em andamento: " + str(sv.get("nome_carro", "G3")) + " do Drafael. A ficha fica embaixo do mapa.", 18)
+				_texto("Serviço em andamento: " + str(sv.get("nome_carro", "G3")) + " · " + str(sv.get("cliente", "Drafael")) + ". A ficha fica embaixo do mapa.", 18)
 			elif str(Dados.historia.get("etapa", "")) == "volta_oficina" and int(Dados.historia.get("servicos_feitos", 0)) == 1:
 				var p := _pedido_vambora()
 				_texto("PEDIDO DO DRAFAEL · Vambora", 22, AMARELO)
@@ -737,7 +972,7 @@ func _encher_pc() -> void:
 						_aceitar(p))
 					_pc_conteudo.add_child(b)
 			else:
-				_texto("Nenhum pedido novo por enquanto. O Drafael avisa quando tiver mais.", 18)
+				_pc_pedido()
 		"motor":
 			var nivel := clampi(int(c.get("motor", 0)), 0, Dados.MOTOR.size() - 1)
 			_texto("PREPARAÇÃO DO MOTOR · " + str(d["nome"]), 22, AMARELO)
@@ -775,6 +1010,35 @@ func _encher_pc() -> void:
 			_aba_carro(d, c)
 		"clandestina":
 			_aba_clandestina()
+
+
+## pedido sorteado na tela do PC
+func _pc_pedido() -> void:
+	var p := _pedido_sorteado() if int(Dados.historia.get("servicos_feitos", 0)) >= 2 else {}
+	if p.is_empty():
+		_texto("Nenhum pedido novo por enquanto. O Drafael avisa quando tiver mais.", 18)
+		return
+	_texto("PEDIDO: " + str(p["cliente"]).to_upper() + " · " + str(p["nome_carro"]), 22, AMARELO)
+	for it in p["itens"]:
+		_texto("  • " + str(it["nome"]) + ("  (material " + Dados.reais(int(it["custo"])) + ")" if int(it["custo"]) > 0 else ""), 17)
+	_texto("Paga " + Dados.reais(p["pago"]) + " adiantado. Lucro: " + Dados.reais(int(p["pago"]) - int(p["custo"])) + "  ·  +" + str(XP_SERVICO) + " XP na entrega", 18, Color("7dff8a"))
+	if not m.pe:
+		_texto("Desce do carro pra aceitar (o carro do cliente aparece na rua).", 15, Color("9aa0aa"))
+		return
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 10)
+	_pc_conteudo.add_child(linha)
+	var b := _botao("ACEITAR O SERVIÇO")
+	b.pressed.connect(func():
+		pc_painel.visible = false
+		_aceitar(p))
+	linha.add_child(b)
+	var o := _botao("VER OUTRO PEDIDO", false)
+	o.pressed.connect(func():
+		Dados.historia["ultimo_pedido"] = p["carro"]
+		Dados.historia.erase("pedido")
+		_encher_pc())
+	linha.add_child(o)
 
 
 func _aba_carro(d: Dictionary, c: Dictionary) -> void:

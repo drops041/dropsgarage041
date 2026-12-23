@@ -70,7 +70,7 @@ func _video() -> void:
 	camada.add_child(cortina)
 	video = VideoStreamPlayer.new()
 	video.stream = load(VIDEO)
-	video.volume_db = -3.0 + Dados.volume_db_extra()
+	video.volume_db = -3.0                   # (23/12) o filme toca mesmo com a MÚSICA do jogo baixa ou desligada
 	Dados.musica.stream_paused = true        # a abertura tem a própria trilha
 	video.set_anchors_preset(Control.PRESET_FULL_RECT)
 	video.expand = true

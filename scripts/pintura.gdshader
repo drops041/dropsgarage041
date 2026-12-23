@@ -28,6 +28,15 @@ uniform bool tem_lixa = false;
 uniform sampler3D lixa : filter_linear, repeat_disable;
 uniform vec3 lixa_min = vec3(0.0);
 uniform vec3 lixa_tam = vec3(1.0);
+// (23/12) POLIMENTO: tinta que acabou de sair da pistola fica com "casca de laranja" e meio opaca (fosca = 1, ou a
+// própria tinta da grade). Só fica lisa e espelhada depois da politriz: grade 'polir' (A = quanto já poliu) ou polido
+uniform float fosca : hint_range(0.0, 1.0) = 0.0;
+uniform float pele_tinta : hint_range(0.0, 1.0) = 1.0;   // casca da tinta que está saindo da pistola (nível do pintor)
+uniform bool polido = false;
+uniform bool tem_polir = false;
+uniform sampler3D polir : filter_linear, repeat_disable;
+uniform vec3 polir_min = vec3(0.0);
+uniform vec3 polir_tam = vec3(1.0);
 // (visual 2, padrão CSR) PBR de verdade: o motor faz o reflexo (céu HDR do estúdio / sonda da rua) com fresnel,
 // verniz por cima e oclusão. Ligado por carro (carros.json "visual": 2); os outros seguem no modo antigo.
 uniform bool pbr = false;
@@ -217,20 +226,16 @@ void fragment() {
 		m_suj *= 1.0 - lx;
 		casca *= 1.0 - lx;
 	}
-	// (18/12) tinta da pistola por cima: fina deixa falha (manchado), na medida cobre liso, demais escorre
+	// (18/12) tinta da pistola por cima: fina deixa falha (manchado), na medida cobre liso (23/12: não escorre mais)
 	float tinta = 0.0;
 	if (tem_camada) {
 		vec4 t = texture(camada, (p_carro - camada_min) / camada_tam);
 		float esp = t.a * 2.0;                                   // em demãos (1,0 = certinho)
 		// granulado fino (névoa seca, 2-3 mm) + manchas médias: a falha parece tinta de verdade, não a grade
 		float grao = (ruido(p_carro * 380.0) - 0.5) * 0.45 + (ruido(p_carro * 95.0) - 0.5) * 0.2;
-		float fina = 1.0 - smoothstep(0.55, 0.95, esp);          // só a tinta fina fica manchada
-		tinta = smoothstep(0.1, 0.85, esp + grao * 0.7 * fina);
+		float fina = 1.0 - smoothstep(0.4, 0.7, esp);            // só a tinta fina fica manchada
+		tinta = smoothstep(0.1, 0.6, esp + grao * 0.6 * fina);   // (23/12) o que parece coberto É o que conta como coberto
 		vec3 cor_t = pow(t.rgb, vec3(2.2));                       // sRGB -> linear
-		// escorrido: tinta demais desce em fios (riscos em pé, mais escuros e grossos)
-		float esc = smoothstep(1.55, 1.95, esp);   // (18/12) era 1,35: 2 demãos normais já viravam risco escuro
-		float fio = smoothstep(0.45, 0.85, ruido(vec3(p_carro.x * 48.0, p_carro.y * 2.5, p_carro.z * 48.0)));
-		cor_t = mix(cor_t, cor_t * 0.75, esc * fio);
 		// (19/12) o acabamento escolhido (pérola/camaleão) vale também pra tinta da pistola: a cor nova é a "de
 		// frente" e vira pra cor 2 de lado. Antes só a cor de baixo (do menu) mudava de tom
 		vec3 cor_tf = mix(cor_t, cor2, t1);
@@ -243,6 +248,12 @@ void fragment() {
 		lx *= 1.0 - tinta;
 		casca *= 1.0 - tinta;
 	}
+	// (23/12) quanto da tinta ainda está sem polir aqui (0 = lisa)
+	float pol = polido ? 1.0 : 0.0;
+	if (tem_polir && !polido) {
+		pol = smoothstep(0.1, 0.65, texture(polir, (p_carro - polir_min) / polir_tam).a * 2.0);
+	}
+	float pele = max(fosca, tinta * pele_tinta) * (1.0 - pol);
 	float gasta = clamp(velha * (1.0 - lx) * (1.0 - tinta) * 0.85 + lx, 0.0, 1.0);   // 1 = sem verniz nenhum
 	float lisa = (1.0 - m_fer) * (1.0 - m_suj);   // onde a tinta ainda está boa (brilho, verniz e reflexo)
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
@@ -262,8 +273,11 @@ void fragment() {
 		// (19/12) casca de laranja: ondinha fina do verniz (a tinta de verdade nunca é um espelho perfeito).
 		// Só de perto (de longe vira chiado) e bem fraca: aparece no reflexo das lâmpadas
 		float perto2 = 1.0 - smoothstep(0.0008, 0.003, length(fwidth(p_local)));
-		if (perto2 > 0.001 && verniz > 0.0) {
-			float hc = ruido(p_local * 150.0) + 0.5 * ruido(p_local * 310.0 + vec3(3.1));
+		// (23/12) sem polir: ondas maiores e bem mais fortes (o reflexo da lâmpada fica todo tremido); polida: espelho
+		float perto3 = 1.0 - smoothstep(0.0022, 0.008, length(fwidth(p_carro)));
+		if ((perto2 > 0.001 || pele * perto3 > 0.001) && verniz > 0.0) {
+			float hc = (ruido(p_local * 150.0) + 0.5 * ruido(p_local * 310.0 + vec3(3.1))) * perto2 * (1.0 - pol)
+				+ (ruido(p_carro * 85.0) + 0.45 * ruido(p_carro * 190.0 + vec3(1.7))) * pele * perto3 * 13.0;
 			vec3 dx2 = dFdx(VERTEX);
 			vec3 dy2 = dFdy(VERTEX);
 			vec3 q1 = cross(dy2, NORMAL);
@@ -271,7 +285,7 @@ void fragment() {
 			float dt2 = dot(dx2, q1);
 			if (abs(dt2) > 1e-12) {
 				vec3 g2 = (dFdx(hc) * q1 + dFdy(hc) * q2) / dt2;
-				NORMAL = normalize(NORMAL - g2 * 0.00006 * perto2 * verniz * lisa);
+				NORMAL = normalize(NORMAL - g2 * 0.00006 * verniz * lisa);
 			}
 		}
 		vec3 alb2 = base * (1.0 - metal * 0.2);
@@ -286,9 +300,10 @@ void fragment() {
 		METALLIC = clamp(met + brilho_floco * 0.6, 0.0, 1.0) * lisa * (1.0 - gasta * 0.6);
 		ROUGHNESS = mix(clamp(mix(0.42, 0.24, metal) + aspereza * 0.3 - brilho_floco * 0.25, 0.08, 1.0), 0.92, 1.0 - lisa);
 		ROUGHNESS = mix(ROUGHNESS, 0.75, gasta);
+		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.5), pele);
 		SPECULAR = 0.5;
-		CLEARCOAT = verniz * lisa * (1.0 - sujeira * 0.6) * (1.0 - gasta) * (1.0 - casca);
-		CLEARCOAT_ROUGHNESS = clamp(0.02 + aspereza * 0.15 + sujeira * 0.3, 0.0, 1.0);
+		CLEARCOAT = verniz * lisa * (1.0 - sujeira * 0.6) * (1.0 - gasta) * (1.0 - casca) * (1.0 - pele * 0.45);
+		CLEARCOAT_ROUGHNESS = clamp((0.02 + aspereza * 0.15) * (1.0 - pol * 0.85) + sujeira * 0.3 + pele * 0.3, 0.0, 1.0);
 		EMISSION = vec3(1.0, 0.82, 0.1) * anel_dente * (mostrar_dentes ? 1.5 : 0.0);
 	} else {
 #endif
@@ -298,11 +313,11 @@ void fragment() {
 	alb = mix(alb, cor_fer, m_fer);
 	ALBEDO = alb;
 	METALLIC = metal * 0.25 * lisa;
-	ROUGHNESS = mix(mix(aspereza, 0.92, 1.0 - lisa), 0.75, gasta);
-	CLEARCOAT = verniz * lisa * (1.0 - sujeira * 0.6) * (1.0 - gasta) * (1.0 - casca);
-	CLEARCOAT_ROUGHNESS = 0.04 + sujeira * 0.3;
+	ROUGHNESS = mix(mix(mix(aspereza, 0.92, 1.0 - lisa), 0.75, gasta), 0.5, pele);
+	CLEARCOAT = verniz * lisa * (1.0 - sujeira * 0.6) * (1.0 - gasta) * (1.0 - casca) * (1.0 - pele * 0.45);
+	CLEARCOAT_ROUGHNESS = 0.04 * (1.0 - pol * 0.7) + sujeira * 0.3 + pele * 0.3;
 	vec3 cor_metal = amb_borrado * base * metal * (0.6 + floco * 1.2);
-	vec3 brilho_verniz = amb_nitido * f * verniz * (1.0 - sujeira * 0.7) * (1.0 - gasta) * (1.0 - casca);
+	vec3 brilho_verniz = mix(amb_nitido, amb_borrado * 0.6, pele) * (1.0 + pol * 0.2) * f * verniz * (1.0 - sujeira * 0.7) * (1.0 - gasta) * (1.0 - casca);
 	EMISSION = (cor_metal * (1.0 - gasta * 0.7) + brilho_verniz + amb_borrado * base * 0.05) * forca_reflexo * lisa;
 	EMISSION += vec3(1.0, 0.82, 0.1) * anel_dente * (mostrar_dentes ? 1.5 : 0.0);
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY

@@ -267,7 +267,7 @@ func _terminar(ganhou: bool) -> void:
 	if ganhou:
 		Dados.ganhar(int(dr[3]))
 		Dados.historia["clandestina"] = indice() + 1
-		Dados.historia["xp"] = int(Dados.historia.get("xp", 0)) + 50
+		Dados.ganhar_xp(50, "clandestina")
 		Dados.salvar()
 		ativa = false
 		_feixe.visible = false

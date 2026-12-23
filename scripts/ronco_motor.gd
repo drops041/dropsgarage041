@@ -53,7 +53,7 @@ func _ready() -> void:
 		_st.set_sync_stream_volume(i * 2, -60.0)
 		_st.set_sync_stream_volume(i * 2 + 1, -60.0)
 	_motor = _tocador(_st, -60.0)
-	_partida = _tocador(load(PASTA + "partida.wav"), -1.0)
+	_partida = _tocador(load(PASTA + "partida.wav"), -8.0)
 	_espirro = _tocador(load(PASTA + "espirro.wav"), -9.0)
 	for i in 3:
 		_estouros.append(load(PASTA + "estouro%d.wav" % (i + 1)))
@@ -82,7 +82,7 @@ func ligar(com_partida := true) -> void:
 	_vol = -60.0
 	if com_partida:
 		_t_partida = 2.0
-		_partida.volume_db = -1.0 + volume
+		_partida.volume_db = -8.0 + volume   # (23/12) era -1: a partida saía bem mais alta que o motor
 		_partida.play()
 	else:
 		_t_partida = 0.0
@@ -172,7 +172,7 @@ func atualizar(dt: float, vel: float, vmax: float, pe_gas: float, mao := false) 
 	if _gas < 0.1 and rpm > 3200.0 and v > 3.0 and _t_pipoco <= 0.0:
 		_t_pipoco = randf_range(0.12, 0.7)
 		_soltar_estouro(randf_range(-22.0, -13.0))
-	var quer := lerpf(-13.0, -5.5, _gas) + 4.0 * smoothstep(1000.0, 6500.0, rpm)
+	var quer := lerpf(lerpf(-9.0, -13.0, smoothstep(1100.0, 2600.0, rpm)), -5.5, _gas) + 4.0 * smoothstep(1000.0, 6500.0, rpm)
 	_vol = move_toward(_vol, quer, dt * (90.0 if _vol < -25.0 else 45.0))
 	_misturar(_gas if _t_troca <= 0.0 else 0.15)
 
