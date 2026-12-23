@@ -3437,6 +3437,12 @@ func _teste_pintura() -> void:
 			if alvo_n == "capo":
 				pl.z = cx.end.z - cx.size.z * 0.15 if visual.corpo.global_basis.z.dot(carro.global_basis.z) > 0 else cx.position.z + cx.size.z * 0.15
 			var pg: Vector3 = visual.corpo.global_transform * pl
+			# o pintor vai pro lado da peça, a 40 cm da lataria
+			var pp: Vector3 = pg + carro.global_basis.x * (float(dados["W"]) / 2.0 + 0.4)
+			pp.y = pessoa.global_position.y
+			pessoa.global_position = pp
+			pessoa._p_ant = pp
+			pessoa._p_cur = pp
 			for esc in [false, true]:
 				mao._subir_escada(esc)
 				mao.camera(0.016)
@@ -3451,7 +3457,7 @@ func _teste_pintura() -> void:
 					mao.camera(0.0)
 					mao._mirar()
 				print("t21 ", alvo_n, " escadinha=", esc, " acertou=", mao._tem_alvo, " dist=", snappedf(mao._dist, 0.01),
-					" olho→ponto=", snappedf(cam.global_position.distance_to(pg), 0.01), " debruçou ", snappedf(mao._debruca, 0.01))
+					" olho→ponto=", snappedf(cam.global_position.distance_to(pg), 0.01), " avançou ", snappedf(mao._avanco, 0.01))
 		mao._subir_escada(false)
 		var y0 := cam.global_position.y
 		mao._subir_escada(true)

@@ -67,14 +67,18 @@ var _manga: Node3D
 var _aperto := 0.0                   # 0..1 do gatilho puxado
 var _t_anim := 0.0
 const OMBRO_TELA := Vector3(0.36, -0.52, 0.14)   # de onde vem o braço (fora da tela, embaixo à direita)
-# (22/12) DEBRUÇAR: mirando numa parte deitada (teto, capô, tampa) que está longe, o pintor se inclina sobre o carro
-# (a câmera vai pra frente e um pouco pra baixo, e o braço estica mais). Testado no PC: do lado do carro o meio do
-# teto ficava a 1,5–1,8 m do olho e o braço só chegava a 1,58 m, nem na escadinha dava
-const DEBRUCA_FRENTE := 0.4
-const DEBRUCA_BAIXO := 0.08
-const DEBRUCA_BRACO := 0.2
-var _debruca := 0.0          # 0..1, suave
-var _quer_debrucar := false
+# (22/12) DEBRUÇAR: o olho e o corpo avançam NA LINHA DA MIRA até a ferramenta ficar na distância certa. Andar reto
+# pra frente não servia: a mira escorregava junto pro outro lado do teto e a distância quase não mudava.
+#  - pistola: só em parte deitada (teto, capô, tampa); na lateral quem acerta a distância é o jogador
+#  - martelinho e lixa: em tudo, pra ferramenta encostar de verdade na lata
+const AVANCO_MAX := 0.95             # m em cima de parte deitada
+const AVANCO_LADO := 0.5             # m na lateral (martelinho e lixa)
+const OLHO_PISTOLA := 0.92           # do olho à lataria: braço (0,68) + 24 cm do bico
+const OLHO_FERRAMENTA := {"martelo": 0.6, "lixa": 0.64}
+var _avanco := 0.0                   # m, suave
+var _comp := 99.0                    # do olho (sem avançar) até a lataria
+var _deitada := false
+var _t_sem_alvo := 0.0
 # (20/12) o braço é o DO PRÓPRIO BONECO (IK); a luva+manga acima só se o esqueleto não servir
 var _ik: BracoIK
 var _ik_nos: Array = []
@@ -176,8 +180,10 @@ func fechar() -> void:
 	_gat = null
 	_tirar_ik()
 	_subir_escada(false)
-	_debruca = 0.0
-	_quer_debrucar = false
+	_avanco = 0.0
+	_comp = 99.0
+	if m.pessoa:
+		m.pessoa.avanco = Vector3.ZERO
 	_colisao(false)
 	if hud:
 		hud.visible = false
@@ -374,13 +380,26 @@ func camera(_dt: float) -> bool:
 	var olho: Vector3 = m.pessoa.lisa() + Vector3.UP * ((OLHO_AGACHADO if m.pessoa.agachado else OLHO_EM_PE)
 		+ (BracoPintor.ALTURA if escada else 0.0))
 	var plano := Vector3(-sin(m.ape_yaw), 0, -cos(m.ape_yaw))
-	_debruca = move_toward(_debruca, 1.0 if _quer_debrucar else 0.0, _dt * 2.5)
-	olho += plano * DEBRUCA_FRENTE * _debruca + Vector3.DOWN * DEBRUCA_BAIXO * _debruca
 	olho += plano * 0.1
+	_avanco = lerpf(_avanco, _avanco_quer(), 1.0 - exp(-_dt * 7.0))
+	var av := _dir() * _avanco
+	olho += av
+	m.pessoa.avanco = av                 # o corpo vai junto: ombro e mão continuam no lugar certo da tela
 	m.cam_pos = olho
 	m.cam.global_position = olho
 	m.cam.look_at(olho + _dir(), Vector3.UP)
 	return true
+
+
+## quanto avançar na linha da mira pra ferramenta ficar na distância certa (0 = fica reto)
+func _avanco_quer() -> float:
+	if _comp > 50.0:
+		return _avanco if _t_sem_alvo < 0.4 else 0.0   # passou por um vidro: não volta na hora
+	var quer: float = _comp - (OLHO_PISTOLA if ferramenta == "pistola" else float(OLHO_FERRAMENTA[ferramenta]))
+	var teto := AVANCO_MAX if _deitada else (0.0 if ferramenta == "pistola" else AVANCO_LADO)
+	if quer > teto + 0.45:
+		return 0.0                       # longe demais: tem que andar até lá
+	return clampf(quer, 0.0, teto)
 
 
 func _mirar() -> void:
@@ -395,15 +414,11 @@ func _mirar() -> void:
 	_alvo = hit["position"] if _tem_alvo else de + dir * 3.0
 	# o braço leva a pistola na direção da mira até onde alcança: o bico fica entre o olho e a lataria
 	var ate := _alvo - de
-	var braco := BRACO + DEBRUCA_BRACO * _debruca
-	_dist = maxf(ate.length() - braco, 0.05) if _tem_alvo else 99.0
-	_ponta = (_alvo - ate.normalized() * minf(_dist, ate.length())) if _tem_alvo else de + dir * braco
-	# parte deitada (normal pra cima) abaixo do olho e longe: debruça; perto ou na lateral: volta a ficar reto
-	var deitada: bool = _tem_alvo and (hit["normal"] as Vector3).y > 0.55 and _alvo.y < de.y - 0.05
-	if not deitada:
-		_quer_debrucar = false
-	elif _dist > DIST_BOA.y + 0.1:
-		_quer_debrucar = true
+	_dist = maxf(ate.length() - BRACO, 0.05) if _tem_alvo else 99.0
+	_ponta = (_alvo - ate.normalized() * minf(_dist, ate.length())) if _tem_alvo else de + dir * BRACO
+	_comp = ate.length() + _avanco if _tem_alvo else 99.0
+	_t_sem_alvo = 0.0 if _tem_alvo else _t_sem_alvo + get_process_delta_time()
+	_deitada = _tem_alvo and absf((hit["normal"] as Vector3).y) > 0.55 and _alvo.y < de.y
 	# a pistola aponta pro ponto mirado; a névoa em leque sai do bico (partículas: X = jato, Z = comprimento)
 	if _arma:
 		var alvo_arma := _alvo if _tem_alvo else de + dir * 2.0
@@ -437,12 +452,7 @@ func _animar_braco(dt: float) -> void:
 	var treme := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * 0.0009 * _aperto
 	var base := PISTOLA_TELA if ferramenta == "pistola" else PISTOLA_TELA + Vector3(0.0, 0.03, 0.04)
 	_arma.position = base + Vector3(passo * 0.6, resp + absf(passo), 0.01 * _aperto) + treme
-	if _ik and _alvo_mao:
-		# o braço do boneco tem tamanho certo: se a pistola ficou longe do ombro, ela vem pra perto (a mão nunca solta)
-		var d := _alvo_mao.global_position - _ik.ombro_global()
-		var max_d := _ik.alcance * 0.95
-		if d.length() > max_d:
-			_arma.global_position -= d.normalized() * (d.length() - max_d)
+	_ao_alcance()
 	if _manga and _pulso:
 		var cam: Camera3D = m.cam
 		var w := _pulso.global_position
@@ -454,6 +464,25 @@ func _animar_braco(dt: float) -> void:
 		_manga.global_transform = Transform3D(Basis(x, y, x.cross(y)).orthonormalized().scaled(Vector3.ONE * 0.75), w)
 
 
+## o braço do boneco tem tamanho certo: se a ferramenta ficou longe do ombro, ela vem pra perto (a mão nunca solta)
+func _ao_alcance() -> void:
+	if _ik == null or _alvo_mao == null:
+		return
+	var d := _alvo_mao.global_position - _ik.ombro_global()
+	var max_d := _ik.alcance * 0.95
+	if d.length() > max_d:
+		_arma.global_position -= d.normalized() * (d.length() - max_d)
+
+
+## como a mão pega em cada ferramenta: +Y = pra onde vão os dedos, +Z = lado do indicador, palma = −X
+const PEGADA := {
+	"pistola": Transform3D(Basis(), Vector3(-0.02, -0.045, -0.035)),   # pulso atrás e um pouco abaixo do cabo
+	# cabo em pé dentro da mão fechada, polegar pra cima
+	"martelo": Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(0.024, 0.0, 0.092)),
+	# palma empurrando o punho de trás contra a lata, dedos por cima
+	"lixa": Transform3D(Basis(Vector3(0, -0.8, 0.6), Vector3(0, 0.6, 0.8), Vector3(-1, 0, 0)), Vector3(0.0, -0.075, -0.05)),
+}
+
 ## põe o braço direito do boneco segurando o punho (IK) e o esquerdo descansando do lado. false = esqueleto não serve
 func _braco_do_boneco(punho: Node3D) -> bool:
 	var mod: Node3D = m.pessoa.modelo if m.pessoa else null
@@ -462,7 +491,7 @@ func _braco_do_boneco(punho: Node3D) -> bool:
 	_alvo_mao = Node3D.new()
 	_alvo_mao.name = "alvo_pulso"
 	punho.add_child(_alvo_mao)
-	_alvo_mao.position = Vector3(-0.02, -0.045, -0.035)   # pulso atrás e um pouco abaixo do cabo
+	_alvo_mao.transform = PEGADA[ferramenta]
 	var extras: Array[Node3D] = []
 	for p in [Vector3(0.6, -0.8, 0.1), Vector3(-0.3, -0.95, 0.12), Vector3(-0.6, -0.5, 0.4)]:
 		var n := Node3D.new()   # polo do cotovelo direito, mão esquerda e polo do cotovelo esquerdo (na câmera)
@@ -1261,6 +1290,7 @@ func _processar_ferramenta(dt: float) -> void:
 				var f := 1.0 - _golpe / 0.18
 				k = sin(f * PI)
 			_arma.rotation = Vector3(-0.35 - k * 0.9, 0.2, 0.0)
+			_ao_alcance()
 		var n := (m.visual.c.get("amassados", []) as Array).size()
 		info.text = ("Amassados: %d" % n) if n > 0 else "SEM AMASSADO! Agora é lixar e pintar."
 		barra_cob.value = 100.0 * (1.0 - minf(n / 8.0, 1.0))
@@ -1279,6 +1309,7 @@ func _processar_ferramenta(dt: float) -> void:
 			# a lixadeira treme quando liga e encosta na lataria
 			var tremor := Vector3(randf() - 0.5, randf() - 0.5, 0.0) * (0.006 if lixando else 0.0)
 			_arma.position = PISTOLA_TELA + Vector3(0.0, 0.03, 0.04) + tremor
+			_ao_alcance()
 		if _bico:
 			var pt := _bico.get_node_or_null("po") as CPUParticles3D
 			if pt:
@@ -1372,7 +1403,9 @@ func _montar_ferramenta() -> void:
 	m.cam.add_child(_arma)
 	_arma.position = PISTOLA_TELA + Vector3(0.0, 0.03, 0.04)
 	if ferramenta == "martelo":
-		_arma.add_child(Ferramenta.martelo())
+		var mt := Ferramenta.martelo()
+		_arma.add_child(mt)
+		_braco_do_boneco(mt)             # (22/12) a mão do boneco segura o cabo
 		if _som_bate == null:
 			_som_bate = AudioStreamPlayer3D.new()
 			_som_bate.stream = _som_martelo()
@@ -1382,6 +1415,7 @@ func _montar_ferramenta() -> void:
 	else:
 		var lx := Ferramenta.lixadeira_tela()
 		_arma.add_child(lx)
+		_braco_do_boneco(lx)
 		_bico = lx.get_node("ponta") as Node3D
 		if _som == null:
 			_som = AudioStreamPlayer3D.new()

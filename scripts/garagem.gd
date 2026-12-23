@@ -864,7 +864,7 @@ func _ui() -> void:
 		novo.pressed.connect(func():
 			if novo.text == "NOVO JOGO":
 				novo.text = "APAGA TUDO? APERTA DE NOVO"
-				get_tree().create_timer(3.0).timeout.connect(func():
+				get_tree().create_timer(5.0).timeout.connect(func():
 					if is_instance_valid(novo):
 						novo.text = "NOVO JOGO")
 				return
