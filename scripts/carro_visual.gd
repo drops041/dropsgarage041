@@ -380,6 +380,50 @@ func camada_lixa() -> CamadaTinta:
 	return lixa
 
 
+# ---------------------------------------------------------------- (23/12) lavagem com a WAP
+var lavada: CamadaTinta              # grade: onde a água já tirou a sujeira (só enquanto lava)
+var espuma: Espuma
+
+func camada_lavada() -> CamadaTinta:
+	if lavada == null:
+		lavada = CamadaTinta.nova(caixa_lataria())
+		_usar_lavada()
+	return lavada
+
+
+func _usar_lavada() -> void:
+	var mats: Array = [mat_pintura]
+	mats.append_array(_mats_peca.values())
+	for mt in mats:
+		var sm := mt as ShaderMaterial
+		sm.set_shader_parameter("tem_lavada", lavada != null)
+		if lavada:
+			sm.set_shader_parameter("lavada", lavada.tex)
+			sm.set_shader_parameter("lavada_min", lavada.origem)
+			sm.set_shader_parameter("lavada_tam", lavada.tam)
+
+
+func descartar_lavada() -> void:
+	lavada = null
+	_usar_lavada()
+
+
+## a espuma no carro (cria na primeira vez; precisa da colisão da PinturaMao montada)
+func espuma_no_carro(mascara: int) -> Espuma:
+	if espuma == null or not is_instance_valid(espuma):
+		espuma = Espuma.new()
+		espuma.name = "Espuma"
+		corpo.add_child(espuma)
+		espuma.preparar(self, mascara)
+	return espuma
+
+
+func tirar_espuma(tempo := 1.2) -> void:
+	if espuma != null and is_instance_valid(espuma):
+		espuma.sumir(tempo)
+	espuma = null
+
+
 func _carregar_lixa() -> void:
 	lixa = CamadaTinta.carregar(str(d["id"]) + "_lixa")
 	polir = CamadaTinta.carregar(str(d["id"]) + "_polir") if not bool(c.get("polido", false)) else null

@@ -91,6 +91,24 @@ func _ready() -> void:
 						lx.pintar(p, Color.WHITE, 1.2, 0.09)
 		lx.enviar()
 		visual._usar_reforma()
+	if OS.has_environment("DROPS_ESPUMA"):     # (23/12) carro na espuma da WAP; valor = até que fração do comprimento
+		for mm in Espuma.malhas(visual, []):
+			var b := StaticBody3D.new()
+			b.collision_layer = 1 << 19
+			var cs := CollisionShape3D.new()
+			cs.shape = mm.mesh.create_trimesh_shape()
+			(cs.shape as ConcavePolygonShape3D).backface_collision = true
+			b.add_child(cs)
+			mm.add_child(b)
+		(func():
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			var es := visual.espuma_no_carro(1 << 19)
+			var ca := visual.caixa_lataria()
+			for i in es.pos.size():
+				var k := (ca.end.z - es.pos[i].z) / ca.size.z
+				es.por(i, clampf((float(OS.get_environment("DROPS_ESPUMA")) - k) * 14.0, 0.0, 1.0))
+			print("espuma: ", es.pos.size(), " pontos")).call_deferred()
 	_cfg = cfg
 	if OS.has_environment("DROPS_SEM_VIDRO"):   # esconde os vidros (pra ver o que tem atrás)
 		for mi in visual.find_children("*", "MeshInstance3D", true, false):

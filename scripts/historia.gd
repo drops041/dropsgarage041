@@ -56,7 +56,9 @@ func _ready() -> void:
 	clandestina.m = m
 	add_child(clandestina)
 	if Dados.historia.get("clandestina_marcada", false):
-		clandestina.ativar.call_deferred()
+		(func():
+			clandestina.ativar()
+			m.marcar_gps(m.mapa.no_chao(clandestina.ponto_largada(), 0.0))).call_deferred()
 	_atualizar_mundo()
 	_repor_parado.call_deferred()
 
@@ -556,8 +558,19 @@ func _aceitar(p: Dictionary = {}) -> void:
 		m._criar_carro(_vaga_na_rua(), _giro_pro_portao())
 	var no_elev: bool = parado != null and m.oficina and Vector2(m.oficina.local(meu_pos).x - Oficina.ELEV.x, m.oficina.local(meu_pos).z - Oficina.ELEV.z).length() < 3.2
 	m.toast("+" + Dados.reais(p["pago"]) + "  ·  O carro do cliente tá na rua, em frente ao portão."
-		+ (" Tira o seu do elevador antes!" if no_elev else " Leva ele pra dentro da oficina!"), 5.0)
+		+ (" Tira o seu do elevador antes!" if no_elev else (" O seu tá em cima do quadrado: tira ele antes!" if _seu_no_quadrado(meu_pos) else " Leva ele pro quadrado da FUNILARIA!")), 5.0)
 	_atualizar_mundo()
+
+
+## o seu carro ficou em cima da funilaria ou do polimento?
+func _seu_no_quadrado(p: Vector3) -> bool:
+	if parado == null or m.oficina == null:
+		return false
+	for k in Oficina.AREAS:
+		var d: Vector3 = m.oficina.local(p) - (Oficina.AREAS[k][0] as Vector3)
+		if absf(d.x) < 2.2 and absf(d.z) < 4.2:
+			return true
+	return false
 
 
 func _entregar() -> void:

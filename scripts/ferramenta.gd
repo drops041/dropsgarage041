@@ -127,6 +127,8 @@ static func criar(nome: String, cor := Color.WHITE, esquerda := false) -> Node3D
 			_cil(f, 0.007, 0.25, Vector3(-0.01, -0.33, 0.0), Vector3.UP, preto)   # fio
 			var pt := Node3D.new(); pt.position = Vector3(0.085, 0.0, 0.0); f.add_child(pt)
 			_particulas(pt, "po", cor)
+		"wap":
+			f.add_child(Wap.lanca())
 		"martelo":
 			# (19/12) martelinho de funileiro na mão do boneco: cabo pra frente (+Y) e cabeça em cima
 			var m2 := martelo()

@@ -77,7 +77,7 @@ func _ready() -> void:
 	placar.add_theme_font_size_override("font_size", 26)
 	placar.add_theme_color_override("font_outline_color", Color.BLACK)
 	placar.add_theme_constant_override("outline_size", 8)
-	placar.position = Vector2(260, 90)
+	placar.position = Vector2(260, 112)   # embaixo do nível e do dinheiro
 	camada.add_child(placar)
 	conta = Label.new()
 	conta.add_theme_font_size_override("font_size", 120)
@@ -145,6 +145,31 @@ func ativar() -> void:
 	_feixe.visible = true
 	_feixe.global_position = m.mapa.no_chao(ponto_largada(), 0.0) + Vector3.UP * 20.0
 	_por_rival_parado()
+
+
+## (23/12) tira a corrida do mapa DE VERDADE: ponto, rival, aviso na tela, GPS e a marcação salva. Antes a marcação
+## salva ficava ligada depois de ganhar: voltando da garagem ou reabrindo o jogo, a próxima corrida se marcava sozinha
+func desmarcar() -> void:
+	ativa = false
+	_feixe.visible = false
+	_seta.visible = false
+	placar.text = ""
+	if rival:
+		rival.queue_free()
+		rival = null
+	if gps_aqui():
+		m.marcar_gps(null)
+	Dados.historia["clandestina_marcada"] = false
+	Dados.salvar()
+
+
+## o GPS está apontando pra largada?
+func gps_aqui() -> bool:
+	if m.gps == null:
+		return false
+	var g: Vector3 = m.gps
+	var l := ponto_largada()
+	return Vector2(g.x - l.x, g.z - l.z).length() < 30.0
 
 
 func _por_rival_parado() -> void:
@@ -231,7 +256,8 @@ func _process(dt: float) -> void:
 			_seta.look_at(_seta.global_position + dir, Vector3.UP)
 			_seta.rotate_object_local(Vector3.RIGHT, -PI / 2.0)   # ponta pra frente (pro alvo)
 			_seta.rotate_object_local(Vector3.UP, PI / 2.0)       # e em pé: o triângulo fica de lado
-		placar.text = "CLANDESTINA · Av. Juscelino · %d m" % int(dir.length()) if dir.length() > 15.0 else ""
+		# (23/12) o aviso só aparece dirigindo e com o GPS apontando pra corrida (antes ficava até a pé na oficina)
+		placar.text = "CLANDESTINA · Av. Juscelino · %d m" % int(dir.length()) if dir.length() > 15.0 and not m.pe and gps_aqui() else ""
 	if not correndo:
 		return
 	if contagem > 0.0:
@@ -268,15 +294,9 @@ func _terminar(ganhou: bool) -> void:
 		Dados.ganhar(int(dr[3]))
 		Dados.historia["clandestina"] = indice() + 1
 		Dados.ganhar_xp(50, "clandestina")
-		Dados.salvar()
-		ativa = false
-		_feixe.visible = false
-		_seta.visible = false
-		if rival:
-			rival.queue_free()
-			rival = null
+		desmarcar()
 		var prox := "" if indice() >= Dados.CLANDESTINAS.size() else "\n\nA próxima clandestina já tá no PC da oficina. Mas o próximo rival é brabo: prepara esse motor antes!"
 		m.historia._falar("Ganhou de " + str(dr[0]) + " em %.1f s!\n+%s  ·  +50 XP" % [t, Dados.reais(int(dr[3]))] + prox, [["BORA!", func(): pass]], "CLANDESTINA")
 	else:
 		m.historia._falar(str(dr[0]) + " chegou primeiro. Não foi dessa vez!\nDá pra tentar de novo quantas vezes quiser. Se o carro tá perdendo no fim, prepara o motor no PC da oficina.",
-			[["TENTAR DE NOVO", largar], ["DEPOIS", func(): _por_rival_parado(); _feixe.visible = true, false]], "CLANDESTINA")
+			[["TENTAR DE NOVO", largar], ["DEPOIS", func(): desmarcar(); m.toast("Quando quiser a revanche, marca de novo no PC da oficina", 3.0), false]], "CLANDESTINA")

@@ -23,6 +23,22 @@ SIMULADOR DE PINTURA (18/12) — etapa 1: PISTOLA NA MÃO
   testes/teste_pintura.tscn (DROPS_FOTO=/tmp/p_%s.png, --fixed-fps 30). No jogo: DROPS_TESTE=pintura.
 - Próximas etapas: lavar e lixar na mão, massa e primer, fita crepe, verniz e polimento.
 
+ÁREAS DA OFICINA, INSTANTÂNEO E WAP (23/12 noite)
+- Três áreas pintadas/marcadas: FUNILARIA (corredor, do lado da bancada: martelinho e lixadeira em cima dela), CABINE
+  (lavagem com a WAP e pintura) e POLIMENTO (salão, embaixo da bolinha e do triângulo: politriz na parede do fundo).
+  Cada serviço só acontece com o carro na área dele (Oficina.AREAS / AREA_DE / area_certa). As faixas amarelas e a
+  barrinha preta do chão saíram dos modelos (ferramentas/tirar_faixas.py). O jogo começa com o carro atrás do quadrado
+  do polimento, com saída reta.
+- NA MÃO ou INSTANTÂNEO: E no carro com a ferramenta na mão abre a escolha (teclas 1 e 2); no menu M também tem os dois.
+  O instantâneo é uma ceninha de 5 s (scripts/servico_rapido.gd): ele trabalha em volta do carro, a mão segue a
+  ferramenta encostada na lataria (IK) e o serviço aparece da frente pra trás. NA MÃO dá mais XP.
+- WAP (scripts/wap.gd, espuma.gd, espuma.gdshader, mangueira.gd): botão esquerdo = jato; R ou botão direito troca
+  ESPUMA/ÁGUA. A espuma gruda no carro inteiro (lataria, vidro, roda) e a água tira a espuma e a sujeira só onde passa.
+  Sem espuma antes, a água limpa mal.
+- Clandestina: ganhou (ou perdeu e escolheu DEPOIS), some tudo: aviso, ponto, rival, GPS e a marcação salva.
+- Teste das áreas e dos serviços: DROPS_TESTE=areas (--fixed-fps 30; DROPS_FOTO=/tmp/x/%s.png tira as fotos).
+  DROPS_TESTE=19 confere se sobrou alguma coisa da corrida na tela.
+
 LOJA DE 3 ANDARES, PERSONAGEM E SOM (23/12)
 - Drafael Motors: 3 andares por preço (térreo até R$ 40 mil, 2º de 40 a 100 mil, 3º acima de 100 mil), escadas, nenhum
   carro do lado de fora (o pátio é só vaga). O térreo carrega primeiro, já de longe (320 m), vários carros de cada vez;

@@ -1,20 +1,23 @@
 class_name PostoFerramentas
 extends Node3D
-## (23/12) FERRAMENTAS NO LUGAR DELAS (pedido do dono): a pistola fica pendurada num canto da cabine e a lixadeira e o
-## martelinho no outro. A pessoa vai lá, aperta E pra pegar, leva até o carro e aperta E pra trabalhar. Terminou (ESC),
+## (23/12) FERRAMENTAS NO LUGAR DELAS (pedido do dono): a pistola fica pendurada na cabine, a lixadeira e o martelinho em
+## cima da bancada da FUNILARIA (corredor) e a politriz na parede do POLIMENTO (salão). A pessoa vai lá, aperta E pra pegar, leva até o carro e aperta E pra trabalhar. Terminou (ESC),
 ## a ferramenta continua na mão; é só guardar no painel. Entrou no carro ou saiu da oficina: volta sozinha pro lugar.
 
 const PINTURA := Vector3(-0.83, 0.0, 13.72)       # parede da frente da cabine, canto do vão
-const FUNILARIA := Vector3(-5.03, 0.0, 21.92)     # parede do fundo da lateral, no outro canto
+const BANCADA := Vector3(4.0, 0.935, 5.5)         # (23/12) em cima da bancada vermelha do corredor
+const POLIR := Vector3(5.5, 0.0, 28.36)           # (23/12) parede preta do fundo, do lado da logo
 const DIST := 1.35                                # quão perto do painel
 const DIST_CARRO := 1.7                           # quão perto da lataria pra começar a trabalhar
-const NOMES := {"pistola": "PISTOLA", "lixa": "LIXADEIRA", "martelo": "MARTELINHO", "politriz": "POLITRIZ"}
-const TRABALHO := {"pistola": "PINTAR", "lixa": "LIXAR", "martelo": "DESAMASSAR", "politriz": "POLIR"}
-const NA_MAO := {"pistola": "pistola", "lixa": "lixadeira", "martelo": "martelo", "politriz": "politriz"}   # modelo que o boneco segura
+const WAP := Vector3(-4.55, 0.0, 21.95)            # (23/12) lavadora no canto do fundo da cabine
+const NOMES := {"wap": "WAP", "pistola": "PISTOLA", "lixa": "LIXADEIRA", "martelo": "MARTELINHO", "politriz": "POLITRIZ"}
+const TRABALHO := {"wap": "LAVAR", "pistola": "PINTAR", "lixa": "LIXAR", "martelo": "DESAMASSAR", "politriz": "POLIR"}
+const NA_MAO := {"wap": "wap", "pistola": "pistola", "lixa": "lixadeira", "martelo": "martelo", "politriz": "politriz"}   # modelo que o boneco segura
 
 var of: Oficina
 var m: Node
 var na_mao := ""                                  # "" | "pistola" | "politriz" | "lixa" | "martelo"
+var saida_wap: Node3D                             # onde a mangueira da WAP começa
 var _pecas := {}                                  # ferramenta pendurada: nome -> Node3D
 var _corpos: Array[StaticBody3D] = []
 var _segurando := ""                              # o que está no modelo da mão agora
@@ -37,40 +40,76 @@ func _ready() -> void:
 	pist.scale = Vector3.ONE * 1.25               # um tiquinho maior: dá pra ver de longe
 	gancho.add_child(pist)
 	_pecas["pistola"] = gancho
-	# (23/12) politriz do lado da pistola: pintou, dá o brilho (boina virada pra quem olha)
-	var pz := Node3D.new()
-	pz.position = Vector3(0.17, 1.5, 0.03)
-	pin.add_child(pz)
-	var pl := Ferramenta.politriz_tela()
-	pl.rotation.x = PI / 2.0                      # boina pra frente, motor pra cima
-	pl.position = Vector3(0.0, 0.0, 0.05)
-	pl.scale = Vector3.ONE * 1.1
-	pz.add_child(pl)
-	_pecas["politriz"] = pz
 	# latas de tinta em cima do armário e o copo de mistura
 	var cores := [Color("b5121b"), Color("1f6fd1"), Color("f4f4f1"), Color("ffd400")]
 	for i in 4:
 		_lata(pin, Vector3(-0.24 + i * 0.16, 0.985, 0.13), cores[i])
-	var fun := _painel(FUNILARIA, PI / 2.0, "FUNILARIA")
+	# (23/12) LAVAGEM: a WAP no canto do fundo da cabine, com a lança encaixada do lado
+	var wa := Wap.maquina()
+	wa.position = WAP
+	wa.rotation.y = PI * 0.78                     # virada pro carro
+	add_child(wa)
+	_pecas["wap"] = wa.get_node("lanca") as Node3D
+	saida_wap = wa.get_node("saida") as Node3D
+	var cw := StaticBody3D.new()
+	var fw := CollisionShape3D.new()
+	var bw := BoxShape3D.new()
+	bw.size = Vector3(0.5, 1.0, 0.45)
+	fw.shape = bw
+	fw.position.y = 0.5
+	cw.add_child(fw)
+	wa.add_child(cw)
+	# (23/12) POLIMENTO: politriz pendurada na parede preta do fundo, perto do quadrado (boina virada pra quem olha)
+	var pol := _painel(POLIR, PI, "POLIMENTO")
+	var pz := Node3D.new()
+	pz.position = Vector3(0.0, 1.5, 0.03)
+	pol.add_child(pz)
+	var pl := Ferramenta.politriz_tela()
+	pl.rotation.x = PI / 2.0                      # boina pra frente, motor pra cima
+	pl.position = Vector3(0.0, 0.0, 0.05)
+	pl.scale = Vector3.ONE * 1.25
+	pz.add_child(pl)
+	_pecas["politriz"] = pz
+	for i in 3:                                   # potes de massa e boinas de reserva no armário
+		_lata(pol, Vector3(-0.2 + i * 0.14, 0.985, 0.13), [Color("f4f4f1"), Color("ffd400"), Color("1f6fd1")][i])
+	# (23/12) FUNILARIA: martelinho e lixadeira em cima da bancada vermelha do corredor, num tapete de borracha
+	var ban := Node3D.new()
+	ban.name = "bancada_funilaria"
+	ban.position = BANCADA
+	add_child(ban)
+	_caixa(ban, Vector3(0.52, 0.012, 1.15), Vector3(0, 0.006, 0), _mat(Color(0.05, 0.05, 0.055), 0.0, 0.95))
+	for s in [-1.0, 1.0]:
+		_caixa(ban, Vector3(0.52, 0.0125, 0.03), Vector3(0, 0.0065, s * 0.56), _mat(Oficina.AMARELO, 0.0, 0.6))
 	var lx := Node3D.new()
-	lx.position = Vector3(0.17, 1.075, 0.15)
-	fun.add_child(lx)
+	lx.position = Vector3(0.0, 0.012, 0.28)
+	ban.add_child(lx)
 	var lm := Ferramenta.lixadeira_tela()
-	lm.rotation.x = PI                            # disco pra baixo, apoiada no armário
-	lm.position.y = 0.045
+	lm.rotation.x = PI                            # disco pra baixo, apoiada no tapete
+	lm.position.y = 0.155
 	lm.scale = Vector3.ONE * 1.15
 	lx.add_child(lm)
 	_pecas["lixa"] = lx
 	var mt := Node3D.new()
-	mt.position = Vector3(-0.17, 1.44, 0.06)
-	fun.add_child(mt)
+	mt.position = Vector3(0.0, 0.012, -0.28)
+	ban.add_child(mt)
 	var mm := Ferramenta.martelo()
-	mm.scale = Vector3.ONE * 1.15
+	mm.scale = Vector3.ONE * 1.25
+	mm.rotation = Vector3(0.0, 0.0, PI / 2.0)     # deitado, cabo atravessado na bancada
+	mm.position = Vector3(0.16, 0.03, 0.0)
 	mt.add_child(mm)
 	_pecas["martelo"] = mt
-	# folhas de lixa empilhadas
-	for i in 3:
-		_caixa(fun, Vector3(0.13, 0.006, 0.17), Vector3(-0.17, 0.985 + i * 0.007, 0.13), _mat(Color(0.72, 0.5, 0.28).darkened(i * 0.12), 0.0, 1.0), i * 0.12)
+	for i in 3:                                   # folhas de lixa empilhadas
+		_caixa(ban, Vector3(0.13, 0.006, 0.17), Vector3(-0.14, 0.016 + i * 0.007, 0.0), _mat(Color(0.72, 0.5, 0.28).darkened(i * 0.12), 0.0, 1.0), i * 0.12)
+	for par in [["LIXADEIRA", 0.28], ["MARTELINHO", -0.28]]:
+		var l := Label3D.new()
+		l.text = par[0]
+		l.font = load("res://fontes/Rajdhani-Bold.ttf")
+		l.font_size = 64
+		l.pixel_size = 0.0013
+		l.modulate = Oficina.AMARELO
+		l.outline_size = 0
+		l.transform = Transform3D(Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)), Vector3(-0.205, 0.0135, float(par[1])))
+		ban.add_child(l)
 	for t in find_children("*", "GeometryInstance3D", true, false):
 		(t as GeometryInstance3D).visibility_range_end = 40.0
 
@@ -190,11 +229,13 @@ func dist_carro() -> float:
 ## painel mais perto: qual ferramenta a pessoa quer (a da mão pra guardar, ou a que ela está olhando)
 func _no_painel(l: Vector3) -> String:
 	if l.x < -0.3 and Vector2(l.x - PINTURA.x, l.z - PINTURA.z).length() < DIST:   # (de fora é a botoeira do elevador)
-		return na_mao if na_mao in ["pistola", "politriz"] else _olhando(["pistola", "politriz"])
-	if Vector2(l.x - FUNILARIA.x, l.z - FUNILARIA.z).length() < DIST:
-		if na_mao in ["lixa", "martelo"]:
-			return na_mao
-		return _olhando(["lixa", "martelo"])
+		return "pistola"
+	if Vector2(l.x - WAP.x, l.z - WAP.z).length() < DIST:
+		return "wap"
+	if Vector2(l.x - POLIR.x, l.z - POLIR.z).length() < DIST:
+		return "politriz"
+	if Vector2(l.x - BANCADA.x, l.z - BANCADA.z).length() < DIST + 0.15:
+		return _olhando(["lixa", "martelo"])      # com uma na mão, dá pra trocar direto pela outra
 	return ""
 
 
@@ -205,8 +246,8 @@ func _olhando(nomes: Array) -> String:
 	var menor := INF
 	for n in nomes:
 		var a := cam.global_position.direction_to((_pecas[n] as Node3D).global_position).angle_to(-cam.global_basis.z)
-		if n in ["pistola", "politriz"] and (n == "politriz") == (m.visual != null and m.visual.precisa_polir()):
-			a -= 0.1                              # na dúvida, a que serve agora: tinta nova sem polir = politriz
+		if na_mao == "" and m.visual != null and (n == "martelo") == not (m.visual.c.get("amassados", []) as Array).is_empty():
+			a -= 0.03                             # na dúvida, a que serve agora: tem amassado = martelinho
 		if a < menor:
 			menor = a
 			melhor = n
@@ -231,10 +272,10 @@ func e_minha(a: String) -> bool:
 
 
 func fazer(a: String) -> void:
-	if m.pessoa.ocupado():
+	if m.pessoa.ocupado() or a == "":
 		return
 	if a in TRABALHO.values():
-		of.mao.abrir(na_mao)
+		of.rapido.perguntar(na_mao)           # (23/12) NA MÃO ou INSTANTÂNEO
 		return
 	var q := str(NOMES.find_key(a.get_slice(" ", 1)))
 	if a.begins_with("GUARDAR"):

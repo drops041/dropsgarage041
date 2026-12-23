@@ -135,10 +135,15 @@ func abrir(qual := "pistola") -> void:
 	ativo = true
 	_cobrou = false
 	_desfazer.clear()
-	camada = m.visual.camada_tinta()
-	camada.mudou = false
+	if ferramenta != "wap":
+		camada = m.visual.camada_tinta()
+		camada.mudou = false
+	else:
+		camada = null
+		jato = "espuma"
+		_lavou = false
 	lixa_c = m.visual.camada_lixa() if ferramenta == "lixa" else (m.visual.camada_polir() if ferramenta == "politriz" else null)
-	if ferramenta == "politriz" and camada.vazia():
+	if ferramenta == "politriz" and camada != null and camada.vazia():
 		camada = null
 		m.visual.descartar_camada()     # só olhando: não deixa uma grade vazia contando como tinta nova
 	if lixa_c:
@@ -152,7 +157,7 @@ func abrir(qual := "pistola") -> void:
 	m.pessoa.segurar("")
 	m.pessoa.corpo_visivel(false)       # primeira pessoa: o corpo some (a sombra fica)
 	var t0 := Time.get_ticks_msec()
-	_colisao(true)
+	_colisao(true, ferramenta == "wap")
 	if OS.has_environment("DROPS_TESTE"):
 		print("pintura: colisao em ", Time.get_ticks_msec() - t0, " ms")
 	_carregar_cores()
@@ -164,7 +169,10 @@ func abrir(qual := "pistola") -> void:
 	m.stick.visible = false
 	m.partes_box.visible = false
 	_medir = false
-	_preparar_amostras.call_deferred()
+	if ferramenta == "wap":
+		_preparar_espuma.call_deferred()
+	else:
+		_preparar_amostras.call_deferred()
 	_textos_ferramenta()
 	_t_ajuda = 9.0                      # as teclas aparecem um pouco e somem (H mostra de novo)
 	if ferramenta == "pistola":
@@ -240,7 +248,7 @@ func _terminar() -> void:
 		var polir_depois: bool = of.tinta_fresca()
 		m.cfg = Dados.cfg()
 		m.visual.atualizar(m.cfg)
-		m.toast("PINTURA COMPLETA! Pra ficar lisa, passa a POLITRIZ (canto da pintura)" if polir_depois else "PINTURA COMPLETA, LISINHA! Nem precisa polir", 4.0)
+		m.toast("PINTURA COMPLETA! Pra ficar lisa, leva pro quadrado do POLIMENTO" if polir_depois else "PINTURA COMPLETA, LISINHA! Nem precisa polir", 4.0)
 		Dados.ganhar_xp(60, "pintou na mão")
 	elif camada.vazia():
 		m.visual.descartar_camada()
@@ -292,14 +300,18 @@ func _cor_unica() -> Color:
 # ---------------------------------------------------------------- colisão fina da lataria (só enquanto pinta)
 static var _formas := {}   # malha -> ConcavePolygonShape3D (calcular de novo é lento em carro pesado)
 
-func _colisao(sim: bool) -> void:
+## 'inteiro' = com vidro, plástico e rodas (a WAP molha tudo, não só a lataria)
+func _colisao(sim: bool, inteiro := false) -> void:
 	for b in _corpos:
 		if is_instance_valid(b):
 			b.queue_free()
 	_corpos.clear()
 	if not sim:
 		return
-	for mm in m.visual.malhas_pintadas():
+	var alvos: Array[MeshInstance3D] = m.visual.malhas_pintadas()
+	if inteiro:
+		alvos = Espuma.malhas(m.visual, m.rodas_vis if "rodas_vis" in m else [])
+	for mm in alvos:
 		if mm.mesh == null:
 			continue
 		var forma: Shape3D = _formas.get(mm.mesh)
@@ -481,6 +493,9 @@ func _process(dt: float) -> void:
 		_caixa_info.reset_size()
 	_mirar()
 	_animar_braco(dt)
+	if ferramenta == "wap":
+		_processar_wap(dt)
+		return
 	if ferramenta != "pistola":
 		_processar_ferramenta(dt)
 		return
@@ -539,6 +554,8 @@ func camera(_dt: float) -> bool:
 
 ## quanto avançar na linha da mira pra ferramenta ficar na distância certa (0 = fica reto)
 func _avanco_quer() -> float:
+	if ferramenta == "wap":
+		return 0.0                       # a água alcança de longe: não precisa debruçar
 	if _comp > 50.0:
 		return _avanco if _t_sem_alvo < 0.4 else 0.0   # passou por um vidro: não volta na hora
 	var quer: float = _comp - (OLHO_PISTOLA if ferramenta == "pistola" else float(OLHO_FERRAMENTA[ferramenta]))
@@ -629,6 +646,7 @@ const PEGADA := {
 	"lixa": Transform3D(Basis(Vector3(0, -0.8, 0.6), Vector3(0, 0.6, 0.8), Vector3(-1, 0, 0)), Vector3(0.0, -0.075, -0.05)),
 	# (23/12) politriz: a mão fecha no punho de trás do motor
 	"politriz": Transform3D(Basis(Vector3(0, -0.8, 0.6), Vector3(0, 0.6, 0.8), Vector3(-1, 0, 0)), Vector3(0.0, -0.13, -0.05)),
+	"wap": Transform3D(Basis(), Vector3(-0.02, -0.045, -0.035)),      # punho igual ao da pistola
 }
 
 ## põe o braço direito do boneco segurando o punho (IK) e o esquerdo descansando do lado. false = esqueleto não serve
@@ -724,6 +742,9 @@ static func borrifar(esp: PhysicsDirectSpaceState3D, visual: CarroVisual, camada
 ## pistola de pintura na frente da câmera (como em jogo de primeira pessoa) + névoa em leque + som do ar
 func _montar_pistola() -> void:
 	_tirar_ik()
+	if ferramenta == "wap":
+		_montar_wap()
+		return
 	if ferramenta != "pistola":
 		_montar_ferramenta()
 		return
@@ -947,7 +968,10 @@ func _input(e: InputEvent) -> void:
 			and ferramenta == "martelo" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		bater()
 		get_viewport().set_input_as_handled()
-	elif e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_T and ferramenta != "martelo":
+	elif e is InputEventMouseButton and e.pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT and ferramenta == "wap":
+		trocar_jato()
+		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_T and not ferramenta in ["martelo", "wap"]:
 		_mostrar_falta(not _ver_falta)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_H:
@@ -962,6 +986,10 @@ func _input(e: InputEvent) -> void:
 				fechar()
 				of.abrir_pintura("funilaria")
 				get_viewport().set_input_as_handled()
+			KEY_R:
+				if ferramenta == "wap":
+					trocar_jato()
+					get_viewport().set_input_as_handled()
 			KEY_ESCAPE:
 				fechar()
 				get_viewport().set_input_as_handled()
@@ -1367,6 +1395,9 @@ func _textos_ferramenta() -> void:
 	if _tit == null:
 		return
 	match ferramenta:
+		"wap":
+			_tit.text = "LAVAGEM  ·  jato: " + ("ESPUMA" if jato == "espuma" else "ÁGUA") + "  ·  H: teclas"
+			_ajuda.text = "Mouse: mirar · Segura o botão esquerdo: jato\nR ou botão direito: troca ESPUMA / ÁGUA · Q: agachar\nESPAÇO: puxar o banco · WASD: andar · ESC: terminar"
 		"martelo":
 			_tit.text = "MARTELINHO  ·  H: teclas"
 			_ajuda.text = "Mouse: mirar no contorno amarelo · Clique: bater\nQ: agachar · ESPAÇO: puxar o banco · WASD: andar · M: serviços · ESC: terminar"
@@ -1557,7 +1588,185 @@ func _medir_lixa() -> void:
 	_achar_falta(faltam)
 
 
+# ================================================================ (23/12) LAVAGEM: WAP com espuma e água
+var jato := "espuma"                 # "espuma" | "agua"
+var espuma: Espuma
+var _lavou := false
+var _respingo: CPUParticles3D
+var _flocos: CPUParticles3D
+var _bico_wap: Node3D
+var _mang: Mangueira
+
+const WAP_ALCANCE := 3.2
+const WAP_RAIOS := 7
+
+func _preparar_espuma() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not ativo or ferramenta != "wap" or m.visual == null:
+		return
+	var t0 := Time.get_ticks_msec()
+	espuma = m.visual.espuma_no_carro(COLISAO)
+	m.visual.camada_lavada()
+	if OS.has_environment("DROPS_TESTE"):
+		print("wap: ", espuma.pos.size(), " pontos em ", Time.get_ticks_msec() - t0, " ms")
+	_medir = true
+
+
+func trocar_jato() -> void:
+	jato = "agua" if jato == "espuma" else "espuma"
+	_som.stop()
+	_som.stream = Wap.som(jato)
+	Wap.ajustar_jato(_jato, jato == "agua")
+	_textos_ferramenta()
+	_caixa_info.reset_size()
+	m.toast("ÁGUA" if jato == "agua" else "ESPUMA", 0.9)
+
+
+func _processar_wap(dt: float) -> void:
+	var perto := _tem_alvo and _alvo.distance_to((m.cam as Camera3D).global_position) < WAP_ALCANCE + BRACO
+	var quer := (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or teste_spray) and _medir and not _lavou
+	_soltar_spray(quer)
+	if _arma:
+		_arma.position += Vector3(randf() - 0.5, randf() - 0.5, 0.6) * (0.004 if quer else 0.0)    # tranco da pressão
+	var sai: Vector3 = _bico_wap.global_position if _bico_wap else _ponta
+	if _jato:
+		var ax := (_alvo - sai).normalized()
+		var lado := ax.cross(Vector3.UP).normalized()
+		_jato.global_transform = Transform3D(Basis(ax, lado.cross(ax).normalized(), lado), sai)
+	var bateu := false
+	var saiu := 0.0
+	if quer and espuma:
+		var ax := (_alvo - sai).normalized()
+		var l := ax.cross(Vector3.UP).normalized()
+		var c := l.cross(ax).normalized()
+		var q := PhysicsRayQueryParameters3D.new()
+		q.collision_mask = COLISAO
+		q.from = sai
+		var inv: Transform3D = (m.visual.corpo as Node3D).global_transform.affine_inverse()
+		var esp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
+		for i in WAP_RAIOS:
+			var a := _rng.randf() * TAU
+			var r := sqrt(_rng.randf())
+			# espuma: cone cheio; água: leque deitado, como o bico de verdade
+			var desvio := (l * cos(a) + c * sin(a)) * r * 0.2 if jato == "espuma" else l * (_rng.randf() - 0.5) * 0.62 + c * (_rng.randf() - 0.5) * 0.1
+			q.to = sai + (ax + desvio).normalized() * WAP_ALCANCE
+			var hit := esp.intersect_ray(q)
+			if hit.is_empty():
+				continue
+			bateu = true
+			var p: Vector3 = inv * (hit["position"] as Vector3)
+			if jato == "espuma":
+				espuma.jogar(p, 0.2, dt * 26.0 / WAP_RAIOS)
+			else:
+				saiu += espuma.enxaguar(p, 0.19, dt * 30.0 / WAP_RAIOS, m.visual.lavada)
+			if i == 0 and _respingo:
+				var n: Vector3 = hit["normal"]
+				if n.dot(ax) > 0.0: n = -n
+				var b := Basis(n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized(), n, Vector3.ZERO)
+				b.z = b.x.cross(b.y)
+				_respingo.global_transform = Transform3D(b, hit["position"])
+				_flocos.global_transform = Transform3D(b, hit["position"])
+	if _respingo:
+		_respingo.emitting = quer and bateu and jato == "agua"
+		_flocos.emitting = quer and bateu and (saiu > 0.02 or jato == "espuma" and randf() < 0.5)
+	_som_ar(dt)
+	_t_tex += dt
+	if _t_tex > 1.0 / 12.0 and m.visual.lavada:
+		_t_tex = 0.0
+		m.visual.lavada.enviar()
+	var pe := espuma.pct_espuma() if espuma else 0.0
+	var pa := espuma.pct_agua() if espuma else 0.0
+	if jato == "espuma" and pe >= WAP_META and _medir:
+		trocar_jato()
+		m.toast("CARRO TODO NA ESPUMA! Agora joga ÁGUA", 2.4)
+	if not _medir:
+		info.text = "Enchendo o reservatório..."
+		barra_cob.value = 0.0
+	elif _lavou:
+		info.text = "LIMPINHO! ESC pra terminar"
+		barra_cob.value = 100.0
+	elif jato == "espuma":
+		info.text = "Espuma %d%%" % mini(100, int(pe / WAP_META * 100.0))
+		barra_cob.value = pe / WAP_META * 100.0
+	else:
+		info.text = "Enxágue %d%%" % mini(100, int(pa / WAP_META * 100.0)) + ("  ·  sem espuma a água limpa mal (R)" if pe < 0.2 else "")
+		barra_cob.value = pa / WAP_META * 100.0
+	if pa >= WAP_META and not _lavou:
+		_lavou = true
+		_soltar_spray(false)
+		of.lavou_tudo()
+	var cor_m := Color(0.3, 1, 0.4) if perto else Color(1, 1, 1, 0.5)
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(cor_m.r, cor_m.g, cor_m.b, 0.25)
+	s.border_color = cor_m
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(9)
+	mira.add_theme_stylebox_override("panel", s)
+	mira_txt.text = ""
+
+const WAP_META := 0.86               # dos pontos do carro inteiro (o resto é canto que a mira não alcança)
+
+
+func _montar_wap() -> void:
+	if _arma:
+		_arma.queue_free()
+	_arma = Node3D.new()
+	_arma.name = "wap_tela"
+	m.cam.add_child(_arma)
+	_arma.position = PISTOLA_TELA
+	_arma.scale = Vector3.ONE * 0.75
+	var l := Wap.lanca()
+	_arma.add_child(l)
+	_bico_wap = l.get_node("bico") as Node3D
+	_braco_do_boneco(l.get_node("punho") as Node3D)
+	if of.posto and of.posto.saida_wap:
+		_mang = Mangueira.criar(self, of.posto.saida_wap, l.get_node("punho") as Node3D, m.pessoa.global_position.y)
+	for mi in _arma.find_children("*", "GeometryInstance3D", true, false):
+		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _jato:
+		_jato.get_parent().queue_free()
+	var sup := Node3D.new()
+	sup.top_level = true
+	add_child(sup)
+	_jato = _nevoa(sup)
+	Wap.ajustar_jato(_jato, false)
+	if _respingo == null:
+		_respingo = Wap.gotas(sup, false)
+		_flocos = Wap.gotas(sup, true)
+	if _som == null:
+		_som = AudioStreamPlayer3D.new()
+		_som.unit_size = 4.0
+		_som.volume_db = -60.0
+		add_child(_som)
+	_som.pitch_scale = 1.0
+	_som.stream = Wap.som("espuma")
+
+
+## guardou a lança: a névoa volta a ser a da pistola, e a espuma que sobrou escorre sozinha
+func _desmontar_wap() -> void:
+	if _jato:
+		_jato.get_parent().queue_free()
+	_jato = null
+	_respingo = null
+	_flocos = null
+	_bico_wap = null
+	if _mang and is_instance_valid(_mang):
+		_mang.queue_free()
+	_mang = null
+	if m.visual:
+		if _lavou:
+			m.visual.tirar_espuma(0.6)
+			m.visual.descartar_lavada()
+		elif espuma and espuma.tem_espuma():
+			m.toast("Falta enxaguar: pega a WAP de novo e joga ÁGUA", 2.6)
+	espuma = null
+
+
 func _terminar_ferramenta() -> void:
+	if ferramenta == "wap":
+		_desmontar_wap()
+		return
 	if ferramenta == "lixa" and lixa_c:
 		lixa_c.enviar()
 		_medir_lixa()

@@ -11,6 +11,8 @@ var olhar_alto := 0.0   # cabeça pra cima (+) ou pra baixo (-)
 var curva := 0.0        # quanto o peito puxa a curva (rad)
 var tomba := 0.0        # tronco pra frente (+) / pra trás (-)
 var forca := 1.0        # 0 desliga tudo (dançando, trabalhando, primeira pessoa)
+var ponto = null        # (trabalhando) Vector3 no mundo: a cabeça olha exatamente pra lá, seja qual for a animação
+var _mira := 0.0
 var _b := {}
 var _v := {"olhar": [0.0, 0.0], "alto": [0.0, 0.0], "curva": [0.0, 0.0], "tomba": [0.0, 0.0], "forca": [0.0, 0.0]}
 
@@ -69,6 +71,17 @@ func _process_modification() -> void:
 	_gira(sk, "peito", Quaternion(cima, cur * 0.35 + olh * 0.12))
 	_gira(sk, "pescoco", Quaternion(cima, olh * 0.32 - cur * 0.3) * Quaternion(lado, -alt * 0.4 - tom * 0.4))
 	_gira(sk, "cabeca", Quaternion(cima, olh * 0.5 - cur * 0.3) * Quaternion(lado, -alt * 0.6 - tom * 0.4))
+	if ponto != null and modelo:
+		# pra onde o rosto aponta agora -> pra onde devia apontar (metade no pescoço, o resto na cabeça)
+		for par in [["pescoco", 0.4], ["cabeca", 0.85]]:
+			var ic: int = _b["cabeca"]
+			var gc := sk.get_bone_global_pose(ic)
+			var frente_osso := (sk.get_bone_global_rest(ic).basis.orthonormalized().inverse() * (inv * (modelo.global_basis.orthonormalized() * Vector3.BACK))).normalized()
+			var olha_agora := (gc.basis.orthonormalized() * frente_osso).normalized()
+			var quer := ((sk.global_transform.affine_inverse() * (ponto as Vector3)) - gc.origin).normalized()
+			var ang := olha_agora.angle_to(quer)
+			if ang > 0.01 and ang < 3.0:      # no máximo uns 40° de pescoço + cabeça (senão parece quebrado)
+				_gira(sk, par[0], Quaternion.IDENTITY.slerp(Quaternion(olha_agora, quer), minf(float(par[1]), 0.36 / ang) * f))
 
 
 var owner_modelo: Node3D

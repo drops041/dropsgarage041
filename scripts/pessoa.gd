@@ -776,6 +776,7 @@ const LOCO := ["parado", "anda", "corre"]
 ## ritmo dele) e de vez em quando faz uma coisa diferente (coça a cabeça, mão na cintura).
 var _metros := []             # [velocidade natural, metros por volta] de andar / trotar / correr
 var vivo: CorpoVivo           # cabeça que olha, peito que puxa a curva
+var gesto := {}               # (23/12) serviço instantâneo: {"ponto", "tomba", "curva"} manda no corpo enquanto trabalha
 var olha_yaw := 0.0           # pra onde a câmera olha (a cabeça acompanha)
 var olha := false
 var _mexe := [0.0, 0.0]       # quanto é passo (1) e quanto é parado (0), com mola
@@ -895,6 +896,14 @@ func _andar_captura(dt: float, v: float) -> void:
 ## cabeça, peito e tronco (CorpoVivo): alvos a cada quadro da tela
 func _vida(dt: float) -> void:
 	if vivo == null:
+		return
+	vivo.ponto = gesto.get("ponto")
+	if not gesto.is_empty():
+		vivo.forca = 1.0
+		vivo.olhar = 0.0
+		vivo.curva = float(gesto.get("curva", 0.0))
+		vivo.tomba = float(gesto.get("tomba", 0.0))
+		vivo.passo(dt)
 		return
 	var livre := _trab.is_empty() and not dancando and not mirando and not olhar_fixo
 	vivo.forca = (0.0 if not livre else (0.6 if carregando else 1.0))

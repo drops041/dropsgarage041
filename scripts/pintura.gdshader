@@ -37,6 +37,11 @@ uniform bool tem_polir = false;
 uniform sampler3D polir : filter_linear, repeat_disable;
 uniform vec3 polir_min = vec3(0.0);
 uniform vec3 polir_tam = vec3(1.0);
+// (23/12) LAVAGEM com a WAP: onde a água já passou (A = quanto) a sujeira some
+uniform bool tem_lavada = false;
+uniform sampler3D lavada : filter_linear, repeat_disable;
+uniform vec3 lavada_min = vec3(0.0);
+uniform vec3 lavada_tam = vec3(1.0);
 // (visual 2, padrão CSR) PBR de verdade: o motor faz o reflexo (céu HDR do estúdio / sonda da rua) com fresnel,
 // verniz por cima e oclusão. Ligado por carro (carros.json "visual": 2); os outros seguem no modo antigo.
 uniform bool pbr = false;
@@ -124,6 +129,8 @@ void vertex() {
 }
 
 void fragment() {
+	float suj = sujeira;
+	if (tem_lavada) suj *= 1.0 - smoothstep(0.08, 0.6, texture(lavada, (p_carro - lavada_min) / lavada_tam).a * 2.0);
 	// (19/12) alguns modelos (Hilux, ...) têm a normal virada pra dentro em partes da lataria: a tinta ficava
 	// preta/manchada (o metal refletia o chão) e o pérola mudava de cor olhando de frente. Desvira pela face real
 	vec3 ng = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
@@ -192,10 +199,10 @@ void fragment() {
 		cor_fer = mix(vec3(0.20, 0.07, 0.025), vec3(0.52, 0.21, 0.06), fbm(p_local * 23.0 + semente));
 		base = mix(base, base * 0.55 + vec3(0.12, 0.05, 0.0), clamp(borda, 0.0, 1.0) * 0.8);
 	}
-	if (sujeira > 0.001) {
+	if (suj > 0.001) {
 		float n = fbm(p_local * 2.6 + semente * 1.3 + vec3(5.0));
-		m_suj = clamp(sujeira * (0.35 + 0.65 * baixo) * smoothstep(0.25, 0.75, n + baixo * 0.3), 0.0, 0.85);
-		base = mix(base, base * 0.75 + vec3(0.05), sujeira * 0.45);   // tinta queimada de sol
+		m_suj = clamp(suj * (0.35 + 0.65 * baixo) * smoothstep(0.25, 0.75, n + baixo * 0.3), 0.0, 0.85);
+		base = mix(base, base * 0.75 + vec3(0.05), suj * 0.45);   // tinta queimada de sol
 	}
 	vec3 suj_cor = vec3(0.30, 0.26, 0.20);
 	// tinta velha: desbota (fica clara e sem cor), perde o brilho e o verniz descasca em placas em cima
@@ -302,8 +309,8 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.75, gasta);
 		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.5), pele);
 		SPECULAR = 0.5;
-		CLEARCOAT = verniz * lisa * (1.0 - sujeira * 0.6) * (1.0 - gasta) * (1.0 - casca) * (1.0 - pele * 0.45);
-		CLEARCOAT_ROUGHNESS = clamp((0.02 + aspereza * 0.15) * (1.0 - pol * 0.85) + sujeira * 0.3 + pele * 0.3, 0.0, 1.0);
+		CLEARCOAT = verniz * lisa * (1.0 - suj * 0.6) * (1.0 - gasta) * (1.0 - casca) * (1.0 - pele * 0.45);
+		CLEARCOAT_ROUGHNESS = clamp((0.02 + aspereza * 0.15) * (1.0 - pol * 0.85) + suj * 0.3 + pele * 0.3, 0.0, 1.0);
 		EMISSION = vec3(1.0, 0.82, 0.1) * anel_dente * (mostrar_dentes ? 1.5 : 0.0);
 	} else {
 #endif
@@ -314,10 +321,10 @@ void fragment() {
 	ALBEDO = alb;
 	METALLIC = metal * 0.25 * lisa;
 	ROUGHNESS = mix(mix(mix(aspereza, 0.92, 1.0 - lisa), 0.75, gasta), 0.5, pele);
-	CLEARCOAT = verniz * lisa * (1.0 - sujeira * 0.6) * (1.0 - gasta) * (1.0 - casca) * (1.0 - pele * 0.45);
-	CLEARCOAT_ROUGHNESS = 0.04 * (1.0 - pol * 0.7) + sujeira * 0.3 + pele * 0.3;
+	CLEARCOAT = verniz * lisa * (1.0 - suj * 0.6) * (1.0 - gasta) * (1.0 - casca) * (1.0 - pele * 0.45);
+	CLEARCOAT_ROUGHNESS = 0.04 * (1.0 - pol * 0.7) + suj * 0.3 + pele * 0.3;
 	vec3 cor_metal = amb_borrado * base * metal * (0.6 + floco * 1.2);
-	vec3 brilho_verniz = mix(amb_nitido, amb_borrado * 0.6, pele) * (1.0 + pol * 0.2) * f * verniz * (1.0 - sujeira * 0.7) * (1.0 - gasta) * (1.0 - casca);
+	vec3 brilho_verniz = mix(amb_nitido, amb_borrado * 0.6, pele) * (1.0 + pol * 0.2) * f * verniz * (1.0 - suj * 0.7) * (1.0 - gasta) * (1.0 - casca);
 	EMISSION = (cor_metal * (1.0 - gasta * 0.7) + brilho_verniz + amb_borrado * base * 0.05) * forca_reflexo * lisa;
 	EMISSION += vec3(1.0, 0.82, 0.1) * anel_dente * (mostrar_dentes ? 1.5 : 0.0);
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY

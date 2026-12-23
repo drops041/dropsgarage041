@@ -21,6 +21,10 @@ const RACK_Y := [0.42, 1.04]
 const SALA_RECUO := 0.32                         # (22/11) sala gamer 32 cm pro fundo (o sofá passava da parede da cabine)
 const RAIO_RACK := 0.25
 const BOTOEIRA := Vector3(-0.13, 0.0, 13.95)      # (fase 2) botoeira do elevador na parede da cabine, do lado do vão (não fica mais no meio)
+## (23/12) áreas pintadas no chão (pedido do dono): cada serviço no seu lugar. [centro, tamanho x/z, nome]
+const AREAS := {"funilaria": [Vector3(1.45, 0.0, 7.5), Vector2(3.0, 5.6), "FUNILARIA"],     # corredor, do lado da bancada vermelha
+	"polimento": [Vector3(2.8, 0.0, 20.3), Vector2(3.1, 5.6), "POLIMENTO"]}                   # embaixo da bolinha e do triângulo
+const AREA_DE := {"lixa": "funilaria", "martelo": "funilaria", "politriz": "polimento", "pistola": "cabine", "wap": "cabine"}
 const SUBIDA := 0.85                             # quanto o carro sobe
 const T_INSTALAR := 1.5
 
@@ -33,6 +37,7 @@ var bracos: Array = []                           # [MeshInstance3D, lado, sinal]
 var altura := 0.0                                # altura atual das sapatas (0 = no chão)
 var subindo := 0                                 # +1 subindo, -1 descendo, 0 parado
 var carro_alto := false
+var rapido: ServicoRapido        # (23/12) serviço NA MÃO ou INSTANTÂNEO (ceninha de 5 s)
 var _base_carro := Transform3D.IDENTITY
 var segurando := ""                              # id da roda na mão
 var _na_mao: Node3D
@@ -89,6 +94,9 @@ func _ready() -> void:
 	add_child(mao)
 	posto = PostoFerramentas.new(self)
 	raiz.add_child(posto)
+	rapido = ServicoRapido.new(self)
+	add_child(rapido)
+	_areas()
 
 
 # ======================================================================= montagem
@@ -466,10 +474,64 @@ func _caixa_som() -> void:
 	Dados.caixa_de_som(som)
 
 
+## (23/12) quadrados no chão com o nome da área (FUNILARIA no corredor, POLIMENTO embaixo das luzes de formato)
+func _areas() -> void:
+	var tinta := _mat(Color(1.0, 0.78, 0.04), 0.0, 0.75)
+	for k in AREAS:
+		var c: Vector3 = AREAS[k][0]
+		var t: Vector2 = AREAS[k][1]
+		var a := Node3D.new()
+		a.name = "area_" + k
+		a.position = c + Vector3(0, CHAO_Y, 0)
+		raiz.add_child(a)
+		for s in [-1.0, 1.0]:
+			_caixa(a, Vector3(0.1, 0.004, t.y), Vector3(s * (t.x / 2.0 - 0.05), 0, 0), tinta)
+			_caixa(a, Vector3(t.x - 0.2, 0.004, 0.1), Vector3(0, 0, s * (t.y / 2.0 - 0.05)), tinta)
+		# o nome no meio, de pé pra quem vem da rua, e pequeno na beirada (aparece com o carro em cima)
+		for par in [[0.0, 0.0046], [-(t.y / 2.0 + 0.24), 0.0022]]:
+			var l := Label3D.new()
+			l.text = str(AREAS[k][2])
+			l.font = load("res://fontes/Rajdhani-Bold.ttf")
+			l.font_size = 150
+			l.pixel_size = float(par[1])
+			l.modulate = Color(1.0, 0.78, 0.04)
+			l.outline_size = 0
+			l.shaded = true
+			l.double_sided = false
+			l.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+			l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			l.transform = Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)), Vector3(0, 0.004, float(par[0])))
+			l.visibility_range_end = 45.0
+			a.add_child(l)
+
+
+const CHAO_Y := 0.026                            # tinta em cima do piso
+
+## o carro está em cima do quadrado dessa área?
+func carro_na_area(k: String) -> bool:
+	if m.carro == null:
+		return false
+	if k == "cabine":
+		return na_cabine(_centro_carro())
+	var d: Vector3 = local(_centro_carro()) - (AREAS[k][0] as Vector3)
+	return absf(d.x) < 1.1 and absf(d.z) < 1.9 and absf(d.y) < 2.0
+
+
+## (23/12) desamassar e lixar é na FUNILARIA, polir é no POLIMENTO. avisar = diz pra onde levar o carro
+func area_certa(ferr: String, avisar := true) -> bool:
+	if not AREA_DE.has(ferr) or carro_na_area(AREA_DE[ferr]) or ("sem_areas" in m and m.sem_areas):
+		return true
+	if avisar:
+		m.toast({"funilaria": "LEVA O CARRO PRO QUADRADO DA FUNILARIA (corredor, do lado da bancada)",
+			"polimento": "LEVA O CARRO PRO QUADRADO DO POLIMENTO (salão, embaixo das luzes)",
+			"cabine": "LEVA O CARRO PRA DENTRO DA CABINE"}[AREA_DE[ferr]], 3.0)
+	return false
+
+
 ## pessoa/carro dentro da Drops (pra abaixar a música do jogo e ouvir o som da oficina)
-func dentro(p: Vector3) -> bool:
+func dentro(p: Vector3, z0 := 3.6) -> bool:   # (23/12) era 6: a funilaria fica no corredor
 	var l := local(p)
-	return l.z > 6.0 and l.z < 29.0 and l.x > -5.5 and l.x < 8.6 and absf(l.y) < 5.0
+	return l.z > z0 and l.z < 29.0 and l.x > -5.5 and l.x < 8.6 and absf(l.y) < 5.0
 
 
 func _sons() -> void:
@@ -766,7 +828,11 @@ func _dicas() -> void:
 	elif carro_no_elevador() and Vector2(l.x - ELEV.x, l.z - ELEV.z).length() < 3.6:
 		_dica("elevador", "ELEVADOR: o carro tem que estar em cima das sapatas azuis.\nVá até o BOTÃO AMARELO do lado pra subir ou descer.")
 	elif na_cabine(p) and segurando == "":
-		_dica("ferramentas", "A PISTOLA fica no canto da entrada da cabine; a LIXADEIRA e o MARTELINHO, no canto do fundo.\nPega com E, leva até o carro e E de novo pra trabalhar.")
+		_dica("ferramentas", "CABINE: lavagem e pintura. A WAP fica no canto do fundo e a PISTOLA no canto da entrada.\nPega com E, chega no carro e E de novo.")
+	elif Vector2(l.x - 1.45, l.z - 7.5).length() < 3.2 and segurando == "":
+		_dica("funilaria", "FUNILARIA: para o carro no quadrado. O MARTELINHO e a LIXADEIRA ficam em cima da bancada.\nPega com E, chega no carro e E de novo: NA MÃO ou INSTANTÂNEO.")
+	elif Vector2(l.x - 2.8, l.z - 20.3).length() < 3.2 and segurando == "":
+		_dica("polimento", "POLIMENTO: carro pintado vem pra cá. A POLITRIZ fica na parede preta do fundo.")
 
 
 func _dica(chave: String, texto: String) -> void:
@@ -972,7 +1038,12 @@ func abrir_pintura(secao := "pintura") -> void:
 	m.partes_box.visible = false
 
 
+var _boneco_some := false
+
 func fechar_pintura() -> void:
+	if _boneco_some:
+		_boneco_some = false
+		m.pessoa.corpo_visivel(not m._em_1p)
 	OficinaLuz.atualizar_reflexo()   # (19/12) cor/roda nova aparece no reflexo do piso e das paredes da cabine
 	pintando = false
 	if _secao == "interior":
@@ -1385,29 +1456,31 @@ func _servico(v: CarroVisual) -> void:
 		return
 	_titulo("Vistoria" + ("" if _alvo_pintura == "" else ": " + v.nome_peca(_alvo_pintura).to_lower()))
 	var ordem := Label.new()
-	ordem.text = "Ordem: lavar → desamassar → lixar → pintar → polir.\nNa mão: pega a ferramenta no canto da cabine."
+	ordem.text = "1 · FUNILARIA (corredor): desamassar e lixar\n2 · CABINE: lavar com a WAP e pintar\n3 · POLIMENTO (salão): polir\nNA MÃO você faz; INSTANTÂNEO fica pronto em 5 segundos."
 	ordem.add_theme_font_size_override("font_size", 13)
 	ordem.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8))
 	_conteudo.add_child(ordem)
 	var linhas: Array = []
 	if dg["s"] > 0.01:
-		linhas.append(["Sujeira %d%%" % roundi(dg["s"] * 100.0), dg["s"], [["LAVAR", _fazer_servico.bind(alvo, "s", "LAVAR")]]])
+		linhas.append(["Sujeira %d%%" % roundi(dg["s"] * 100.0), dg["s"], [["NA MÃO", rapido.na_mao.bind("wap")], ["INSTANTÂNEO", _fazer_servico.bind(alvo, "s", "LAVAR")]] if alvo == "carro" else [["INSTANTÂNEO", _fazer_servico.bind(alvo, "s", "LAVAR")]]])
 	if alvo == "carro" and not dentes.is_empty():
 		linhas.append(["Amassados: %d" % dentes.size(), minf(dentes.size() / 6.0, 1.0),
-			[["BONECO FAZ", _fazer_servico.bind("carro", "d", "DESAMASSAR")]]])
+			[["NA MÃO", rapido.na_mao.bind("martelo")], ["INSTANTÂNEO", _fazer_servico.bind("carro", "d", "DESAMASSAR")]]])
 	if dg["a"] > 0.01:
-		linhas.append(["Amassado da batida %d%%" % roundi(dg["a"] * 100.0), dg["a"], [["SPOTTER", _fazer_servico.bind(alvo, "a", "DESAMASSAR")]]])
+		linhas.append(["Amassado da batida %d%%" % roundi(dg["a"] * 100.0), dg["a"], [["INSTANTÂNEO", _fazer_servico.bind(alvo, "a", "DESAMASSAR")]]])
 	if velha > 0.01 or fer > 0.01:
 		var txt := ""
 		if velha > 0.01:
 			txt = "Tinta velha %d%%" % roundi(velha * 100.0)
 		if fer > 0.01:
 			txt += ("  ·  " if txt != "" else "") + "Ferrugem %d%%" % roundi(fer * 100.0)
-		var bs: Array = [["BONECO FAZ", _fazer_servico.bind(alvo, "f", "LIXAR")]]
+		var bs: Array = [["INSTANTÂNEO", _fazer_servico.bind(alvo, "f", "LIXAR")]]
+		if alvo == "carro":
+			bs.push_front(["NA MÃO", rapido.na_mao.bind("lixa")])
 		linhas.append([txt, maxf(velha, fer), bs])
 	if polir_ja:
 		var preco := " · " + Dados.reais(Dados.CUSTO_POLIR) if Dados.modo == "historia" and not bool(v.c.get("polir_pago", false)) else ""
-		linhas.append(["Pintura sem polir" + preco, 0.3, [["BONECO FAZ", _fazer_servico.bind("carro", "p", "POLIR")]]])
+		linhas.append(["Pintura sem polir" + preco, 0.3, [["NA MÃO", rapido.na_mao.bind("politriz")], ["INSTANTÂNEO", _fazer_servico.bind("carro", "p", "POLIR")]]])
 	for ln in linhas:
 		var linha := HBoxContainer.new()
 		linha.add_theme_constant_override("separation", 8)
@@ -1513,6 +1586,23 @@ func polimento_pronto() -> void:
 	m.cfg = Dados.cfg()
 
 
+## (23/12) lavou o carro inteiro com a WAP
+func lavou_tudo() -> void:
+	var v: CarroVisual = m.visual
+	var dg: Dictionary = (Dados.cfg().get("desgaste", {}) as Dictionary).duplicate(true)
+	var sujo := false
+	for k in dg:
+		sujo = sujo or float((dg[k] as Dictionary).get("s", 0.0)) > 0.05
+		(dg[k] as Dictionary)["s"] = 0.0
+	Dados.mudar("desgaste", dg)
+	v.c["desgaste"] = dg
+	v._aplicar_cores_pecas()
+	if sujo:                              # (lavar carro limpo não dá experiência)
+		Dados.ganhar_xp(25, "lavou na mão")
+	m.cfg = Dados.cfg()
+	m.toast("CARRO LAVADO, BRILHANDO!", 2.6)
+
+
 ## (23/12) lixou o carro inteiro na mão: vale igual ao boneco (a ferrugem e a tinta velha saíram)
 func lixou_tudo() -> void:
 	var v: CarroVisual = m.visual
@@ -1579,6 +1669,8 @@ const ANIM_SERVICO := {"s": ["Interact", 5.0, "LAVANDO", "esponja"], "f": ["Inte
 func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 	if m.pessoa and m.pessoa.ocupado():
 		return
+	if not area_certa({"d": "martelo", "a": "martelo", "f": "lixa", "p": "politriz", "s": "wap"}.get(chave, "")):
+		return
 	# (modo história) o material do serviço sai do seu bolso
 	var custo := Dados.custo_servico(chave, alvo != "carro")
 	if chave == "p" and bool(Dados.cfg().get("polir_pago", false)):
@@ -1614,7 +1706,6 @@ func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 			if painel_pintura and painel_pintura.visible:
 				_encher_painel()
 			return
-		m.toast({"LAVAR": "LAVADO! ", "LIXAR": "LIXADO! ", "DESAMASSAR": "DESAMASSADO! "}.get(nome, "") + "Agora é só pintar.", 1.6)
 		if chave == "d":
 			v.c["amassados"] = []
 			Dados.mudar("amassados", [])
@@ -1631,6 +1722,9 @@ func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 			Dados.mudar("lixado", 1.0)
 			v.c["lixado"] = 1.0
 		_mudar("desgaste", dg)
+		if chave == "s":
+			v.descartar_lavada()
+		m.toast({"LAVAR": "LAVADO! ", "LIXAR": "LIXADO! ", "DESAMASSAR": "DESAMASSADO! "}.get(nome, "") + proximo_passo(), 2.6)
 	if m.pessoa == null or not Pessoa.e_ual(m.pessoa.modelo):
 		fim.call()
 		return
@@ -1638,6 +1732,26 @@ func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 	var an: Array = ANIM_SERVICO[chave]
 	var posto := _posto_de_trabalho(alvo)
 	var passo := [0]
+	# (23/12) carro todo: ceninha de 5 s com ele trabalhando em volta (scripts/servico_rapido.gd)
+	if alvo == "carro" and rapido:
+		var feito := [-1]
+		dentes0.sort_custom(func(a, b): return float(a[2]) * signf(float(m.dados["axF"]) - float(m.dados["axR"])) > float(b[2]) * signf(float(m.dados["axF"]) - float(m.dados["axR"])))
+		var prog_r := func(k: float):
+			var n := int(k * 20.0)
+			if n == feito[0]:
+				return
+			feito[0] = n
+			if chave == "a":
+				v.c["desgaste"] = _misturar_desgaste(antes, dg, k)
+				v._aplicar_cores_pecas()
+			elif chave == "d":                     # cada amassado levanta quando o serviço passa por ele
+				var dd: Array = dentes0.duplicate(true)
+				for j in dd.size():
+					dd[j][4] = float(dd[j][4]) * (1.0 - clampf(k * (dd.size() + 1.0) - j, 0.0, 1.0))
+				v.c["amassados"] = dd
+				v._usar_reforma()
+		if rapido.comecar({"s": "wap", "f": "lixa", "p": "politriz"}.get(chave, "martelo"), Color.WHITE, prog_r, fim):
+			return
 	var prog := func(k: float):
 		var n := int(k * 10.0)
 		if n == passo[0]:
@@ -1660,6 +1774,31 @@ func _fazer_servico(alvo: String, chave: String, nome: String) -> void:
 	m.pessoa.trabalhar(posto[0], posto[1], str(an[0]), dur, fim, prog, str(an[3]))
 
 
+## (23/12) o que falta fazer nesse carro, na ordem das áreas
+func proximo_passo() -> String:
+	var v: CarroVisual = m.visual
+	if not (v.c.get("amassados", []) as Array).is_empty():
+		return "Agora: tirar os amassados na FUNILARIA."
+	var sujo := 0.0
+	var ruim := 0.0
+	var ids: Array = ["carro"]
+	ids.append_array(v.pecas.keys())
+	for id in ids:
+		var dg := v.desgaste(str(id))
+		sujo = maxf(sujo, float(dg["s"]))
+		ruim = maxf(ruim, maxf(float(dg["v"]), float(dg["f"])))
+	var lixado := float(v.c.get("lixado", 0.0)) >= 0.99
+	if ruim > 0.05 and not lixado:
+		return "Agora: lixar na FUNILARIA."
+	if sujo > 0.05:
+		return "Agora: lavar na CABINE."
+	if lixado:
+		return "Agora: pintar na CABINE."
+	if v.precisa_polir():
+		return "Agora: polir no POLIMENTO."
+	return "Tudo pronto!"
+
+
 ## desgaste no meio do serviço (k = 0 antes, 1 pronto)
 func _misturar_desgaste(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 	var out := {}
@@ -1669,13 +1808,13 @@ func _misturar_desgaste(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 	for id in ids:
 		var va := _dg_de(a, str(id))
 		var vb := _dg_de(b, str(id))
-		out[id] = {"f": lerpf(va["f"], vb["f"], k), "s": lerpf(va["s"], vb["s"], k), "a": lerpf(va["a"], vb["a"], k)}
+		out[id] = {"f": lerpf(va["f"], vb["f"], k), "s": lerpf(va["s"], vb["s"], k), "a": lerpf(va["a"], vb["a"], k), "v": lerpf(va["v"], vb["v"], k)}
 	return out
 
 
 func _dg_de(dg: Dictionary, id: String) -> Dictionary:
 	var base: Dictionary = dg.get("carro", {})
-	var r := {"f": float(base.get("f", 0.0)), "s": float(base.get("s", 0.0)), "a": float(base.get("a", 0.0))}
+	var r := {"f": float(base.get("f", 0.0)), "s": float(base.get("s", 0.0)), "a": float(base.get("a", 0.0)), "v": float(base.get("v", 0.0))}
 	if id != "carro" and dg.has(id):
 		for k in r:
 			if (dg[id] as Dictionary).has(k):
@@ -1724,7 +1863,7 @@ func _cores(lista: Array, chave: String, atual: String) -> void:
 func _mudar(chave: String, valor) -> void:
 	# pintar de verdade: o boneco vai com a pistola e a cor nova só aparece no fim da demão
 	if (chave in ["cor", "cor2", "acabamento"] or chave.begins_with("peca:")) and m.pessoa and Pessoa.e_ual(m.pessoa.modelo) and not _pintando_ja:
-		if m.pessoa.ocupado():
+		if m.pessoa.ocupado() or not area_certa("pistola"):
 			return
 		# (modo história) a tinta é cobrada UMA vez, quando o carro sai da oficina (dá pra testar cores à vontade)
 		if Dados.modo == "historia" and m.historia:
@@ -1740,10 +1879,14 @@ func _mudar(chave: String, valor) -> void:
 			var n := int(k * 10.0)
 			m.toast("PINTANDO... %d%%" % (n * 10), 0.6)
 		var fim := func():
+			if alvo == "carro" and c2 == "cor":
+				m.visual.descartar_camada()   # pintou o carro todo por cima: a tinta que tinha da pistola some
 			_pintando_ja = true
 			_mudar(c2, v2)
 			_pintando_ja = false
-			m.toast("PINTADO!", 1.2)
+			m.toast("PINTADO!" + (" Pra ficar lisinha, falta POLIR" if m.visual.precisa_polir() else ""), 2.0)
+		if alvo == "carro" and rapido and rapido.comecar("pistola", cor_tinta, Callable(), fim):
+			return
 		m.pessoa.trabalhar(posto[0], posto[1], "Idle_Torch", 2.5, fim, prog, "pistola", cor_tinta)   # (18/12) era 4.5 s   # braço esticado com a pistola, varrendo
 		return
 	if chave.begins_with("peca:"):
@@ -1845,6 +1988,8 @@ var _no_interior := false
 
 ## câmera da pintura: olha pro carro (sem atravessar parede); gira só quando você arrasta
 func camera(dt: float) -> bool:
+	if rapido and rapido.camera(dt):
+		return true
 	if laje and laje.sinuca.camera(dt):
 		return true
 	if mao and mao.camera(dt):
@@ -1866,4 +2011,9 @@ func camera(dt: float) -> bool:
 	m.cam_pos = m.cam_pos.lerp(alvo, 1.0 - exp(-dt * 4.0))
 	m.cam.global_position = m.cam_pos
 	m.cam.look_at(foco, Vector3.UP)
+	# (23/12) o boneco na frente da câmera tampava o carro no menu: some enquanto estiver no caminho
+	var no_meio: bool = Geometry3D.get_closest_point_to_segment(m.pessoa.global_position + Vector3.UP, m.cam_pos, foco).distance_to(m.pessoa.global_position + Vector3.UP) < 0.75
+	if no_meio != _boneco_some:
+		_boneco_some = no_meio
+		m.pessoa.corpo_visivel(not no_meio)
 	return true
