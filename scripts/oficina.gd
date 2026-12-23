@@ -50,6 +50,8 @@ var barra: ProgressBar
 var pintando := false
 var laje: Laje
 var banco: BancoPintor
+var posto: PostoFerramentas          # (23/12) pistola, lixadeira e martelinho nos cantos da cabine
+var barra_aberta := false            # (23/12) barra de serviços só aparece quando chama (M)
 var desm: Desmontagem                            # (fase 2) tirar/colocar portas, capô e porta-malas
 var _cam_ang := 0.0
 var painel_pintura: PanelContainer
@@ -85,6 +87,8 @@ func _ready() -> void:
 	raiz.add_child(banco)
 	mao = PinturaMao.new(self)
 	add_child(mao)
+	posto = PostoFerramentas.new(self)
+	raiz.add_child(posto)
 
 
 # ======================================================================= montagem
@@ -676,6 +680,11 @@ func _escolher_acao() -> void:
 		_acao = laje.acao(l)
 		if _acao != "":
 			return
+	# (23/12) ferramentas: pegar/guardar no painel do canto; com ela na mão, perto do carro, o E começa o trabalho
+	if posto:
+		_acao = posto.acao(l)
+		if _acao != "" or posto.na_mao != "" and posto._livre():
+			return
 	# 1) com roda na mão: instalar / devolver
 	if segurando != "":
 		var melhor := 9.0
@@ -697,10 +706,6 @@ func _escolher_acao() -> void:
 		_acao = desm.acao(p)
 		if _acao != "" or desm.carregando != "":
 			return
-	# 2) cabine de pintura (com roda na mão não: o elevador agora fica dentro da cabine)
-	if na_cabine(p) and segurando == "":
-		_acao = "PINTAR"
-		return
 	# 3) parede das rodas
 	if segurando == "" and l.x > PAREDE_X - 1.4 and l.z > RACK_Z0 - 0.8 and l.z < RACK_Z1 + 0.8:
 		var melhor := 99.0
@@ -746,6 +751,8 @@ func _dicas() -> void:
 		_dica("rodas", "PAREDE DAS RODAS: escolha o jogo e aperte PEGAR. A seta ▲▼ troca entre a linha de cima e a de baixo.\nDepois suba o carro no elevador e instale roda por roda.")
 	elif carro_no_elevador() and Vector2(l.x - ELEV.x, l.z - ELEV.z).length() < 3.6:
 		_dica("elevador", "ELEVADOR: o carro tem que estar em cima das sapatas azuis.\nVá até o BOTÃO AMARELO do lado pra subir ou descer.")
+	elif na_cabine(p) and segurando == "":
+		_dica("ferramentas", "A PISTOLA fica no canto da entrada da cabine; a LIXADEIRA e o MARTELINHO, no canto do fundo.\nPega com E, leva até o carro e E de novo pra trabalhar.")
 
 
 func _dica(chave: String, texto: String) -> void:
@@ -767,7 +774,7 @@ func _mostrar_botao() -> void:
 		bb.visible = m.pe and not banco.na_mao and banco.perto() and not m.pessoa.ocupado()
 	var trocar: Button = m.botoes.get("acao_linha")
 	if trocar:
-		trocar.visible = _acao.begins_with("PEGAR") and _par_vertical(_alvo_rack) >= 0
+		trocar.visible = _acao.begins_with("PEGAR") and _alvo_rack >= 0 and _par_vertical(_alvo_rack) >= 0
 	for k in aros_rack.size():
 		var sel := k == _alvo_rack
 		var lb: Label3D = aros_rack[k][3]
@@ -793,13 +800,13 @@ func interagir() -> void:
 		return
 	if _acao == "COLOCAR BANCO":
 		banco.colocar()
+	elif posto and posto.e_minha(_acao):
+		posto.fazer(_acao)
 	elif _acao in ["SUBIR NA LAJE", "DESCER DA LAJE", "JOGAR SINUCA"]:
 		laje.fazer(_acao)
 	elif _acao.begins_with("TIRAR ") or _acao.begins_with("COLOCAR ") or _acao.begins_with("GUARDAR ") \
 			or (_acao.begins_with("PEGAR ") and desm and desm._alvo != "" and _alvo_rack < 0):
 		desm.fazer(_acao)
-	elif _acao == "PINTAR":
-		mao.abrir()   # (18/12) pintar agora é com a pistola na mão; o menu antigo abre com M
 	elif _acao == "SUBIR ELEVADOR" or _acao == "DESCER ELEVADOR":
 		_alternar_elevador()
 	elif _acao.begins_with("PEGAR") and _alvo_rack >= 0:
@@ -946,7 +953,6 @@ func abrir_pintura(secao := "pintura") -> void:
 		_montar_painel()
 	painel_pintura.visible = true
 	_tit_painel.text = str(SECOES.get(_secao, ["CABINE DE PINTURA"])[0])
-	_btn_pistola.visible = _secao == "pintura"
 	_encher_painel()
 	_int_yaw = 0.0
 	_int_pitch = -0.3
@@ -997,14 +1003,6 @@ func _montar_painel() -> void:
 	_conteudo.add_theme_constant_override("separation", 8)
 	_conteudo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rol.add_child(_conteudo)
-	var na_mao := Button.new()
-	na_mao.text = "PINTAR NA MÃO (PISTOLA)"
-	na_mao.focus_mode = Control.FOCUS_NONE
-	na_mao.custom_minimum_size = Vector2(0, 50)
-	na_mao.add_theme_font_size_override("font_size", 18)
-	na_mao.pressed.connect(func(): fechar_pintura(); mao.abrir())
-	v.add_child(na_mao)
-	_btn_pistola = na_mao
 	var pronto := Button.new()
 	pronto.text = "PRONTO"
 	pronto.focus_mode = Control.FOCUS_NONE
@@ -1127,7 +1125,6 @@ const SECOES := {"pintura": ["CORES E ACABAMENTO"], "rodas": ["RODAS"], "interio
 	"funilaria": ["FUNILARIA"], "pecas": ["PEÇAS (PORTAS, CAPÔ, TAMPA)"]}
 var _secao := "pintura"
 var _tit_painel: Label
-var _btn_pistola: Button
 var barra_elev: PanelContainer
 var _btn_elev: Button
 var _ico_subir: Texture2D = load("res://imagens/icones/subir.svg")
@@ -1150,7 +1147,7 @@ func _montar_barra() -> void:
 	hb.add_theme_constant_override("separation", 5)
 	barra_elev.add_child(hb)
 	# (18/12 noite) ícones no lugar dos textos grandes: [id, ícone, nome pequeno, dica]
-	var itens := [["pistola", "pistola", "PINTAR", "Pintar na mão com a pistola"], ["pintura", "cores", "CORES", "Cores e acabamento"],
+	var itens := [["pintura", "cores", "CORES", "Cores e acabamento"],
 		["rodas", "rodas", "RODAS", "Cor das rodas"], ["interior", "interior", "INTERIOR", "Cor do interior"],
 		["funilaria", "funilaria", "FUNILARIA", "Lavar, lixar e desamassar"], ["pecas", "pecas", "PEÇAS", "Tirar e colocar portas, capô e tampa"],
 		["elevador", "subir", "ELEVADOR", "Subir / descer o elevador"]]
@@ -1186,26 +1183,43 @@ func _montar_barra() -> void:
 	barra_elev.visible = false
 
 
+var pode_servicos := false
+## tecla M / botão SERVIÇOS: mostra e esconde a barra (cores, rodas, interior, funilaria, peças, elevador)
+func alternar_barra() -> void:
+	if pintando:
+		fechar_pintura()
+	elif pode_servicos:
+		barra_aberta = not barra_aberta
+	else:
+		m.toast("SERVIÇOS: deixa o carro em cima do elevador e chega perto dele", 2.0)
+
+
 func _barra_clique(id: String) -> void:
 	if m.pessoa and m.pessoa.ocupado():
 		return
 	match id:
-		"pistola":
-			if desm and desm.carregando != "":
-				desm.guardar_ja()
-			mao.abrir()
 		"elevador":
 			_alternar_elevador()
+			barra_aberta = false
 		_:
+			barra_aberta = false
 			abrir_pintura(id)
 
 
 func _atualizar_barra() -> void:
 	if barra_elev == null:
 		_montar_barra()
-	var ver: bool = m.pe and m.pessoa != null and carro_no_elevador() and not pintando and not (mao and mao.ativo) \
+	var pode: bool = m.pe and m.pessoa != null and carro_no_elevador() and not pintando and not (mao and mao.ativo) \
 		and not (laje and (laje.sinuca.ativo or laje.subindo)) and segurando == "" \
 		and m.pessoa.global_position.distance_to(_centro_carro()) < 5.5
+	pode_servicos = pode
+	if not pode:
+		barra_aberta = false
+	var bs: Button = m.botoes.get("servicos")
+	if bs:
+		bs.visible = pode
+		bs.text = "FECHAR (M)" if barra_aberta else "SERVIÇOS (M)"
+	var ver := pode and barra_aberta
 	if ver != barra_elev.visible:
 		barra_elev.visible = ver
 	if not ver:
@@ -1360,7 +1374,7 @@ func _servico(v: CarroVisual) -> void:
 		return
 	_titulo("Vistoria" + ("" if _alvo_pintura == "" else ": " + v.nome_peca(_alvo_pintura).to_lower()))
 	var ordem := Label.new()
-	ordem.text = "Ordem da funilaria: lavar → desamassar → lixar → pintar"
+	ordem.text = "Ordem: lavar → desamassar → lixar → pintar.\nNa mão: pega o martelinho e a lixadeira no canto da cabine."
 	ordem.add_theme_font_size_override("font_size", 13)
 	ordem.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8))
 	_conteudo.add_child(ordem)
@@ -1369,8 +1383,7 @@ func _servico(v: CarroVisual) -> void:
 		linhas.append(["Sujeira %d%%" % roundi(dg["s"] * 100.0), dg["s"], [["LAVAR", _fazer_servico.bind(alvo, "s", "LAVAR")]]])
 	if alvo == "carro" and not dentes.is_empty():
 		linhas.append(["Amassados: %d" % dentes.size(), minf(dentes.size() / 6.0, 1.0),
-			[["MARTELINHO (NA MÃO)", func(): fechar_pintura(); mao.abrir("martelo")],
-			["BONECO FAZ", _fazer_servico.bind("carro", "d", "DESAMASSAR")]]])
+			[["BONECO FAZ", _fazer_servico.bind("carro", "d", "DESAMASSAR")]]])
 	if dg["a"] > 0.01:
 		linhas.append(["Amassado da batida %d%%" % roundi(dg["a"] * 100.0), dg["a"], [["SPOTTER", _fazer_servico.bind(alvo, "a", "DESAMASSAR")]]])
 	if velha > 0.01 or fer > 0.01:
@@ -1380,8 +1393,6 @@ func _servico(v: CarroVisual) -> void:
 		if fer > 0.01:
 			txt += ("  ·  " if txt != "" else "") + "Ferrugem %d%%" % roundi(fer * 100.0)
 		var bs: Array = [["BONECO FAZ", _fazer_servico.bind(alvo, "f", "LIXAR")]]
-		if alvo == "carro":
-			bs.push_front(["LIXA (NA MÃO)", func(): fechar_pintura(); mao.abrir("lixa")])
 		linhas.append([txt, maxf(velha, fer), bs])
 	for ln in linhas:
 		var linha := HBoxContainer.new()

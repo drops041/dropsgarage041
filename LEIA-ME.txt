@@ -538,3 +538,15 @@ Entrar na oficina: na rua, entre de carro pela porta da Drops que volta pra gara
 
 Mapa: dados © colaboradores do OpenStreetMap (licença ODbL); lotes e curvas de nível: IPPUC / Prefeitura de Curitiba.
 Os dois precisam aparecer nos créditos do jogo.
+
+(23/12) O QUE MUDOU
+- ABERTURA NOVA (videos/abertura_drops.ogv, 14,5 s), filmada com o próprio jogo. Refazer: testes/filme_abertura.tscn grava os
+  quadros (DROPS_FILME=pasta, em partes: DROPS_CENAS=1,2 / 3,4 / 5 / 6,7 / 8,9, com --fixed-fps 30), ferramentas/som/trilha_abertura.py
+  faz o som e ferramentas/montar_abertura.py junta tudo.
+- RONCO: scripts/ronco_motor.gd (7 faixas de giro com gravação de verdade, com e sem o pé; 5 marchas, corte de giro parado,
+  espirro da turbina, pipoco). Os sons saem de ferramentas/som.
+- FERRAMENTAS NOS CANTOS DA CABINE: scripts/posto_ferramentas.gd. Pistola no canto da entrada; lixadeira e martelinho no canto
+  do fundo. E pega, E no carro trabalha, ESC para, E no painel guarda. A barra de serviços agora abre com M.
+- Dentro da pintura/lixa/martelinho: H mostra ou esconde as teclas.
+- SAVEIRO G5: ferramentas/roda_velha_g5.py tirou a roda antiga que sobrava dentro do arco e fechou a caixa de roda de preto.
+- Loja do primeiro carro: sem o boneco, carro no meio, logo limpa.

@@ -185,7 +185,8 @@ func _enfeites(w: float, dep: float, h: float, nova: bool) -> void:
 	q.size = Vector2(2.2, 1.6)
 	logo.mesh = q
 	var lm := StandardMaterial3D.new()
-	lm.albedo_texture = load("res://imagens/logo_drops.jpg")
+	lm.albedo_texture = load("res://imagens/logo_drops_parede.png")   # (23/12) logo limpa, sem o fundo da foto
+	lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	lm.emission_enabled = true
 	lm.emission_texture = lm.albedo_texture
 	lm.emission_energy_multiplier = 0.35

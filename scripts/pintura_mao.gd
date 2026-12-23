@@ -85,11 +85,14 @@ var _alvo_mao: Node3D
 var ferramenta := "pistola"          # (19/12) "pistola" | "martelo" (tirar amassado) | "lixa" (lixadeira orbital)
 var lixa_c: CamadaTinta              # grade do que já foi lixado (A = quanto)
 var lixado := 0.0                    # 0..1 da lataria (vista de fora) já lixada
+var pedir_cor := true                # (23/12) abre o misturador só na primeira vez depois de pegar a pistola
+var _t_ajuda := 0.0
 var _golpe := 0.0                    # martelinho: tempo do golpe (>0 = no meio da batida)
 var _bateu := false
 var _som_bate: AudioStreamPlayer3D
 var _no_dente := -1                  # índice do amassado na mira (-1 = nenhum)
 var _tit: Label
+var _caixa_info: PanelContainer
 var _ajuda: Label
 var hud: Control
 var mira: Panel
@@ -150,8 +153,10 @@ func abrir(qual := "pistola") -> void:
 	_medir = false
 	_preparar_amostras.call_deferred()
 	_textos_ferramenta()
+	_t_ajuda = 9.0                      # as teclas aparecem um pouco e somem (H mostra de novo)
 	if ferramenta == "pistola":
-		_mostrar_cores(true)                # primeiro escolhe a cor, depois pinta
+		_mostrar_cores(pedir_cor)           # primeiro escolhe a cor, depois pinta
+		pedir_cor = false
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -334,6 +339,10 @@ func _process(dt: float) -> void:
 		fechar()
 		return
 	m.pessoa.mira_yaw = m.ape_yaw + PI
+	_t_ajuda = maxf(_t_ajuda - dt, 0.0)
+	if _ajuda and _ajuda.visible != (_t_ajuda > 0.0):
+		_ajuda.visible = _t_ajuda > 0.0
+		_caixa_info.reset_size()
 	_mirar()
 	_animar_braco(dt)
 	if ferramenta != "pistola":
@@ -797,6 +806,9 @@ func _input(e: InputEvent) -> void:
 			and ferramenta == "martelo" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		bater()
 		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_H:
+		_t_ajuda = 0.0 if _t_ajuda > 0.0 else 9999.0
+		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo and ferramenta != "pistola":
 		match (e as InputEventKey).physical_keycode:
 			KEY_Q:
@@ -864,6 +876,7 @@ func _montar_tela() -> void:
 	caixa.position = Vector2(24, 96)
 	caixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(caixa)
+	_caixa_info = caixa
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
 	caixa.add_child(vb)
@@ -1199,13 +1212,13 @@ func _textos_ferramenta() -> void:
 		return
 	match ferramenta:
 		"martelo":
-			_tit.text = "MARTELINHO (DESAMASSAR)"
+			_tit.text = "MARTELINHO  ·  H: teclas"
 			_ajuda.text = "Mouse: mirar no contorno amarelo · Clique: bater\nQ: agachar · ESPAÇO: puxar o banco · WASD: andar · M: serviços · ESC: terminar"
 		"lixa":
-			_tit.text = "LIXA (TIRAR TINTA VELHA E FERRUGEM)"
+			_tit.text = "LIXADEIRA  ·  H: teclas"
 			_ajuda.text = "Mouse: mirar · Segura o botão esquerdo: lixar\nQ: agachar · ESPAÇO: puxar o banco · WASD: andar · M: serviços · ESC: terminar"
 		_:
-			_tit.text = "PINTURA NA MÃO"
+			_tit.text = "PINTURA  ·  H: teclas"
 			_ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer\nR: leque em pé/deitado · Q: agachar · ESPAÇO: puxar o banco · C: cores\nWASD: andar · M: serviços · ESC: terminar"
 
 

@@ -137,3 +137,14 @@ ICONES DA TELA
 MARCAS DE USO DA OFICINA
 - imagens/decais/*.png (óleo, pneu, sujeira de canto) — geradas por ferramentas/decais_oficina.py (ruído, sem foto de terceiros).
 - mapa_cic/blocos/drops_gi.res — luz global da oficina assada pelo testes/teste_visual.tscn (DROPS_ASSAR=1).
+
+SONS (23/12) — ronco esportivo e abertura. Todos CC0 (domínio público, sem crédito obrigatório), do freesound.org:
+- audio/motor/on_*.wav, off_*.wav (0900 a 4700), partida.wav: "Lotus Elise start rev idle" — victormalloy (sons/113205)
+- audio/motor/on_*.wav, off_*.wav (6000 e 7500): "Import car revs on Chassis Dyno with Turbo" — editboy23 (sons/496171)
+- audio/motor/pneu.wav: "Chrysler LHS tire squeal 04" — audible-edge (sons/71739)
+- audio/motor/estouro1-3.wav: "BACKFIRE" — CeebFrack (sons/105351)
+- audio/motor/espirro.wav: feito no computador (ferramentas/som/salvar.py)
+- chave de impacto na abertura: "1 Inch Impact Gun" — dudebrobrodude (sons/466716)
+- música da abertura: audio/drops-garage.mp3 (a da oficina)
+LOGO DA DROPS em vetor: ferramentas/logo_vetor.py (desenhada por cima da foto da parede da oficina).
+ROUPA DO AVATAR: modelos/personagens/avaturn/roupa_drops.png, feita por ferramentas/roupa_drops.py.

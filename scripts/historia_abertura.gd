@@ -1,24 +1,17 @@
 extends Node3D
-## MODO HISTÓRIA — abertura: o Drops (dono da Drops Garage) de costas, pintando a logo na parede com a pistola.
-## Termina, vira pra frente, fala com você, e aparece a loja do primeiro carro (os 5 baratos do começo).
+## MODO HISTÓRIA — abertura: o filme do jogo (videos/abertura_drops.ogv) e depois a loja do primeiro carro
+## (os 5 baratos do começo) girando embaixo da logo da Drops. (23/12) o boneco saiu da cena, a pedido do dono.
 ## Os próximos carros você compra na Drafael Motors (loja do Drafael), na cidade.
 
 const AMARELO := Color("ffd400")
-## o Drops: camiseta amarela da loja, calça jeans, cabelo raspado e barba
-const VISUAL_DROPS := {"cima": "camiseta", "cor_cima": "#ffd400", "baixo": "calca", "cor_baixo": "#2b3a5c",
-	"cor_tenis": "#18181b", "cabelo": "raspado", "barba": true, "cor_cabelo": "preto", "pele": "media"}
-const T_PINTA := 6.5        # segundos pintando a logo
-const T_VIRA := 1.1         # segundos virando pra frente
-const FALA := "Olá, sou o Drops! Bora fazer parte desse sonho?\nVocê ganhou R$ 20 mil: compre seu primeiro carro e customize sua imaginação!"
+const FALA := "Bora fazer parte desse sonho? Você ganhou R$ 20 mil:\nescolha seu primeiro carro e deixe ele do seu jeito!"
+const CARRO_POS := Vector3(0.35, 0.06, 0.9)   # carro no meio, embaixo da logo
 
 var cam: Camera3D
-var drops: Node3D           # modelo do Drops (com AnimationPlayer)
-var anim: AnimationPlayer
-var pistola: Node3D
 var logo_mat: ShaderMaterial
 var t := 0.0
-var fase := "pinta"         # (video ->) pinta -> vira -> fala -> loja
-const VIDEO := "res://videos/abertura_historia.ogv"   # vídeo de 7 s antes da cena 3D (se existir)
+var fase := "loja"          # (video ->) loja -> comprou
+const VIDEO := "res://videos/abertura_drops.ogv"   # (23/12) abertura feita com o próprio jogo (testes/filme_abertura.gd)
 const T_FADE := 0.9         # segundos do preto clareando depois do vídeo
 var video: VideoStreamPlayer
 var cortina: ColorRect      # preto por cima de tudo: faz a transição do vídeo pro Drops
@@ -48,7 +41,6 @@ func _ready() -> void:
 	lista = Dados.a_venda()
 	_sala()
 	_logo()
-	_drops()
 	_carro_expo()
 	_ui()
 	cam = Camera3D.new()
@@ -56,7 +48,6 @@ func _ready() -> void:
 	add_child(cam)
 	cam.current = true
 	_camera(0.0)
-	# (21/11) a parte do Drops pintando a logo agora é o vídeo: depois dele já abre a loja do primeiro carro
 	if ResourceLoader.exists(VIDEO) and not OS.has_environment("DROPS_SEM_VIDEO"):
 		_video()
 	else:
@@ -79,6 +70,8 @@ func _video() -> void:
 	camada.add_child(cortina)
 	video = VideoStreamPlayer.new()
 	video.stream = load(VIDEO)
+	video.volume_db = -3.0 + Dados.volume_db_extra()
+	Dados.musica.stream_paused = true        # a abertura tem a própria trilha
 	video.set_anchors_preset(Control.PRESET_FULL_RECT)
 	video.expand = true
 	video.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -92,6 +85,7 @@ func _video() -> void:
 	pular.position = Vector2(get_viewport().get_visible_rect().size.x - 150, 24)
 	fase = "video"
 	t = 0.0
+	get_viewport().disable_3d = true         # a loja 3D fica atrás do filme: não precisa desenhar ela agora
 	video.play()
 
 
@@ -99,6 +93,8 @@ func _fim_video() -> void:
 	if fase != "video":
 		return
 	video.stop()
+	get_viewport().disable_3d = false
+	Dados.musica.stream_paused = false
 	video.get_parent().get_node("pular_video").queue_free()
 	video.queue_free()
 	video = null
@@ -208,7 +204,7 @@ func _sala() -> void:
 	led.emission_enabled = true
 	led.emission = Color(1.0, 0.98, 0.94)
 	led.emission_energy_multiplier = 1.8
-	for x in [1.2, 2.6, 4.0]:
+	for x in [CARRO_POS.x - 1.4, CARRO_POS.x, CARRO_POS.x + 1.4]:
 		_caixa(Vector3(0.12, 0.04, 5.0), Vector3(x, 5.95, 1.2), led)
 	for z in [-1.0, 2.0, 5.0]:
 		_caixa(Vector3(0.05, 4.2, 0.12), Vector3(7.88, 2.6, z), led)
@@ -216,7 +212,7 @@ func _sala() -> void:
 	# luzes: refletor na logo, "softbox" em cima do carro, luz de preenchimento e contra-luz
 	var sp := SpotLight3D.new()
 	sp.position = Vector3(0, 5.2, 0.8)
-	sp.look_at_from_position(sp.position, Vector3(0, 2.3, PAREDE_Z), Vector3.UP)
+	sp.look_at_from_position(sp.position, Vector3(0, 2.8, PAREDE_Z), Vector3.UP)
 	sp.spot_range = 12.0
 	sp.spot_angle = 40.0
 	sp.spot_attenuation = 0.6
@@ -225,8 +221,8 @@ func _sala() -> void:
 	sp.shadow_blur = 1.5
 	add_child(sp)
 	var topo := SpotLight3D.new()
-	topo.position = Vector3(2.6, 5.8, 1.2)
-	topo.look_at_from_position(topo.position, Vector3(2.6, 0, 0.9), Vector3.FORWARD)
+	topo.position = Vector3(CARRO_POS.x, 5.8, 1.2)
+	topo.look_at_from_position(topo.position, Vector3(CARRO_POS.x, 0, 0.9), Vector3.FORWARD)
 	topo.spot_range = 9.0
 	topo.spot_angle = 38.0
 	topo.light_energy = 5.0
@@ -247,7 +243,7 @@ func _sala() -> void:
 	o.light_energy = 0.9
 	add_child(o)
 	var contra := OmniLight3D.new()     # contra-luz fria atrás do carro: recorta a silhueta
-	contra.position = Vector3(5.5, 1.6, -1.6)
+	contra.position = Vector3(CARRO_POS.x + 2.9, 1.6, -1.6)
 	contra.omni_range = 6.0
 	contra.light_color = Color("a9c4ff")
 	contra.light_energy = 1.6
@@ -279,7 +275,7 @@ func _logo() -> void:
 	var qm := QuadMesh.new()
 	qm.size = LOGO_TAM
 	q.mesh = qm
-	q.position = Vector3(0, 2.35, PAREDE_Z + 0.005)
+	q.position = Vector3(CARRO_POS.x, 2.85, PAREDE_Z + 0.005)
 	var sh := Shader.new()
 	sh.code = """
 shader_type spatial;
@@ -303,8 +299,7 @@ void fragment() {
 	float perto = 1.0 - smoothstep(0.0, 0.12, distance(UV, bico));
 	ALBEDO = c.rgb * 0.82;   // tinta fosca: não estoura de branco embaixo do refletor
 	ROUGHNESS = mix(0.8, 0.3, perto);
-	ALPHA = a;
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ALPHA = a;   // (23/12) mistura lisa: o recorte deixava a beirada da logo picotada
 }
 """
 	logo_mat = ShaderMaterial.new()
@@ -312,35 +307,6 @@ void fragment() {
 	logo_mat.set_shader_parameter("logo", load("res://imagens/logo_drops_parede.png"))
 	q.material_override = logo_mat
 	add_child(q)
-
-
-func _drops() -> void:
-	drops = Pessoa.criar("res://modelos/personagens/protagonista.glb", 1.78)
-	add_child(drops)
-	Pessoa.vestir(drops, VISUAL_DROPS)
-	drops.position = Vector3(-0.2, 0, PAREDE_Z + 1.45)
-	drops.rotation.y = PI          # de costas pra câmera, olhando a parede
-	anim = drops.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	_tocar("Idle_Torch")
-	# pistola na mão esquerda (a mesma do jogo), com a névoa amarela
-	var esq := drops.find_child("Skeleton3D", true, false) as Skeleton3D
-	if esq and esq.find_bone("hand_l") >= 0:
-		var ba := BoneAttachment3D.new()
-		ba.bone_name = "hand_l"
-		esq.add_child(ba)
-		pistola = Ferramenta.criar("pistola", AMARELO, true)
-		ba.add_child(pistola)
-		Ferramenta.soltar(pistola, true)
-
-
-func _tocar(nome: String) -> void:
-	if anim == null:
-		return
-	for n in ["drops/" + nome, nome]:
-		if anim.has_animation(n):
-			if anim.current_animation != n:
-				anim.play(n, 0.3)
-			return
 
 
 ## o carro em exposição (aparece na loja, do lado do Drops)
@@ -352,7 +318,7 @@ func _carro_expo() -> void:
 	cm.height = 0.06
 	giro.mesh = cm
 	giro.material_override = _mat(Color("1a1a1e"), 0.3, 0.3)
-	giro.position = Vector3(2.6, 0.03, 0.9)
+	giro.position = Vector3(CARRO_POS.x, 0.03, CARRO_POS.z)
 	add_child(giro)
 	var aro := MeshInstance3D.new()
 	var tm := TorusMesh.new()
@@ -364,7 +330,7 @@ func _carro_expo() -> void:
 	ma.emission = AMARELO
 	ma.emission_energy_multiplier = 1.5
 	aro.material_override = ma
-	aro.position = Vector3(2.6, 0.065, 0.9)
+	aro.position = Vector3(CARRO_POS.x, 0.065, CARRO_POS.z)
 	add_child(aro)
 
 
@@ -377,7 +343,7 @@ func _mostrar_carro() -> void:
 	var d: Dictionary = Dados.carros[i]
 	carro_vis = CarroVisual.new()
 	add_child(carro_vis)
-	carro_vis.position = Vector3(2.6, 0.06, 0.9)
+	carro_vis.position = CARRO_POS
 	carro_vis.montar(d, Dados.cfg(i))
 	nome_l.text = str(d["nome"])
 	sub_l.text = str(d.get("sub", "")).to_upper()
@@ -494,8 +460,8 @@ func _posicionar() -> void:
 	var tt := get_viewport().get_visible_rect().size
 	painel.size = Vector2(clampf(tt.x * 0.34, 360.0, 460.0), 0)
 	painel.position = Vector2(tt.x - painel.size.x - 28, tt.y * 0.5 - 170)
-	legenda.size = Vector2(tt.x - 80, 90)
-	legenda.position = Vector2(40, tt.y - 120)
+	legenda.size = Vector2(painel.position.x - 60, 90)   # só na parte livre: não passa por trás do painel
+	legenda.position = Vector2(30, tt.y - 110)
 	var p := ui.get_node("pular") as Control
 	p.position = Vector2(tt.x - 150, 24)
 
@@ -522,20 +488,11 @@ func _pular() -> void:
 	if fase == "video":
 		_fim_video()
 		return
-	if fase in ["pinta", "vira", "fala"]:
-		logo_mat.set_shader_parameter("revela", 1.0)
-		_abrir_loja()
 
 
 func _abrir_loja() -> void:
 	fase = "loja"
 	t = 0.0
-	if pistola:
-		Ferramenta.soltar(pistola, false)
-		pistola.visible = false
-	drops.rotation.y = 0.35
-	drops.position = Vector3(-0.6, 0, PAREDE_Z + 2.4)   # sai da frente da parede pra perto do carro
-	_tocar("Idle")
 	legenda.text = FALA
 	legenda.visible = true
 	painel.visible = true
@@ -555,38 +512,8 @@ func _process(dt: float) -> void:
 	match fase:
 		"video":
 			# segurança: se o vídeo travar ou não tocar, segue mesmo assim
-			if t > 9.0 or (t > 0.5 and video and not video.is_playing()):
+			if t > 22.0 or (t > 0.5 and video and not video.is_playing()):
 				_fim_video()
-		"pinta":
-			var r := clampf(t / T_PINTA, 0.0, 1.0)
-			logo_mat.set_shader_parameter("revela", r)
-			# o corpo varre de um lado pro outro acompanhando a faixa que está sendo pintada
-			var faixa := floorf(r * 4.0)
-			var x := fposmod(r * 4.0, 1.0)
-			if int(faixa) % 2 == 1:
-				x = 1.0 - x
-			logo_mat.set_shader_parameter("bico", Vector2(x, (faixa + 0.5) / 4.0))
-			drops.rotation.y = PI + (x - 0.5) * 0.7
-			if r >= 1.0:
-				fase = "vira"
-				t = 0.0
-				if pistola:
-					Ferramenta.soltar(pistola, false)
-				_tocar("Idle")
-		"vira":
-			var e := clampf(t / T_VIRA, 0.0, 1.0)
-			e = e * e * (3.0 - 2.0 * e)
-			drops.rotation.y = lerp_angle(PI, 0.0, e)
-			if e >= 1.0:
-				fase = "fala"
-				t = 0.0
-				if pistola:
-					pistola.visible = false
-				legenda.text = FALA
-				legenda.visible = true
-		"fala":
-			if t > 3.0:
-				_abrir_loja()
 		"loja":
 			if carro_vis:
 				_giro += dt * 0.35
@@ -598,21 +525,10 @@ func _process(dt: float) -> void:
 	_testes()
 
 
-## câmera: atrás do Drops vendo a logo; depois afasta pra mostrar ele, a logo e o carro
+## câmera: carro e logo no meio da parte livre da tela (o painel de compra fica na direita)
 func _camera(dt: float) -> void:
-	var pos: Vector3
-	var alvo: Vector3
-	match fase:
-		"pinta":
-			var e := clampf(t / T_PINTA, 0.0, 1.0)
-			pos = Vector3(-1.4, 1.9, 2.6).lerp(Vector3(0.6, 1.7, 3.3), e)
-			alvo = Vector3(0, 2.1, PAREDE_Z)
-		"vira", "fala":
-			pos = Vector3(0.2, 1.6, 2.4)
-			alvo = Vector3(-0.2, 1.45, PAREDE_Z + 1.45)
-		_:
-			pos = Vector3(1.6, 2.1, 7.4)
-			alvo = Vector3(1.4, 1.1, 0.4)
+	var pos := Vector3(0.9, 1.75, 7.6)
+	var alvo := Vector3(0.35, 1.55, 0.2)
 	if dt <= 0.0:
 		cam.global_position = pos
 	else:
@@ -626,9 +542,7 @@ func _camera(dt: float) -> void:
 func _testes() -> void:
 	if _foto == "":
 		return
-	var marcas := {"video": fase == "video" and t > 3.0, "fade": fase == "pinta" and t > T_FADE * 0.4,
-		"pinta_meio": fase == "pinta" and t > T_PINTA * 0.5, "vira": fase == "fala" and t > 0.3,
-		"loja": fase == "loja" and t > 1.5}
+	var marcas := {"video": fase == "video" and t > 3.0, "loja": fase == "loja" and t > 1.5}
 	for nome in marcas:
 		if marcas[nome] and not _fotos_tiradas.has(nome):
 			_fotos_tiradas[nome] = true

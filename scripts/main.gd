@@ -74,6 +74,7 @@ var som_motor: AudioStreamPlayer3D    # (22/11) ronco do motor (sobe com a "rota
 var som_pneu: AudioStreamPlayer3D     # pneu cantando (drift, freada forte, curva escorregando)
 var som_partida: AudioStreamPlayer3D
 var _rpm := 0.0
+var ronco: RoncoMotor                # (23/12) ronco esportivo em camadas (gravações de verdade); o som_motor antigo só se faltar
 var _motor_ligado := true
 var raspa_som_t := 0.0
 var ar_som_t := 0.0
@@ -216,7 +217,7 @@ func _montar_so_oficina() -> void:
 	add_child(parede)
 	parede.global_transform = Transform3D(mapa.drops_xf.basis, mapa.drops_ponto(Vector3(1.48, 2.5, 13.3)))
 	descer.call_deferred()
-	toast("PRÉ-TESTE DA OFICINA: chega perto do carro e aperta E", 5.0)
+	toast("PRÉ-TESTE DA OFICINA: pega a pistola no canto da cabine (E) e leva até o carro", 5.0)
 
 
 # ---------------------------------------------------------------- fim de tarde
@@ -930,6 +931,9 @@ func _efeitos() -> void:
 	som_raspa.volume_db = 2.0
 	som_raspa.unit_size = 8.0
 	add_child(som_raspa)
+	if RoncoMotor.existe():
+		ronco = RoncoMotor.new()
+		add_child(ronco)
 	som_motor = AudioStreamPlayer3D.new()
 	som_motor.stream = _som("res://audio/motor.ogg", true)
 	som_motor.unit_size = 10.0
@@ -937,7 +941,7 @@ func _efeitos() -> void:
 	som_motor.bus = "Master"
 	add_child(som_motor)
 	som_pneu = AudioStreamPlayer3D.new()
-	som_pneu.stream = _som("res://audio/pneu.ogg", true)
+	som_pneu.stream = RoncoMotor._laco("pneu.wav") if RoncoMotor.existe() else _som("res://audio/pneu.ogg", true)
 	som_pneu.unit_size = 10.0
 	som_pneu.volume_db = -60.0
 	add_child(som_pneu)
@@ -1031,7 +1035,7 @@ func _ruido(dur: float, decai: float, corte: float, laco := false) -> AudioStrea
 # ---------------------------------------------------------------- carro
 func _criar_carro(pos: Vector3, giro: float) -> void:
 	if carro:
-		for sp in [som_raspa, som_motor, som_pneu, som_partida]:
+		for sp in [som_raspa, som_motor, som_pneu, som_partida, ronco]:
 			if sp and sp.get_parent() == carro:
 				sp.reparent(self, false)
 		carro.queue_free()
@@ -1097,10 +1101,12 @@ func _criar_carro(pos: Vector3, giro: float) -> void:
 		# (sem fumaça nas rodas: tirada a pedido)
 	som_raspa.reparent(carro, false)
 	som_raspa.position = Vector3.ZERO
-	for sp in [som_motor, som_pneu, som_partida]:
+	for sp in [som_motor, som_pneu, som_partida, ronco]:
 		if sp:
 			sp.reparent(carro, false)
 			sp.position = Vector3(0, 0.6, float(dados["axF"]) * 0.8) if sp != som_pneu else Vector3(0, 0.3, 0)
+	if ronco:
+		ronco.position = Vector3(0, 0.35, float(dados["axR"]) - 0.7)   # quem ronca é o escape, atrás
 	cam_pos = carro.global_position - carro.global_basis.z * 7.0 + Vector3.UP * 2.5
 	_ar_texto()
 
@@ -1203,6 +1209,9 @@ func _physics_process(dt: float) -> void:
 ## partida e depois o motor em marcha lenta
 func _ligar_motor() -> void:
 	_motor_ligado = true
+	if ronco:
+		ronco.ligar()
+		return
 	if som_partida and som_partida.stream:
 		som_partida.play()
 	if som_motor and som_motor.stream:
@@ -1216,6 +1225,8 @@ func _ligar_motor() -> void:
 ## atualizado, e a pé ele não é: ficava roncando com você andando pela oficina)
 func _desligar_motor() -> void:
 	_motor_ligado = false
+	if ronco:
+		ronco.desligar()
 	for sp: AudioStreamPlayer3D in [som_motor, som_pneu]:
 		if sp and sp.playing:
 			var tw := create_tween()
@@ -1225,6 +1236,12 @@ func _desligar_motor() -> void:
 
 ## ronco do motor: 5 marchas simuladas (a rotação sobe e cai a cada troca) + pneu cantando quando escorrega
 func _sons_carro(dt: float, vel: float, acel: float, freio: float, mao: bool) -> void:
+	if ronco:
+		if not pe and _motor_ligado and not ronco.ligado:
+			ronco.ligar()
+		ronco.atualizar(dt, vel, maxf(10.0, float(dados.get("vmax", 50)) * 0.9), 0.0 if pe else acel, mao)
+		_som_pneu(dt, vel, freio, mao)
+		return
 	if som_motor == null or som_motor.stream == null:
 		return
 	if pe:
@@ -1249,7 +1266,16 @@ func _sons_carro(dt: float, vel: float, acel: float, freio: float, mao: bool) ->
 	_rpm = move_toward(_rpm, alvo, dt * (3.5 if alvo > _rpm else 2.2))
 	som_motor.pitch_scale = 0.6 + _rpm * 1.4   # motor.ogg: 4 cilindros a ~1800 rpm (feito no computador, ver LEIA-ME)
 	som_motor.volume_db = move_toward(som_motor.volume_db, -15.0 + 7.0 * acel + 4.0 * _rpm, dt * 40.0)
-	# pneu: de lado (drift/curva escorregando), freio de mão ou freada forte
+	_som_pneu(dt, vel, freio, mao)
+
+
+## pneu: de lado (drift/curva escorregando), freio de mão ou freada forte
+func _som_pneu(dt: float, vel: float, freio: float, mao: bool) -> void:
+	if pe:
+		som_pneu.volume_db = -60.0
+		som_pneu.stop()
+		return
+	var v := absf(vel)
 	var lado := absf(carro.linear_velocity.dot(carro.global_basis.x))
 	var canta := 0.0
 	if v > 5.0:
@@ -1756,9 +1782,12 @@ func tirar_foto() -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	foto_ui.visible = true
-	var logo: Image = (load("res://imagens/logo_drops.jpg") as Texture2D).get_image()
+	var logo: Image = (load("res://imagens/logo_drops_limpa.png") as Texture2D).get_image()
 	if logo:
-		logo.convert(img.get_format())
+		if logo.is_compressed():
+			logo.decompress()
+		logo.convert(Image.FORMAT_RGBA8)
+		img.convert(Image.FORMAT_RGBA8)
 		var lw := int(img.get_width() * 0.16)
 		logo.resize(lw, int(lw * float(logo.get_height()) / logo.get_width()), Image.INTERPOLATE_LANCZOS)
 		var margem := int(img.get_width() * 0.02)
@@ -1907,9 +1936,14 @@ func _estilo_ar() -> void:
 	if pessoa:
 		pessoa.segurar_celular(cel)
 	_posicionar_botoes.call_deferred()
-	stick.visible = pe
+	stick.visible = pe and _com_toque()   # (23/12) no PC anda no WASD: o direcional de dedo só ocupava a tela
 	pe_botoes.visible = pe
 	partes_box.visible = pe and not visual.partes.is_empty()
+
+
+func _com_toque() -> bool:
+	# (o is_touchscreen_available() responde "sim" no PC, porque o projeto finge toque com o mouse)
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
 
 func _montar_partes_ui() -> void:
@@ -1960,8 +1994,10 @@ func _a_pe(_dt: float) -> void:
 		pessoa.desejo = frente * -v.y + direita * v.x
 		pessoa.correndo = stick_v.length() > 0.92 or Input.is_physical_key_pressed(KEY_SHIFT)
 	var perto := pessoa.global_position.distance_to(carro.global_position) < 4.0
-	(botoes["entrar"] as Button).modulate.a = 1.0 if perto else 0.45
-	partes_box.visible = perto and not visual.partes.is_empty()
+	# (23/12) tela limpa: ENTRAR NO CARRO e ABRIR PORTAS só perto do carro e de mão vazia
+	var maos: bool = oficina != null and oficina.posto != null and (oficina.posto.na_mao != "" or oficina.banco.na_mao)
+	(botoes["entrar"] as Button).visible = perto and not maos
+	partes_box.visible = perto and not maos and not visual.partes.is_empty() and not (oficina and oficina.barra_aberta)
 	(botoes["dancar"] as Button).button_pressed = pessoa.dancando
 
 
@@ -2036,6 +2072,8 @@ func _input(e: InputEvent) -> void:
 			else: descer()
 		elif k == KEY_E and pe and oficina:
 			oficina.interagir()
+		elif k == KEY_M and pe and oficina and not (oficina.mao and oficina.mao.ativo):
+			oficina.alternar_barra()
 		elif k == KEY_B and pe and oficina and oficina.banco:
 			oficina.banco.tecla()
 		elif k == KEY_N:   # (22/12) liga/desliga toda a música, em qualquer lugar
@@ -2347,6 +2385,11 @@ func _hud() -> void:
 	b_banco.custom_minimum_size = Vector2(210, 70)
 	b_banco.visible = false
 	b_banco.pressed.connect(func(): if oficina and oficina.banco: oficina.banco.tecla())
+	var b_serv := _botao_ui("SERVIÇOS (M)", "servicos")   # (23/12) a barra de serviços agora só abre quando chama
+	b_serv.reparent(pe_botoes)
+	b_serv.custom_minimum_size = Vector2(170, 70)
+	b_serv.visible = false
+	b_serv.pressed.connect(func(): if oficina: oficina.alternar_barra())
 	var b_linha := _botao_ui("▲▼", "acao_linha")
 	b_linha.reparent(pe_botoes)
 	b_linha.custom_minimum_size = Vector2(80, 70)
@@ -2807,6 +2850,91 @@ func _teste_banco() -> void:
 		stick_v = Vector2(0, -1.0)   # anda pra frente
 	elif _f == 165:
 		stick_v = Vector2.ZERO
+
+
+## (23/12) ferramentas nos cantos: pega a pistola, pinta, guarda, pega a lixadeira/martelinho; e o ronco novo
+func _teste_posto() -> void:
+	var po: PostoFerramentas = oficina.posto if oficina else null
+	if OS.has_environment("DROPS_FOTO2") and _f in [69, 74, 82, 100, 105, 171, 177]:
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO2") % str(_f))
+	match _f:
+		5:
+			intro = 0.0
+			for i in Dados.carros.size():
+				if Dados.carros[i]["id"] == "saveirog5":
+					Dados.idx = i
+			_criar_carro(carro.global_position + Vector3.UP * 0.8, carro.rotation.y)
+		20:
+			var mid := (float(dados["axF"]) + float(dados["axR"])) / 2.0
+			var ez: Vector3 = mapa.drops_xf.basis * Oficina.ELEV_EIXO
+			teletransportar(mapa.drops_ponto(Oficina.ELEV) - ez * mid, atan2(ez.x, ez.z))
+			print("tp ronco: existe ", ronco != null, " ligado ", ronco.ligado if ronco else false)
+		60:
+			descer()
+		70, 150:
+			pessoa.global_position = mapa.drops_ponto(PostoFerramentas.PINTURA + Vector3(-0.1, 0.05, 0.9))
+		76:
+			print("tp canto da pintura: E = ", oficina._acao, " | entrar visível ", botoes["entrar"].visible, " serviços ", botoes["servicos"].visible, " barra ", oficina.barra_elev.visible)
+			oficina.interagir()
+			print("tp pegou: ", po.na_mao, " pendurada some ", not (po._pecas["pistola"] as Node3D).visible)
+		80:
+			print("tp na mão do boneco: ", pessoa._ferr != null, " E = ", oficina._acao)
+			pessoa.global_position = mapa.drops_ponto(Oficina.ELEV + Vector3(1.75, 0.05, -0.4))
+		86:
+			print("tp do lado do carro: distância ", snappedf(po.dist_carro(), 0.01), " E = ", oficina._acao, " entrar visível ", botoes["entrar"].visible)
+			oficina.interagir()
+			print("tp pintando: ", oficina.mao.ativo, " ", oficina.mao.ferramenta, " misturador ", oficina.mao.painel_cor.visible)
+		96:
+			oficina.mao.fechar()
+		102:
+			print("tp terminou: continua na mão ", po.na_mao, " modelo ", pessoa._ferr != null, " E = ", oficina._acao)
+			oficina.interagir()
+			print("tp de novo: misturador ", oficina.mao.painel_cor.visible)
+			oficina.mao.fechar()
+		156:
+			print("tp voltou no canto: E = ", oficina._acao)
+			oficina.interagir()
+			print("tp guardou: mão '", po.na_mao, "' pendurada ", (po._pecas["pistola"] as Node3D).visible)
+			pessoa.global_position = mapa.drops_ponto(PostoFerramentas.FUNILARIA + Vector3(0.95, 0.05, 0.0))
+		164:
+			for alvo in ["martelo", "lixa"]:
+				var pz: Vector3 = (po._pecas[alvo] as Node3D).global_position
+				cam.look_at(pz)
+				var ac := po.acao(oficina.local(pessoa.global_position))
+				po.fazer(ac)
+				print("tp canto da funilaria olhando pro ", alvo, ": ", ac, " -> ", po.na_mao)
+				po.guardar()
+			po.pegar("lixa")
+			oficina.alternar_barra()
+		168:
+			pessoa.global_position = mapa.drops_ponto(Oficina.ELEV + Vector3(1.75, 0.05, -0.4))
+		174:
+			print("tp lixa no carro: E = ", oficina._acao)
+			oficina.interagir()
+			print("tp lixando: ", oficina.mao.ativo, " ", oficina.mao.ferramenta)
+			oficina.mao.fechar()
+			oficina.alternar_barra()
+		178:
+			print("tp barra com M: ", oficina.barra_elev.visible, " botões ", oficina.barra_elev.get_child(0).get_child_count())
+			entrar_carro()
+		186:
+			print("tp entrou no carro: mão '", po.na_mao, "' motor ligado ", ronco.ligado, " partida tocando ", ronco._partida.playing)
+			var dtq := 1.0 / 60.0
+			var linha := []
+			ronco._t_partida = 0.0
+			ronco.rpm = 1000.0
+			for i in 90:
+				ronco.atualizar(dtq, 0.0, 45.0, 1.0)
+				if i % 15 == 0: linha.append(int(ronco.rpm))
+			print("tp acelerando parado (corta em 6900): ", linha)
+			linha.clear()
+			var v := 0.0
+			for i in 900:
+				v = minf(v + dtq * 3.2, 44.0)
+				ronco.atualizar(dtq, v, 45.0, 1.0)
+				if i % 60 == 0: linha.append("%dª %d" % [ronco.marcha + 1, int(ronco.rpm)])
+			print("tp arrancada: ", linha)
+			get_tree().quit()
 
 
 func _teste_reforma() -> void:
@@ -4061,6 +4189,8 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "pintura":
 		_teste_pintura()
 		return
+	if OS.get_environment("DROPS_TESTE") == "posto":
+		_teste_posto()
 	if OS.get_environment("DROPS_TESTE") == "banco":
 		_teste_banco()
 		return

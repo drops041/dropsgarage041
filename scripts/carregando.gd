@@ -5,7 +5,7 @@ extends CanvasLayer
 ##   Carregando.ir("res://cenas/main.tscn")           -> troca de cena com a tela na frente
 ##   Carregando.durante(func(): ..., "Trocando carro") -> cobre a tela enquanto roda algo pesado
 
-const LOGO := "res://imagens/logo_drops.jpg"
+const LOGO := "res://imagens/logo_drops_limpa.png"
 const DICAS := [
 	"Dica: na oficina, aperte Z pra desfazer a última demão de tinta.",
 	"Dica: escolha a cor no misturador antes de pegar a pistola.",
