@@ -38,7 +38,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-22c"
+const VERSAO_JOGO := "2026-12-22d"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -110,6 +110,8 @@ var _voltar_historia := false
 const MUSICAS := [["res://audio/drops-garage.mp3", "Drops Garage"], ["res://audio/mega_funk.mp3", "Set Mega Funk (Xhakinha)"]]
 var musica: AudioStreamPlayer
 var faixa := 0
+var musica_ligada := true       # (22/12) PARAR desliga TODA música: a do jogo e as caixas de som (fica salvo)
+var _caixas: Array = []          # caixas de som do cenário: [AudioStreamPlayer3D, volume original em dB]
 var volume_musica := 0.8        # 0..1, só a música (os efeitos não mudam)
 var tutorial_feito := false     # (v36) dicas da primeira vez já vistas
 var dicas := {}                  # (v37) dicas da oficina já mostradas (elevador, rodas)
@@ -145,6 +147,7 @@ func _carregar_faixa() -> void:
 
 func aplicar_volume() -> void:
 	musica.volume_db = linear_to_db(maxf(volume_musica, 0.001)) - 6.0
+	_ajustar_caixas()
 
 
 func mudar_volume(v: float) -> void:
@@ -157,7 +160,9 @@ func mudar_volume(v: float) -> void:
 func proxima_musica(passo := 1) -> void:
 	faixa = posmod(faixa + passo, MUSICAS.size())
 	_carregar_faixa()
+	musica_ligada = true
 	musica.play()
+	_ajustar_caixas()
 	salvar()
 
 
@@ -171,10 +176,39 @@ func painel_musica() -> PanelContainer:
 
 
 func tocar_musica(sim: bool) -> void:
+	musica_ligada = sim
 	if sim and not musica.playing:
 		musica.play()
 	elif not sim:
 		musica.stop()
+	_ajustar_caixas()
+	salvar()
+
+
+## (22/12) caixas de som do cenário (oficina, encontro, barracão): antes elas não obedeciam o PARAR nem o volume
+func caixa_de_som(som: AudioStreamPlayer3D) -> void:
+	_caixas.append([som, som.volume_db])
+	som.play()
+	_ajustar_caixas()
+
+
+func _ajustar_caixas() -> void:
+	_caixas = _caixas.filter(func(c): return is_instance_valid(c[0]))
+	for c in _caixas:
+		(c[0] as AudioStreamPlayer3D).stream_paused = not musica_ligada or volume_musica <= 0.0
+		(c[0] as AudioStreamPlayer3D).volume_db = float(c[1]) + volume_db_extra()
+
+
+## quanto a barra de volume muda (0 dB no padrão de 80%)
+func volume_db_extra() -> float:
+	return linear_to_db(maxf(volume_musica, 0.0001) / 0.8)
+
+
+## tem alguma música tocando agora (do jogo ou das caixas)?
+func som_ligado() -> bool:
+	if musica.playing:
+		return true
+	return musica_ligada and _caixas.any(func(c): return is_instance_valid(c[0]) and (c[0] as AudioStreamPlayer3D).is_inside_tree())
 
 
 ## Tela cheia no PC: o jogo já abre em tela cheia (project.godot, window/size/mode=3).
@@ -240,6 +274,7 @@ func _ready() -> void:
 			dinheiro = maxi(1000000, int(salvo.get("dinheiro", 1000000)))
 			recordes = salvo.get("recordes", {})
 			volume_musica = clampf(float(salvo.get("volume_musica", 0.8)), 0.0, 1.0)
+			musica_ligada = bool(salvo.get("musica_ligada", true))
 			graficos = str(salvo.get("graficos", "alto"))
 			reforma = bool(salvo.get("reforma", true))
 			sala_garagem = str(salvo.get("sala_garagem", "nova"))
@@ -419,7 +454,7 @@ func salvar() -> void:
 	var lv := _livre if modo == "historia" else {"idx": idx, "configs": configs, "dinheiro": dinheiro}
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
+		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
 	if modo == "historia":
 		var h := FileAccess.open(ARQUIVO_HISTORIA, FileAccess.WRITE)
 		if h:

@@ -52,7 +52,7 @@ var _p_ant := Vector3.ZERO
 var _p_cur := Vector3.ZERO
 var _tem_p := false
 var _base_modelo := Vector3.ZERO
-var elevar := 0.0   # (20/12) em cima da escadinha de pintor: o corpo sobe junto (a colisão fica no chão)
+var sem_degrau := false       # (22/12) em cima do banco de pintor: não escala o carro
 var avanco := Vector3.ZERO   # (22/12) debruçado sobre o carro: o corpo acompanha o olho
 var pos_lisa := Vector3.ZERO
 var anim: AnimationPlayer
@@ -958,7 +958,7 @@ func _process(dt: float) -> void:
 		return
 	pos_lisa = lisa()
 	_degrau_y = lerpf(_degrau_y, 0.0, 1.0 - exp(-dt * 16.0))
-	modelo.position = _base_modelo + (pos_lisa - global_position) + Vector3(0, _degrau_y + elevar, 0) + avanco
+	modelo.position = _base_modelo + (pos_lisa - global_position) + Vector3(0, _degrau_y, 0) + avanco
 	if _girar:
 		var vel_giro := 10.0 if not _trab.is_empty() else (16.0 if (mirando or olhar_fixo) else 13.0)
 		modelo.rotation.y = lerp_angle(modelo.rotation.y, _yaw_alvo, 1.0 - exp(-dt * vel_giro))
@@ -999,7 +999,7 @@ func _physics_process(dt: float) -> void:
 		velocity.y -= gravidade * dt
 	# sobe degrau (calçada, piso da oficina): se vai bater, tenta passar 30 cm mais alto
 	var anda := Vector3(velocity.x, 0, velocity.z) * dt
-	if anda.length() > 0.001 and test_move(global_transform, anda):
+	if anda.length() > 0.001 and not sem_degrau and test_move(global_transform, anda):
 		var acima := global_transform.translated(Vector3.UP * 0.32)
 		if not test_move(global_transform, Vector3.UP * 0.32) and not test_move(acima, anda):
 			global_position += Vector3.UP * 0.32

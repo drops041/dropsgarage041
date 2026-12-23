@@ -49,6 +49,7 @@ var barra: ProgressBar
 # pintura
 var pintando := false
 var laje: Laje
+var banco: BancoPintor
 var desm: Desmontagem                            # (fase 2) tirar/colocar portas, capô e porta-malas
 var _cam_ang := 0.0
 var painel_pintura: PanelContainer
@@ -80,6 +81,8 @@ func _ready() -> void:
 	desm.m = m
 	desm.of = self
 	raiz.add_child(desm)
+	banco = BancoPintor.new(self)      # (22/12) banco de pintor, guardado no canto da cabine
+	raiz.add_child(banco)
 	mao = PinturaMao.new(self)
 	add_child(mao)
 
@@ -455,8 +458,8 @@ func _caixa_som() -> void:
 	som.unit_size = 3.0
 	som.max_distance = 25.0
 	som.position = Vector3(0, 0.35, 0.2)
-	som.autoplay = true
 	cx.add_child(som)
+	Dados.caixa_de_som(som)
 
 
 ## pessoa/carro dentro da Drops (pra abaixar a música do jogo e ouvir o som da oficina)
@@ -665,6 +668,9 @@ func _escolher_acao() -> void:
 		return
 	var p: Vector3 = m.pessoa.global_position
 	var l := local(p)
+	if banco and banco.na_mao:
+		_acao = "COLOCAR BANCO"
+		return
 	# 0) (v40) escada da laje e sinuca
 	if laje and segurando == "":
 		_acao = laje.acao(l)
@@ -756,6 +762,9 @@ func _mostrar_botao() -> void:
 		return
 	b.visible = _acao != ""
 	b.text = _acao
+	var bb: Button = m.botoes.get("banco")
+	if bb and banco:
+		bb.visible = m.pe and not banco.na_mao and banco.perto() and not m.pessoa.ocupado()
 	var trocar: Button = m.botoes.get("acao_linha")
 	if trocar:
 		trocar.visible = _acao.begins_with("PEGAR") and _par_vertical(_alvo_rack) >= 0
@@ -782,7 +791,9 @@ func trocar_linha() -> void:
 func interagir() -> void:
 	if _acao == "":
 		return
-	if _acao in ["SUBIR NA LAJE", "DESCER DA LAJE", "JOGAR SINUCA"]:
+	if _acao == "COLOCAR BANCO":
+		banco.colocar()
+	elif _acao in ["SUBIR NA LAJE", "DESCER DA LAJE", "JOGAR SINUCA"]:
 		laje.fazer(_acao)
 	elif _acao.begins_with("TIRAR ") or _acao.begins_with("COLOCAR ") or _acao.begins_with("GUARDAR ") \
 			or (_acao.begins_with("PEGAR ") and desm and desm._alvo != "" and _alvo_rack < 0):

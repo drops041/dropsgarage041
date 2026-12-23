@@ -656,8 +656,8 @@ func _galpao(hx: Transform3D) -> void:
 	som_galpao.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	som_galpao.volume_db = 4.0
 	som_galpao.position = Vector3(0, 3.0, 0)
-	som_galpao.autoplay = true
 	raiz.add_child(som_galpao)
+	Dados.caixa_de_som(som_galpao)
 
 
 ## música do jogo abaixa quando você chega no galpão (pra ouvir o som do encontro)
@@ -674,7 +674,7 @@ func _mixar_galpao() -> void:
 		vol = minf(vol, -14.0)   # na oficina: a música do jogo abaixa e dá pra ouvir a caixa de som
 	if barracao and barracao.dentro(alvo.global_position):
 		vol = minf(vol, -30.0)   # no barracão: o som do evento manda
-	Dados.musica.volume_db = lerpf(Dados.musica.volume_db, vol, 0.08)
+	Dados.musica.volume_db = lerpf(Dados.musica.volume_db, vol + Dados.volume_db_extra(), 0.08)   # respeita a barra de volume
 
 
 ## carros na vitrine da concessionária (os mais novos)
@@ -2021,6 +2021,11 @@ func _input(e: InputEvent) -> void:
 			else: descer()
 		elif k == KEY_E and pe and oficina:
 			oficina.interagir()
+		elif k == KEY_B and pe and oficina and oficina.banco:
+			oficina.banco.tecla()
+		elif k == KEY_N:   # (22/12) liga/desliga toda a música, em qualquer lugar
+			Dados.tocar_musica(not Dados.som_ligado())
+			toast("MÚSICA LIGADA (N desliga)" if Dados.musica_ligada else "MÚSICA DESLIGADA (N liga)", 1.4)
 		elif k == KEY_V and pe and not (oficina and oficina.mao and oficina.mao.ativo):
 			primeira_pessoa = not primeira_pessoa
 			toast("PRIMEIRA PESSOA (V volta)" if primeira_pessoa else "TERCEIRA PESSOA (V troca)", 1.2)
@@ -2322,6 +2327,11 @@ func _hud() -> void:
 	acao.add_theme_color_override("font_hover_color", Color.BLACK)
 	acao.visible = false
 	acao.pressed.connect(func(): if oficina: oficina.interagir())
+	var b_banco := _botao_ui("PEGAR BANCO (B)", "banco")
+	b_banco.reparent(pe_botoes)
+	b_banco.custom_minimum_size = Vector2(210, 70)
+	b_banco.visible = false
+	b_banco.pressed.connect(func(): if oficina and oficina.banco: oficina.banco.tecla())
 	var b_linha := _botao_ui("▲▼", "acao_linha")
 	b_linha.reparent(pe_botoes)
 	b_linha.custom_minimum_size = Vector2(80, 70)
@@ -2717,6 +2727,73 @@ func _teste14() -> void:
 
 ## (19/12) REFORMA: carro chega acabado (amassados + tinta velha), martelinho na mão tira os amassados,
 ## lixa na mão lixa um pedaço, boneco lixa o resto, pintura nova limpa tudo; modo livre "deixar novo"
+## (22/12) banco de pintor (pegar no canto, levar, colocar, subir andando), ferramenta na mão e música desligando tudo
+func _teste_banco() -> void:
+	var b: BancoPintor = oficina.banco if oficina else null
+	match _f:
+		5:
+			intro = 0.0
+			for i in Dados.carros.size():
+				if Dados.carros[i]["id"] == "saveirog3":
+					Dados.idx = i
+			_criar_carro(carro.global_position + Vector3.UP * 0.8, carro.rotation.y)
+		20:
+			var mid := (float(dados["axF"]) + float(dados["axR"])) / 2.0
+			var ez: Vector3 = mapa.drops_xf.basis * Oficina.ELEV_EIXO
+			teletransportar(mapa.drops_ponto(Oficina.ELEV) - ez * mid, atan2(ez.x, ez.z))
+		60:
+			descer()
+		70:
+			pessoa.global_position = mapa.drops_ponto(BancoPintor.CANTO + Vector3(1.0, 0.05, 0.2))
+		85:
+			print("tb no canto: perto ", b.perto(), " botão ", botoes["banco"].visible, " lugar ", b.position)
+			b.tecla()
+			print("tb pegou: ", b.na_mao)
+		90:
+			print("tb ação com ele na mão: ", oficina._acao)
+			var cc: Vector3 = visual.corpo.global_transform * visual.caixa_lataria().get_center()
+			var pp: Vector3 = cc + carro.global_basis.x * (float(dados["W"]) / 2.0 + 0.55)
+			pp.y = mapa.drops_ponto(Vector3.ZERO).y + 0.05
+			pessoa.global_position = pp
+			var fr: Vector3 = -carro.global_basis.x
+			pessoa.modelo.global_rotation.y = atan2(fr.x, fr.z)
+			ape_yaw = atan2(-fr.x, -fr.z)
+			pessoa._yaw_alvo = pessoa.modelo.rotation.y
+		96:
+			oficina.interagir()
+			print("tb colocou: na mão ", b.na_mao, " distância do carro ", snappedf((b.global_position - carro.global_position).dot(carro.global_basis.x) - float(dados["W"]) / 2.0, 0.01),
+				" pessoa ", snappedf(pessoa.global_position.y - mapa.drops_ponto(Vector3.ZERO).y, 0.01))
+		99:
+			print("tb perto dele o E faz: ", oficina._acao, " e o B: ", botoes["banco"].visible)
+		170:
+			print("tb andou pra cima: altura ", snappedf(pessoa.global_position.y - mapa.drops_ponto(Vector3.ZERO).y, 0.01), " no chão ", pessoa.is_on_floor())
+			oficina.mao.abrir("martelo")
+		185:
+			var mo: PinturaMao = oficina.mao
+			print("tb martelo no banco: olho ", snappedf(cam.global_position.y - mapa.drops_ponto(Vector3.ZERO).y, 0.01), " braço do boneco ", mo._ik != null,
+				" mão→cabo ", snappedf(mo._ik.mao_global.distance_to(mo._alvo_mao.global_position) if mo._ik else -1.0, 0.001), " corpo visível ", pessoa.modelo.visible)
+			mo.fechar()
+			mo.abrir("lixa")
+		200:
+			var mo2: PinturaMao = oficina.mao
+			print("tb lixa: braço ", mo2._ik != null, " mão→punho ", snappedf(mo2._ik.mao_global.distance_to(mo2._alvo_mao.global_position) if mo2._ik else -1.0, 0.001))
+			mo2.fechar()
+			Dados.tocar_musica(true)
+		205:
+			var toca := func() -> int: return Dados._caixas.filter(func(c): return not (c[0] as AudioStreamPlayer3D).stream_paused).size()
+			print("tb música ligada: jogo ", Dados.musica.playing, " caixas ", toca.call(), " de ", Dados._caixas.size())
+			Dados.tocar_musica(false)
+			print("tb música desligada: jogo ", Dados.musica.playing, " caixas ", toca.call(), " botão diz ", "PARAR" if Dados.som_ligado() else "TOCAR")
+			Dados.tocar_musica(true)
+			get_tree().quit()
+	if _f >= 100 and _f < 170 and _f % 10 == 0:
+		print("tb   ", _f, " pessoa no banco ", b.to_local(pessoa.global_position).snapped(Vector3.ONE * 0.01), " desejo ", pessoa.desejo.snapped(Vector3.ONE * 0.01), " mask ", pessoa.collision_mask)
+	if _f >= 100 and _f < 165:
+		stick_v = Vector2(0, -1.0)   # anda pra frente
+	elif _f == 165:
+		stick_v = Vector2.ZERO
+
+
 func _teste_reforma() -> void:
 	match _f:
 		5:
@@ -3437,6 +3514,10 @@ func _teste_pintura() -> void:
 			if alvo_n == "capo":
 				pl.z = cx.end.z - cx.size.z * 0.15 if visual.corpo.global_basis.z.dot(carro.global_basis.z) > 0 else cx.position.z + cx.size.z * 0.15
 			var pg: Vector3 = visual.corpo.global_transform * pl
+			var qd := PhysicsRayQueryParameters3D.create(pg + Vector3.UP * 1.0, pg + Vector3.DOWN * 1.0, PinturaMao.COLISAO)
+			var hd := get_world_3d().direct_space_state.intersect_ray(qd)   # o ponto certo em cima da lata
+			if not hd.is_empty():
+				pg = hd["position"]
 			# o pintor vai pro lado da peça, a 40 cm da lataria
 			var pp: Vector3 = pg + carro.global_basis.x * (float(dados["W"]) / 2.0 + 0.4)
 			pp.y = pessoa.global_position.y
@@ -3444,7 +3525,10 @@ func _teste_pintura() -> void:
 			pessoa._p_ant = pp
 			pessoa._p_cur = pp
 			for esc in [false, true]:
-				mao._subir_escada(esc)
+				pessoa.global_position.y = pp.y + (BracoPintor.ALTURA if esc else 0.0)   # em cima do banco
+				pessoa._p_ant = pessoa.global_position
+				pessoa._p_cur = pessoa.global_position
+				pessoa._degrau_y = 0.0
 				mao.camera(0.016)
 				var dcam2: Vector3 = (pg - cam.global_position).normalized()
 				mao.pitch = asin(clampf(dcam2.y, -0.99, 0.99))
@@ -3456,15 +3540,8 @@ func _teste_pintura() -> void:
 					ape_yaw = atan2(-dcam2.x, -dcam2.z)
 					mao.camera(0.0)
 					mao._mirar()
-				print("t21 ", alvo_n, " escadinha=", esc, " acertou=", mao._tem_alvo, " dist=", snappedf(mao._dist, 0.01),
+				print("t21 ", alvo_n, " banco=", esc, " acertou=", mao._tem_alvo, " dist=", snappedf(mao._dist, 0.01),
 					" olho→ponto=", snappedf(cam.global_position.distance_to(pg), 0.01), " avançou ", snappedf(mao._avanco, 0.01))
-		mao._subir_escada(false)
-		var y0 := cam.global_position.y
-		mao._subir_escada(true)
-		mao.camera(0.016)
-		print("t21 escadinha: olho subiu ", snappedf(cam.global_position.y - y0, 0.01), " m, braço ", mao._manga != null,
-			" pulso ", mao._pulso != null, " plataforma ", mao._esc_no != null)
-		mao._subir_escada(false)
 	if _f == 470:
 		# parado 1,5 s no mesmo lugar: tem que escorrer
 		mao.teste_spray = true
@@ -3968,6 +4045,9 @@ func _roteiro_teste() -> void:
 		return
 	if OS.get_environment("DROPS_TESTE") == "pintura":
 		_teste_pintura()
+		return
+	if OS.get_environment("DROPS_TESTE") == "banco":
+		_teste_banco()
 		return
 	if OS.get_environment("DROPS_TESTE") == "reforma":
 		_teste_reforma()

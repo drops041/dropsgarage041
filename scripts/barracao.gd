@@ -328,8 +328,8 @@ func _som() -> void:
 	som.volume_db = -5.0
 	som.unit_size = 10.0
 	som.max_distance = 55.0
-	som.autoplay = true
 	add_child(som)
+	Dados.caixa_de_som(som)
 	som.global_position = xf * Vector3(0, 2.5, -24.0)
 	# caixa de som no fundo
 	var cx := _caixa_m(Vector3(0, 0.75, -28.6), Vector3(2.6, 1.5, 0.7), _mat("caixa", Color(0.05, 0.05, 0.06), 0.6))

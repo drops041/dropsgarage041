@@ -113,7 +113,8 @@ func _ir_pra_loja() -> void:
 	cam.h_offset = 1.5
 	_camera(0.0)
 	if not OS.has_environment("DROPS_TESTE"):
-		Dados.tocar_musica(true)
+		if Dados.musica_ligada:
+			Dados.tocar_musica(true)
 
 
 func _mat(cor: Color, rug := 0.8, metal := 0.0) -> StandardMaterial3D:

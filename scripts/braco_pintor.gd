@@ -140,42 +140,47 @@ static func antebraco() -> Node3D:
 	return a
 
 
-## escadinha de pintor: plataforma de aço com 2 degraus, piso amarelo antiderrapante e rodinhas.
-## Origem no chão; a plataforma de cima fica a ALTURA. O pintor fica em cima e anda com ela.
+## banco de pintor (plataforma de alumínio): 1,2 m de comprimento pra andar em cima, um degrau na frente (+Z) e
+## piso antiderrapante com beirada amarela. Origem no chão, no meio da plataforma. Quem usa: BancoPintor.
 const ALTURA := 0.45
+const COMPRIMENTO := 1.2
 
 static func plataforma() -> Node3D:
 	var p := Node3D.new()
-	p.name = "escadinha"
-	var aco := _mat(Color(0.32, 0.34, 0.37), 0.45, 0.7)
-	var amarelo := _mat(Color(0.95, 0.72, 0.08), 0.8)
-	var preto := _mat(Color(0.05, 0.05, 0.05), 0.7)
-	var cx := func(tam: Vector3, pos: Vector3, mat: Material) -> void:
+	p.name = "banco"
+	var alu := _mat(Color(0.72, 0.73, 0.75), 0.38, 0.9)
+	var piso := _mat(Color(0.16, 0.16, 0.17), 0.95)
+	var amarelo := _mat(Color(0.93, 0.68, 0.06), 0.6)
+	var preto := _mat(Color(0.04, 0.04, 0.04), 0.85)
+	var cx := func(tam: Vector3, pos: Vector3, mat: Material, giro := Vector3.ZERO) -> void:
 		var mi := MeshInstance3D.new()
 		var b := BoxMesh.new()
 		b.size = tam
 		mi.mesh = b
 		mi.material_override = mat
 		mi.position = pos
+		mi.rotation = giro
 		p.add_child(mi)
-	# degraus: o de cima (onde fica em pé) e um no meio, na frente
-	cx.call(Vector3(0.56, 0.035, 0.44), Vector3(0, ALTURA - 0.0175, 0.0), amarelo)
-	cx.call(Vector3(0.56, 0.03, 0.2), Vector3(0, ALTURA * 0.5, 0.3), amarelo)
-	# pés (tubos) e travessas
+	var c := COMPRIMENTO
+	# [altura do piso, z do meio, profundidade] da plataforma e do degrau
+	for q in [[ALTURA, 0.0, 0.42], [ALTURA * 0.5, 0.34, 0.24]]:
+		var y: float = q[0]
+		var z: float = q[1]
+		var f: float = q[2]
+		cx.call(Vector3(c, 0.045, f), Vector3(0, y - 0.026, z), alu)                      # quadro
+		cx.call(Vector3(c - 0.05, 0.004, f - 0.05), Vector3(0, y - 0.002, z), piso)      # borracha
+		for k in int((f - 0.07) / 0.035):                                                # frisos antiderrapantes
+			cx.call(Vector3(c - 0.08, 0.003, 0.012), Vector3(0, y + 0.001, z - f / 2.0 + 0.05 + k * 0.035), piso)
+		for s in [-1.0, 1.0]:
+			cx.call(Vector3(c, 0.006, 0.022), Vector3(0, y - 0.001, z + s * (f / 2.0 - 0.011)), amarelo)
 	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			cx.call(Vector3(0.03, ALTURA - 0.06, 0.03), Vector3(sx * 0.26, ALTURA / 2.0, sz * 0.2), aco)
-			var roda := MeshInstance3D.new()
-			var c := CylinderMesh.new()
-			c.top_radius = 0.03
-			c.bottom_radius = 0.03
-			c.height = 0.022
-			roda.mesh = c
-			roda.material_override = preto
-			roda.rotation.z = PI / 2.0
-			roda.position = Vector3(sx * 0.26, 0.03, sz * 0.2)
-			p.add_child(roda)
-		cx.call(Vector3(0.03, 0.03, 0.44), Vector3(sx * 0.26, 0.1, 0.0), aco)
-		cx.call(Vector3(0.03, ALTURA * 0.5, 0.03), Vector3(sx * 0.26, ALTURA * 0.25, 0.38), aco)
-		cx.call(Vector3(0.03, 0.03, 0.2), Vector3(sx * 0.26, ALTURA * 0.5 - 0.02, 0.3), aco)
+		var x: float = sx * (c / 2.0 - 0.05)
+		cx.call(Vector3(0.035, ALTURA - 0.05, 0.035), Vector3(x, ALTURA / 2.0 - 0.01, -0.18), alu)
+		cx.call(Vector3(0.035, ALTURA - 0.05, 0.035), Vector3(x, ALTURA / 2.0 - 0.01, 0.18), alu)
+		cx.call(Vector3(0.035, ALTURA * 0.5 - 0.05, 0.035), Vector3(x, ALTURA * 0.25 - 0.01, 0.43), alu)
+		cx.call(Vector3(0.028, 0.028, 0.62), Vector3(x, 0.09, 0.125), alu)               # travessa de lado
+		cx.call(Vector3(0.022, 0.022, 0.46), Vector3(x, 0.265, 0.0), alu, Vector3(0.85, 0, 0))   # mão-francesa
+		for z in [-0.18, 0.18, 0.43]:
+			cx.call(Vector3(0.05, 0.02, 0.05), Vector3(x, 0.01, z), preto)               # sapata de borracha
+	cx.call(Vector3(c - 0.1, 0.028, 0.028), Vector3(0, 0.12, -0.18), alu)
 	return p

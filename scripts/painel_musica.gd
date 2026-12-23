@@ -107,7 +107,7 @@ func atualiza() -> void:
 	if graf:
 		graf.text = "GRÁFICOS: " + str(Dados.graficos).to_upper()
 	nome.text = "♫ " + Dados.nome_musica()
-	play.text = "PARAR" if Dados.musica.playing else "TOCAR"
+	play.text = "PARAR" if Dados.som_ligado() else "TOCAR"
 	vol_l.text = "Volume da música: %d%%" % roundi(Dados.volume_musica * 100.0)
 	barra.set_value_no_signal(roundf(Dados.volume_musica * 100.0))
 
@@ -127,7 +127,7 @@ func _proxima() -> void:
 
 
 func _tocar() -> void:
-	Dados.tocar_musica(not Dados.musica.playing)
+	Dados.tocar_musica(not Dados.som_ligado())
 	atualiza()
 
 

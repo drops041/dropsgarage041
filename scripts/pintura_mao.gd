@@ -58,8 +58,6 @@ var _som: AudioStreamPlayer3D
 var _vol := 0.0
 var _rng := RandomNumberGenerator.new()
 # (20/12) braço do pintor (luva + manga) e escadinha pra alcançar teto e capô
-var escada := false
-var _esc_no: Node3D
 var _dedos: Node3D                   # indicador e médio no gatilho
 var _gat: Node3D                     # gatilho da pistola
 var _pulso: Node3D
@@ -71,7 +69,7 @@ const OMBRO_TELA := Vector3(0.36, -0.52, 0.14)   # de onde vem o braço (fora da
 # pra frente não servia: a mira escorregava junto pro outro lado do teto e a distância quase não mudava.
 #  - pistola: só em parte deitada (teto, capô, tampa); na lateral quem acerta a distância é o jogador
 #  - martelinho e lixa: em tudo, pra ferramenta encostar de verdade na lata
-const AVANCO_MAX := 0.95             # m em cima de parte deitada
+const AVANCO_MAX := 1.15             # m em cima de parte deitada
 const AVANCO_LADO := 0.5             # m na lateral (martelinho e lixa)
 const OLHO_PISTOLA := 0.92           # do olho à lataria: braço (0,68) + 24 cm do bico
 const OLHO_FERRAMENTA := {"martelo": 0.6, "lixa": 0.64}
@@ -117,6 +115,8 @@ func abrir(qual := "pistola") -> void:
 	ferramenta = qual
 	if m.pessoa == null or m.pessoa.ocupado():
 		return
+	if of.banco and of.banco.na_mao and not of.banco.colocar():
+		of.banco.voltar_canto()
 	if m.pessoa.global_position.distance_to(m.carro.global_position) > 30.0:
 		m.toast("TRAZ O CARRO PRA OFICINA PRA PINTAR", 2.2)
 		return
@@ -179,7 +179,6 @@ func fechar() -> void:
 	_dedos = null
 	_gat = null
 	_tirar_ik()
-	_subir_escada(false)
 	_avanco = 0.0
 	_comp = 99.0
 	if m.pessoa:
@@ -337,7 +336,6 @@ func _process(dt: float) -> void:
 	m.pessoa.mira_yaw = m.ape_yaw + PI
 	_mirar()
 	_animar_braco(dt)
-	_posicionar_escada()
 	if ferramenta != "pistola":
 		_processar_ferramenta(dt)
 		return
@@ -378,7 +376,7 @@ func camera(_dt: float) -> bool:
 	if not ativo:
 		return false
 	var olho: Vector3 = m.pessoa.lisa() + Vector3.UP * ((OLHO_AGACHADO if m.pessoa.agachado else OLHO_EM_PE)
-		+ (BracoPintor.ALTURA if escada else 0.0))
+		+ m.pessoa._degrau_y)            # subindo no banco: o olho sobe suave, sem tranco
 	var plano := Vector3(-sin(m.ape_yaw), 0, -cos(m.ape_yaw))
 	olho += plano * 0.1
 	_avanco = lerpf(_avanco, _avanco_quer(), 1.0 - exp(-_dt * 7.0))
@@ -524,31 +522,6 @@ func _tirar_ik() -> void:
 	_ik = null
 	_alvo_mao = null
 	# a cabeça escalada pelo modificador volta sozinha no próximo quadro (a animação reescreve a pose)
-
-
-## ESPAÇO: sobe/desce da escadinha de pintor (com rodinhas: anda junto). Lá de cima alcança o teto e o capô.
-func _subir_escada(sim: bool) -> void:
-	escada = sim
-	if m.pessoa:
-		m.pessoa.elevar = BracoPintor.ALTURA if sim else 0.0
-	if sim:
-		m.pessoa.agachado = false
-		if _esc_no == null:
-			_esc_no = BracoPintor.plataforma()
-			_esc_no.top_level = true
-			add_child(_esc_no)
-		_posicionar_escada()
-		m.toast("EM CIMA DA ESCADINHA: dá pra pintar teto e capô (ESPAÇO desce)", 2.0)
-	elif _esc_no:
-		_esc_no.queue_free()
-		_esc_no = null
-		if ativo:
-			m.toast("DESCEU DA ESCADINHA", 1.2)
-
-
-func _posicionar_escada() -> void:
-	if _esc_no and m.pessoa:
-		_esc_no.global_transform = Transform3D(Basis(Vector3.UP, m.ape_yaw), m.pessoa.lisa())
 
 
 ## [direção do jato, comprimento do leque, espessura do leque]
@@ -818,7 +791,7 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_SPACE \
 			and not cores_abertas:
-		_subir_escada(not escada)
+		of.banco.puxar()             # (22/12) o banco agora é de verdade: vem pra sua frente se estiver por perto
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT \
 			and ferramenta == "martelo" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -909,7 +882,7 @@ func _montar_tela() -> void:
 	info.add_theme_font_size_override("font_size", 15)
 	vb.add_child(info)
 	var ajuda := Label.new()
-	ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer\nR: leque em pé/deitado · Q: agachar · ESPAÇO: escadinha · C: cores\nWASD: andar · M: serviços · ESC: terminar"
+	ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer\nR: leque em pé/deitado · Q: agachar · ESPAÇO: puxar o banco · C: cores\nWASD: andar · M: serviços · ESC: terminar"
 	ajuda.add_theme_font_size_override("font_size", 13)
 	ajuda.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 	vb.add_child(ajuda)
@@ -1216,8 +1189,10 @@ func _limpar() -> void:
 ##  - LIXA (lixadeira orbital): segura o botão e passa na lataria. Onde passa a tinta velha e a ferrugem
 ##    saem (fica fosco / no metal); a barra mostra quanto do carro já foi lixado.
 const MARTELO_ALCANCE := 0.85
-const LIXA_RAIO := 0.085
-const LIXA_TAXA := 1.7
+# (22/12) mesma medida da pintura: a faixa pronta de uma passada da lixa tem a mesma largura da faixa da pistola em
+# qualquer velocidade da mão (22 cm devagar, 18 cm a 60 cm/s). Antes era 7 cm e só contava passando bem devagar
+const LIXA_RAIO := 0.135
+const LIXA_TAXA := 4.75
 
 func _textos_ferramenta() -> void:
 	if _tit == null:
@@ -1225,13 +1200,13 @@ func _textos_ferramenta() -> void:
 	match ferramenta:
 		"martelo":
 			_tit.text = "MARTELINHO (DESAMASSAR)"
-			_ajuda.text = "Mouse: mirar no contorno amarelo · Clique: bater\nQ: agachar · ESPAÇO: escadinha · WASD: andar · M: serviços · ESC: terminar"
+			_ajuda.text = "Mouse: mirar no contorno amarelo · Clique: bater\nQ: agachar · ESPAÇO: puxar o banco · WASD: andar · M: serviços · ESC: terminar"
 		"lixa":
 			_tit.text = "LIXA (TIRAR TINTA VELHA E FERRUGEM)"
-			_ajuda.text = "Mouse: mirar · Segura o botão esquerdo: lixar\nQ: agachar · ESPAÇO: escadinha · WASD: andar · M: serviços · ESC: terminar"
+			_ajuda.text = "Mouse: mirar · Segura o botão esquerdo: lixar\nQ: agachar · ESPAÇO: puxar o banco · WASD: andar · M: serviços · ESC: terminar"
 		_:
 			_tit.text = "PINTURA NA MÃO"
-			_ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer\nR: leque em pé/deitado · Q: agachar · ESPAÇO: escadinha · C: cores\nWASD: andar · M: serviços · ESC: terminar"
+			_ajuda.text = "Mouse: mirar · Botão esquerdo: pintar · Z: desfazer\nR: leque em pé/deitado · Q: agachar · ESPAÇO: puxar o banco · C: cores\nWASD: andar · M: serviços · ESC: terminar"
 
 
 ## onde a mira bate na lataria: [ponto no mundo, ponto no espaço do corpo] ou [] se não bate
