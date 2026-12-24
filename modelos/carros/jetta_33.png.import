@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7ld8kouslcnj"
-path="res://.godot/imported/jetta_33.png-9e730739b972f60f0565378bf0f80ae9.ctex"
+path.s3tc="res://.godot/imported/jetta_33.png-9e730739b972f60f0565378bf0f80ae9.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b0f4ce001b492bd7b2d5c276459500f7"
@@ -14,12 +15,13 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/carros/jetta_33.png"
-dest_files=["res://.godot/imported/jetta_33.png-9e730739b972f60f0565378bf0f80ae9.ctex"]
+dest_files=["res://.godot/imported/jetta_33.png-9e730739b972f60f0565378bf0f80ae9.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -28,6 +30,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

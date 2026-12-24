@@ -5,6 +5,8 @@ carro anda socado, então os pedaços apareciam brancos em volta do pneu.
 - triângulo inteiro dentro do cilindro da roda original (raio < R_RODA, |x| > X_RODA): apaga
 - o resto claro dentro da caixa de roda (raio < R_CAIXA): vira preto fosco (material INTERIOR__caixa_roda)
 Não mexe em: lataria (PAINT), alargadores (Color_008), vidro, faróis, portas.
+- (24/12) o assoalho claro que passa no vão da roda (Diego, material, preto__spec_1: uns estão no mesmo lugar de uma peça
+  escura e ficavam piscando branco atrás da roda): vira preto fosco também, até o meio do carro
 Uso: python3 ferramentas/roda_velha_g5.py [--salvar] [saida.glb]
 """
 import os
@@ -19,7 +21,8 @@ RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ARQ = os.path.join(RAIZ, "modelos/carros/saveirog5.glb")
 WY, EIXOS = 0.349, (1.413, -1.413)
 R_RODA, X_RODA, R_CAIXA, X_CAIXA = 0.365, 0.50, 0.60, 0.42
-NAO = ("PAINT", "Color_008", "GLASS", "LENTE", "MASCARA", "REFLETOR", "PISCA", "TAIL", "LUZ", "RE__")
+EMBAIXO = ("Diego", "material", "preto__spec_1", "White", "Color_001")
+NAO = ("INTERIOR__caixa_forro", "PAINT", "Color_008", "GLASS", "LENTE", "MASCARA", "REFLETOR", "PISCA", "TAIL", "LUZ", "RE__")
 
 
 def forro(g, preto):
@@ -84,6 +87,10 @@ def main():
             r = np.hypot(T[:, :, 1] - WY, T[:, :, 2] - e)
             roda |= ((r < R_RODA) & (ax > X_RODA)).all(1)
             caixa |= ((r < R_CAIXA) & (ax > X_CAIXA) & (T[:, :, 1] < 0.86)).all(1)
+            if nome in EMBAIXO:
+                caixa |= ((r < R_CAIXA) & (ax < 0.80) & (T[:, :, 1] < 0.62)).all(1)
+                pro_meio = (e - T[:, :, 2]) * np.sign(e)      # pro lado do meio do carro (não mexe embaixo do para-choque)
+                caixa |= ((pro_meio > -0.45) & (pro_meio < 1.5) & (ax < 0.80) & (T[:, :, 1] < 0.32)).all(1)
         caixa &= ~roda
         if not roda.any() and not caixa.any():
             continue

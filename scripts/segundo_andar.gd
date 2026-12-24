@@ -33,6 +33,7 @@ var _inst := -1.0
 var _t_chave := 0.0
 var _luzes: Array = []                            # [luz, energia]
 var _luzes_salao: Array = []
+var _masc := 0                                    # quem faz sombra das lâmpadas do salão agora
 var _f := 0.0
 var _tela: DinaGrafico
 
@@ -112,6 +113,13 @@ func _apagar_o_outro(dt: float) -> void:
 		(l[0] as Light3D).visible = _f > 0.02
 	for l in _luzes_salao:
 		(l[0] as OmniLight3D).light_energy = float(l[1]) * lerpf(1.0, 0.12, _f)
+	# (24/12) mais leve: lâmpada do salão não faz sombra das coisas de cima (tem a laje no meio); com a câmera em cima, quase
+	# apagada, só o prédio faz sombra dela
+	var masc := Leveza.TUDO if not Leveza.separado else Leveza.PREDIO if _f > 0.95 else Leveza.TUDO & ~(Leveza.ANDAR | Leveza.ANDAR_SEM_SOL)
+	if masc != _masc:
+		_masc = masc
+		for l in _luzes_salao:
+			(l[0] as OmniLight3D).shadow_caster_mask = masc
 
 
 # ======================================================================= móveis e peças

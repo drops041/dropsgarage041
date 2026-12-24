@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1ayvu8p45ueo"
-path="res://.godot/imported/rs6_17.png-baf68cf4852626e4d0286fcc46e3ddc4.ctex"
+path.s3tc="res://.godot/imported/rs6_17.png-baf68cf4852626e4d0286fcc46e3ddc4.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "74a23d99d7dbe16d588fe3131e5b4f71"
@@ -14,20 +15,23 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/carros/rs6_17.png"
-dest_files=["res://.godot/imported/rs6_17.png-baf68cf4852626e4d0286fcc46e3ddc4.ctex"]
+dest_files=["res://.godot/imported/rs6_17.png-baf68cf4852626e4d0286fcc46e3ddc4.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

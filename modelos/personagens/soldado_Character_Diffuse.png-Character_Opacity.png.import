@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1mnwek1f6w8n"
-path="res://.godot/imported/soldado_Character_Diffuse.png-Character_Opacity.png-c8269ea256a85603079bf5f9233d71b4.ctex"
+path.s3tc="res://.godot/imported/soldado_Character_Diffuse.png-Character_Opacity.png-c8269ea256a85603079bf5f9233d71b4.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "156c47b49d2d08ade0015438114ab028"
@@ -14,12 +15,13 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/personagens/soldado_Character_Diffuse.png-Character_Opacity.png"
-dest_files=["res://.godot/imported/soldado_Character_Diffuse.png-Character_Opacity.png-c8269ea256a85603079bf5f9233d71b4.ctex"]
+dest_files=["res://.godot/imported/soldado_Character_Diffuse.png-Character_Opacity.png-c8269ea256a85603079bf5f9233d71b4.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -28,6 +30,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

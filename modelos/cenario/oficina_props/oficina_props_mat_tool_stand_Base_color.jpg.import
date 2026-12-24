@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dr23lpdj0qoij"
-path="res://.godot/imported/oficina_props_mat_tool_stand_Base_color.jpg-933913eb355c67c0bc22ac283b07a8fb.ctex"
+path.s3tc="res://.godot/imported/oficina_props_mat_tool_stand_Base_color.jpg-933913eb355c67c0bc22ac283b07a8fb.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "cba6cd6887446b3f5839aa50085b60cd"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/cenario/oficina_props/oficina_props_mat_tool_stand_Base_color.jpg"
-dest_files=["res://.godot/imported/oficina_props_mat_tool_stand_Base_color.jpg-933913eb355c67c0bc22ac283b07a8fb.ctex"]
+dest_files=["res://.godot/imported/oficina_props_mat_tool_stand_Base_color.jpg-933913eb355c67c0bc22ac283b07a8fb.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

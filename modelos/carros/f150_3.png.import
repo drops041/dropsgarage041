@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7drs8vc0vj2m"
-path="res://.godot/imported/f150_3.png-eb82b4c97c83b5494f83790e6aba61f8.ctex"
+path.s3tc="res://.godot/imported/f150_3.png-eb82b4c97c83b5494f83790e6aba61f8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "be8a9e9a7c2ca0c0f275d72884bd749b"
@@ -14,12 +15,13 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/carros/f150_3.png"
-dest_files=["res://.godot/imported/f150_3.png-eb82b4c97c83b5494f83790e6aba61f8.ctex"]
+dest_files=["res://.godot/imported/f150_3.png-eb82b4c97c83b5494f83790e6aba61f8.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -28,6 +30,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

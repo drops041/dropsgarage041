@@ -8,6 +8,24 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+MAIS LEVE SEM MUDAR O VISUAL + RODAS SEM DISCO (24/12, versão 2026-12-24e)
+- BARRACÃO: os 8 carros e as 11 pessoas de lá entravam na sombra do sol da oficina do lado (4,8 dos 6,1 milhões de triângulos
+  da sombra) sem aparecer nada. Agora não fazem sombra de sol (ele bate por trás, não entra) e só são desenhados quando dá
+  pra ver pelo portão. Quem dança para quando ninguém está vendo.
+- PAREDES TAPAM (scripts/leveza.gd): o que está atrás da parede da oficina, do barracão e da loja não é mais desenhado.
+- Móvel que já está inteiro na sombra do prédio não faz sombra de sol de novo; lâmpada de um andar não faz sombra do outro.
+- Conferido foto a foto (DROPS_TESTE=alivio, com e sem): a imagem é a mesma. DROPS_SEM_ALIVIO=1 desliga pra comparar.
+  DROPS_TESTE=peso com DROPS_CONTA=1 conta o que cada câmera e cada lâmpada desenha.
+- FOTOS COMPACTADAS: os .import do projeto já pedem o formato da placa de vídeo (ferramentas/compactar_texturas.py). Antes, quem
+  baixava o ZIP abria com 1,5 GB de foto solta. O formato de celular (project.godot, import_etc2_astc) está desligado pra
+  importar mais rápido: LIGAR DE NOVO antes de exportar pro celular.
+- RODAS: 6 vinham com disco/pinça de freio dentro (6 Raios Côncava, Raios Finos, Estrela, Fórmula 1, Savoia 67 e Raptora).
+  Tirado: ferramentas/tirar_disco_roda.py. CARROS: tirado o resto de freio, cubo e parafuso que ficava atrás da roda na
+  Railucão (vinha com a roda original inteira por baixo), SaborSW, G3, Esse Dez, Rangido, Monarca 68, Perua, Cliô e Querotida:
+  ferramentas/tirar_freios.py --pecas. G5 Cross: o assoalho claro que piscava branco atrás da roda ficou preto (roda_velha_g5.py;
+  a frente e a lataria não mudaram).
+- Testes: testes/teste_rodas.tscn (todas as rodas lado a lado) e testes/teste_arcos.tscn (cada carro com e sem roda).
+
 SAIR DO ROLO / ELEVADOR SEM CONGELAR (24/12, versão 2026-12-24d)
 - O jogo congelava depois de usar o dinamômetro ou o elevador pelo teclado: a tecla chegava entre dois passos da física, o
   carro era travado com uma conta pela metade e o giro dele virava "infinito". Quem trava e solta o carro agora é só

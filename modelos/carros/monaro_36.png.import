@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvi6872fn7lo7"
-path="res://.godot/imported/monaro_36.png-fcb8326bb28a09adb2f3e5da9cd5f527.ctex"
+path.s3tc="res://.godot/imported/monaro_36.png-fcb8326bb28a09adb2f3e5da9cd5f527.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "80497d333fce9cb74a21f08c2c60fed3"
@@ -14,12 +15,13 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/carros/monaro_36.png"
-dest_files=["res://.godot/imported/monaro_36.png-fcb8326bb28a09adb2f3e5da9cd5f527.ctex"]
+dest_files=["res://.godot/imported/monaro_36.png-fcb8326bb28a09adb2f3e5da9cd5f527.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -28,6 +30,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

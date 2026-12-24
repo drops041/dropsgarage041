@@ -27,6 +27,11 @@ func passo() -> void:
 			texturas()
 			m.get_tree().quit()
 		return
+	if OS.has_environment("DROPS_CONTA"):
+		if t == 900:
+			conta()
+			m.get_tree().quit()
+		return
 	m.get_viewport().disable_3d = t < 895 # deixa a cidade carregar sem desenhar (aqui o desenho é no processador: lento)
 	if t < 900:
 		return
@@ -135,20 +140,15 @@ func quem() -> void:
 						m.usar_cam_teste = true
 						return Callable()])
 			_fila.append(["sombra do sol", func(): return liga(m.sol_luz, "shadow_enabled")])
-			var luzes: Array = m.get_tree().root.find_children("*", "Light3D", true, false).filter(func(x): return x.shadow_enabled and x.is_visible_in_tree() and not (x is DirectionalLight3D))
-			_fila.append(["sombra das %d lampadas" % luzes.size(), func(): return varios(luzes, "shadow_enabled")])
-			for lz in luzes:
-				_fila.append(["  sombra %s %s alc %.1f" % [lz.get_parent().name, m.oficina.local(lz.global_position).snapped(Vector3.ONE * 0.1), lz.omni_range if lz is OmniLight3D else lz.spot_range], func(): return liga(lz, "shadow_enabled")])
-			_fila.append(["parede de rodas", func(): return liga(m.oficina.raiz.get_node("ParedeDasRodas"), "visible")])
-			_fila.append(["cidade (blocos)", func(): return varios(m.mapa._carregados.values(), "visible")])
-			_fila.append(["predio da drops", func(): return liga(m.mapa.drops, "visible")])
-			_fila.append(["segundo andar", func(): return liga(m.oficina.cima, "visible")])
-			_fila.append(["dinamometro", func(): return liga(m.oficina.dina, "visible")])
-			_fila.append(["elevador", func(): return liga(m.oficina.elev, "visible")])
-			_fila.append(["oficina toda", func(): return liga(m.oficina.raiz, "visible")])
-			_fila.append(["barracao", func(): return liga(m.barracao, "visible")])
-			_fila.append(["seu carro", func(): return liga(m.carro, "visible")])
-			_fila.append(["resto do jogo", func(): return varios(m.get_children().filter(func(x): return x is Node3D and x != m.mapa and x != m.carro and x != m.barracao and x != m.cam and not (x is Light3D)), "visible")])
+			var gr := {"parede de rodas": [m.oficina.raiz.get_node("ParedeDasRodas")], "cidade (blocos)": m.mapa._carregados.values(), "predio da drops": [m.mapa.drops],
+				"segundo andar": [m.oficina.cima], "dinamometro": [m.oficina.dina], "elevador": [m.oficina.elev], "oficina (moveis)": [m.oficina.raiz], "barracao": [m.barracao], "seu carro": [m.carro],
+				"resto": m.get_children().filter(func(x): return x is Node3D and not (x in [m.mapa, m.carro, m.barracao, m.cam, m.oficina]) and not (x is Light3D)),
+				"resto do mapa": m.mapa.get_children().filter(func(x): return x is Node3D and x != m.mapa.drops and not (x in m.mapa._carregados.values()))}
+			for g in gr:
+				_fila.append([g, func(): return varios(gr[g], "visible")])
+				_fila.append(["   so a sombra de " + g, func(): return sem_sombra(gr[g])])
+		for i in int(OS.get_environment("DROPS_PULA")):      # aqui falta memória pra medir tudo de uma vez
+			_fila.remove_at(1)
 	if (t - 900) % 6 == 5 and _nome != "":
 		var d := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		var tr := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6
@@ -169,6 +169,16 @@ func quem() -> void:
 		_volta = q[1].call()
 
 
+func sem_sombra(ns: Array) -> Callable:
+	var gs: Array = []
+	for n in ns:
+		if is_instance_valid(n):
+			gs.append_array((n as Node).find_children("*", "GeometryInstance3D", true, false))
+			if n is GeometryInstance3D:
+				gs.append(n)
+	return varios(gs, "cast_shadow")
+
+
 func liga(n: Object, prop: String) -> Callable:
 	return varios([n], prop)
 
@@ -177,8 +187,106 @@ func varios(ns: Array, prop: String) -> Callable:
 	var ant := ns.map(func(x): return x.get(prop) if is_instance_valid(x) else null)
 	for x in ns:
 		if is_instance_valid(x):
-			x.set(prop, false)
+			x.set(prop, 0 if prop == "cast_shadow" else false)
 	return func():
 		for i in ns.size():
 			if is_instance_valid(ns[i]):
 				ns[i].set(prop, ant[i])
+
+
+## conta de cabeça (sem placa de vídeo): o que cada lâmpada com sombra e o sol precisam desenhar, por dono. DROPS_CONTA=1
+func conta() -> void:
+	var gi: Array = []
+	for n in m.get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if not g.is_visible_in_tree() or g is Label3D or g is Sprite3D:
+			continue
+		var mesh: Mesh = g.mesh if g is MeshInstance3D else (g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null)
+		if mesh == null:
+			continue
+		var tri := 0
+		for i in mesh.get_surface_count():
+			if mesh is ArrayMesh:
+				tri += (mesh.surface_get_array_index_len(i) if mesh.surface_get_array_index_len(i) > 0 else mesh.surface_get_array_len(i)) / 3
+			else:
+				tri += 100
+		var vezes: int = g.multimesh.visible_instance_count if g is MultiMeshInstance3D else 1
+		if g is MultiMeshInstance3D and vezes < 0:
+			vezes = g.multimesh.instance_count
+		gi.append([g, g.global_transform * g.get_aabb(), mesh.get_surface_count(), tri * vezes, caminho(g)])
+	print("ct instancias visiveis ", gi.size())
+	var bx: Transform3D = m.barracao.xf
+	print("ct barracao na oficina ", m.oficina.local(bx.origin), " portao olha pra ", (m.oficina.xf.basis.inverse() * bx.basis.z).snapped(Vector3.ONE * 0.01), " sol (local barracao) vai pra ", (bx.basis.inverse() * -m.sol_luz.global_basis.z).snapped(Vector3.ONE * 0.01), " sol (local oficina) vai pra ", (m.oficina.xf.basis.inverse() * -m.sol_luz.global_basis.z).snapped(Vector3.ONE * 0.01))
+	for c in m.get_children():
+		if c is Node3D:
+			var n: int = c.find_children("*", "GeometryInstance3D", true, false).size()
+			if n > 20:
+				print("ct filho ", c.name, " ", c.get_class(), " ", c.get_script().resource_path if c.get_script() else "", " malhas ", n, " visivel ", c.is_visible_in_tree(), " em ", m.oficina.local(c.global_position).snapped(Vector3.ONE), " anims ", c.find_children("*", "AnimationPlayer", true, false).filter(func(a): return a.is_playing()).size())
+	print("ct camadas: sem sol ", gi.filter(func(e): return e[0].layers == Leveza.SEM_SOL).size(), " andar ", gi.filter(func(e): return e[0].layers == Leveza.ANDAR).size(), " andar sem sol ", gi.filter(func(e): return e[0].layers == Leveza.ANDAR_SEM_SOL).size(),
+		" oclusores ", m.find_children("Oclusor*", "OccluderInstance3D", true, false).map(func(o): return [o.get_parent().name, o.occluder.get_indices().size() / 3]))
+	for lg in lugares:
+		var cam := Camera3D.new()
+		m.add_child(cam)
+		cam.fov = m.cam.fov
+		cam.far = m.cam.far
+		cam.global_transform = Transform3D(Basis(), m.mapa.drops_ponto(lg[1])).looking_at(m.mapa.drops_ponto(lg[2]), Vector3.UP)
+		var pl := cam.get_frustum()
+		var tot := {}
+		var s := [0, 0, 0]
+		for e in gi:
+			var g: GeometryInstance3D = e[0]
+			var cx: AABB = e[1]
+			if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				continue
+			var d := cam.global_position.distance_to(cx.get_center())
+			if g.visibility_range_end > 0.0 and d > g.visibility_range_end:
+				continue
+			var fora := false
+			for q in pl:
+				var pt := cx.position
+				if q.normal.x < 0: pt.x += cx.size.x
+				if q.normal.y < 0: pt.y += cx.size.y
+				if q.normal.z < 0: pt.z += cx.size.z
+				if q.distance_to(pt) > 0.0:
+					fora = true
+					break
+			if fora:
+				continue
+			for q in [tot.get_or_add(e[4], [0, 0, 0]), s]:
+				q[0] += 1
+				q[1] += e[2]
+				q[2] += e[3]
+		print("ct CAMERA ", lg[0], ": objetos ", s[0], " superficies ", s[1], " triangulos %.2f M" % (s[2] / 1e6))
+		var ch := tot.keys()
+		ch.sort_custom(func(a, b): return tot[a][1] > tot[b][1])
+		for c in ch.slice(0, 9):
+			print("ct      %-70s obj %4d sup %4d tri %.3f M" % [c, tot[c][0], tot[c][1], tot[c][2] / 1e6])
+		cam.free()
+	for l in m.get_tree().root.find_children("*", "Light3D", true, false):
+		if not l.shadow_enabled or not l.is_visible_in_tree():
+			continue
+		var tot := {}
+		var s := [0, 0, 0]
+		for e in gi:
+			var g: GeometryInstance3D = e[0]
+			if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or (g.layers & l.shadow_caster_mask) == 0:
+				continue
+			var cx: AABB = e[1]
+			if l is DirectionalLight3D:
+				if cx.get_center().distance_to(m.mapa.drops_ponto(Vector3(2.0, 2.0, 18.0))) - cx.size.length() / 2.0 > l.directional_shadow_max_distance:
+					continue
+			else:
+				var alc: float = l.omni_range if l is OmniLight3D else l.spot_range
+				var o: Vector3 = l.global_position
+				if o.distance_to(o.clamp(cx.position, cx.end)) > alc:
+					continue
+			var t2: Array = tot.get_or_add(e[4], [0, 0, 0])
+			for q in [t2, s]:
+				q[0] += 1
+				q[1] += e[2]
+				q[2] += e[3]
+		print("ct LUZ ", l.get_parent().name, " ", m.oficina.local(l.global_position).snapped(Vector3.ONE * 0.1), " ", l.get_class(), ": objetos ", s[0], " superficies ", s[1], " triangulos %.2f M" % (s[2] / 1e6))
+		var ch := tot.keys()
+		ch.sort_custom(func(a, b): return tot[a][1] > tot[b][1])
+		for c in ch.slice(0, 14):
+			print("ct      %-70s obj %4d sup %4d tri %.3f M" % [c, tot[c][0], tot[c][1], tot[c][2] / 1e6])

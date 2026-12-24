@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bstwrsti5j0d4"
-path="res://.godot/imported/oficina_props_mat_garage_wheel_Metallic-mat_garage_wheel_Roughness.png.jpg-6d45fa7415ae88b1707031e598cc8927.ctex"
+path.s3tc="res://.godot/imported/oficina_props_mat_garage_wheel_Metallic-mat_garage_wheel_Roughness.png.jpg-6d45fa7415ae88b1707031e598cc8927.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5932b274be7ede39ff1a36df73ee0917"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/cenario/oficina_props/oficina_props_mat_garage_wheel_Metallic-mat_garage_wheel_Roughness.png.jpg"
-dest_files=["res://.godot/imported/oficina_props_mat_garage_wheel_Metallic-mat_garage_wheel_Roughness.png.jpg-6d45fa7415ae88b1707031e598cc8927.ctex"]
+dest_files=["res://.godot/imported/oficina_props_mat_garage_wheel_Metallic-mat_garage_wheel_Roughness.png.jpg-6d45fa7415ae88b1707031e598cc8927.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fg4m23y2cdnv"
-path="res://.godot/imported/protagonista_4.jpg-8c6c05cb4dce209d59ee92ef7d066564.ctex"
+path.s3tc="res://.godot/imported/protagonista_4.jpg-8c6c05cb4dce209d59ee92ef7d066564.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e174a9bb954f19c97740ef99f0ecf782"
@@ -14,20 +15,23 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/personagens/protagonista_4.jpg"
-dest_files=["res://.godot/imported/protagonista_4.jpg-8c6c05cb4dce209d59ee92ef7d066564.ctex"]
+dest_files=["res://.godot/imported/protagonista_4.jpg-8c6c05cb4dce209d59ee92ef7d066564.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

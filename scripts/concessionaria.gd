@@ -21,6 +21,7 @@ const AMARELO := Color("ffd400")
 var m: Node
 var xf := Transform3D.IDENTITY
 var _mats := {}
+var paredes: Array = []        # (24/12) o que tapa a vista (Leveza.oclusores)
 var _pai: Node3D                 # onde as próximas caixas entram (um grupo por andar)
 var _andar: Array[Node3D] = []   # parede, forro, luz e placa de cada andar
 var _expo: Array[Node3D] = []    # carros de cada andar
@@ -64,6 +65,8 @@ func _caixa(pos: Vector3, tam: Vector3, mat: Material, dentro := false, colide :
 	mi.visibility_range_end = 300.0
 	(_pai if _pai else self).add_child(mi)
 	mi.global_transform = xf * Transform3D(Basis(), pos)
+	if _pai == null and colide and maxf(tam.x, tam.z) > 2.0:      # paredes de fora e lajes (o vidro não conta)
+		paredes.append(mi)
 	if colide:
 		var sb := StaticBody3D.new()
 		var cs := CollisionShape3D.new()

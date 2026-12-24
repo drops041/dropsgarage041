@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0l18ntnanyr"
-path="res://.godot/imported/oficina_props_trim_garage_metal_Normal.jpg-defda4a28cccf52e9dcc02374f5cef5b.ctex"
+path.s3tc="res://.godot/imported/oficina_props_trim_garage_metal_Normal.jpg-defda4a28cccf52e9dcc02374f5cef5b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "32453e180723b96e1d75fda974fb9fdd"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/cenario/oficina_props/oficina_props_trim_garage_metal_Normal.jpg"
-dest_files=["res://.godot/imported/oficina_props_trim_garage_metal_Normal.jpg-defda4a28cccf52e9dcc02374f5cef5b.ctex"]
+dest_files=["res://.godot/imported/oficina_props_trim_garage_metal_Normal.jpg-defda4a28cccf52e9dcc02374f5cef5b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

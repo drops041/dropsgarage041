@@ -174,6 +174,7 @@ func _ready() -> void:
 	oficina.name = "Oficina"
 	oficina.m = self
 	add_child(oficina)
+	_aliviar.call_deferred()
 	if OS.has_environment("DROPS_PRINT"):   # (19/12) foto da tela depois de uns segundos (testes do pré-teste)
 		get_tree().create_timer(float(OS.get_environment("DROPS_PRINT_T")) if OS.has_environment("DROPS_PRINT_T") else 12.0).timeout.connect(func():
 			print("print: quadros ", Engine.get_process_frames(), " fps ", Engine.get_frames_per_second(), " pe ", pe)
@@ -205,6 +206,32 @@ func _ready() -> void:
 	add_child(role)
 	role.iniciar(self)
 	get_viewport().size_changed.connect(_posicionar_botoes)
+
+
+## (24/12) mais leve sem mudar o visual: as paredes tapam o que está atrás delas e o que já está na sombra do prédio não
+## faz sombra de sol de novo (scripts/leveza.gd)
+func _aliviar() -> void:
+	if mapa == null or mapa.drops == null or OS.has_environment("DROPS_SEM_ALIVIO"):
+		return
+	var predio: Array = []
+	for mi in mapa.drops.find_children("*", "MeshInstance3D", true, false):
+		var solta := false                       # os portões mexem: não contam como parede
+		for p in [mapa.portao_e, mapa.portao_d]:
+			if p and (p == mi or (p as Node).is_ancestor_of(mi)):
+				solta = true
+		if not solta and (mi as MeshInstance3D).mesh is ArrayMesh:
+			predio.append(mi)
+	if not OS.has_feature("mobile"):
+		Leveza.oclusores(mapa.drops, predio)
+		if barracao and mapa.tem("barracao"):
+			Leveza.oclusores(barracao, barracao.paredes, 0.3)
+		if concessionaria:
+			Leveza.oclusores(concessionaria, concessionaria.paredes, 0.3)
+		get_viewport().use_occlusion_culling = true
+	if Dados.grafico_alto():
+		var de_cima: Array = [oficina.cima, oficina.dina]
+		var raizes: Array = oficina.raiz.get_children().filter(func(n): return not (n in de_cima) and n != oficina.elev and n != oficina.laje)
+		Leveza.sombra_de_dentro(sol_luz, predio, raizes, de_cima)
 
 
 # ---------------------------------------------------------------- (19/12) PRÉ-TESTE: SÓ A OFICINA
@@ -4807,7 +4834,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tx3rifj3b1tl"
-path="res://.godot/imported/astrag_19.png-2d0e432eae01ec5ef27e49324ca05f37.ctex"
+path.s3tc="res://.godot/imported/astrag_19.png-2d0e432eae01ec5ef27e49324ca05f37.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "929346494fb052c0a6d0f6a603299835"
@@ -14,12 +15,13 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/carros/astrag_19.png"
-dest_files=["res://.godot/imported/astrag_19.png-2d0e432eae01ec5ef27e49324ca05f37.ctex"]
+dest_files=["res://.godot/imported/astrag_19.png-2d0e432eae01ec5ef27e49324ca05f37.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -28,6 +30,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

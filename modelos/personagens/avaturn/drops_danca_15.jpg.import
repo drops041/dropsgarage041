@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cji62xc182p63"
-path="res://.godot/imported/drops_danca_15.jpg-90cab457655c6edcfd1e966a77ee93a4.ctex"
+path.s3tc="res://.godot/imported/drops_danca_15.jpg-90cab457655c6edcfd1e966a77ee93a4.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "85a117f3dde03e158bb0e6f05f4cc7da"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/personagens/avaturn/drops_danca_15.jpg"
-dest_files=["res://.godot/imported/drops_danca_15.jpg-90cab457655c6edcfd1e966a77ee93a4.ctex"]
+dest_files=["res://.godot/imported/drops_danca_15.jpg-90cab457655c6edcfd1e966a77ee93a4.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

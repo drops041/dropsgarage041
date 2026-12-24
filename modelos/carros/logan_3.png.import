@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccioiev7lygm7"
-path="res://.godot/imported/logan_3.png-d9b5e1b486c130879f4de81d52c1979f.ctex"
+path.s3tc="res://.godot/imported/logan_3.png-d9b5e1b486c130879f4de81d52c1979f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ce4638b05f53832bc7522d9deb167e13"
@@ -14,12 +15,13 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/carros/logan_3.png"
-dest_files=["res://.godot/imported/logan_3.png-d9b5e1b486c130879f4de81d52c1979f.ctex"]
+dest_files=["res://.godot/imported/logan_3.png-d9b5e1b486c130879f4de81d52c1979f.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -28,6 +30,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

@@ -21,6 +21,10 @@ var dentro_agora := false
 var som: AudioStreamPlayer3D
 var _caixa := AABB(Vector3(-LARG / 2.0, -1.0, -FUNDO), Vector3(LARG, 10.0, FUNDO))
 var _mats := {}
+var paredes: Array = []     # (24/12) o que tapa a vista (Leveza.oclusores)
+var _recheio: Array = []    # carros e gente: só aparecem quando dá pra ver pelo portão
+var _anims: Array = []
+var _mostra := true
 
 # carros novos montados pro evento: [id, cor, acabamento, cor2, roda, aro, cor_roda, borda, camber, rebaixo, neon, portas]
 const MONTAGENS := [
@@ -44,6 +48,7 @@ func _ready() -> void:
 	_carros()
 	_galera()
 	_som()
+	_aliviar()
 
 
 # ------------------------------------------------------------------ materiais
@@ -79,6 +84,8 @@ func _caixa_m(pos: Vector3, tam: Vector3, mat: Material, dentro := false, colide
 	mi.visibility_range_end = 220.0
 	add_child(mi)
 	mi.global_transform = xf * Transform3D(Basis(Vector3.UP, giro), pos)
+	if not dentro and maxf(tam.x, tam.z) > 2.0:
+		paredes.append(mi)
 	if colide:
 		var sb := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
@@ -265,6 +272,7 @@ func _carros() -> void:
 		add_child(cv)
 		cv.montar(d, c, true)
 		cv.alcance(120.0)
+		_recheio.append(cv)
 		var v: Vector3 = vagas[k]
 		var lado := -1.0 if v.x < 0 else 1.0
 		cv.global_transform = xf * Transform3D(Basis(Vector3.UP, -lado * PI / 2.0), v)
@@ -300,6 +308,7 @@ func _galera() -> void:
 				apn.seek(randf_range(0, 5), true)
 			for gi in h.find_children("*", "GeometryInstance3D", true, false):
 				(gi as GeometryInstance3D).visibility_range_end = 90.0
+			_recheio.append(h)
 			continue
 		var g: Node3D = load(arq).instantiate()
 		add_child(g)
@@ -312,6 +321,7 @@ func _galera() -> void:
 		g.scale = Vector3.ONE * (float(p[2]) / (hi if hi > 0.05 else 1.0))
 		for gi in g.find_children("*", "GeometryInstance3D", true, false):
 			(gi as GeometryInstance3D).visibility_range_end = 90.0
+		_recheio.append(g)
 		var ap := g.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		if ap and not ap.get_animation_list().is_empty():
 			var n: String = ap.get_animation_list()[0]
@@ -341,6 +351,35 @@ func dentro(p: Vector3) -> bool:
 	if not m.mapa.tem("barracao"):
 		return false
 	return _caixa.has_point(xf.affine_inverse() * p)
+
+
+## (24/12) era o que mais pesava na oficina do lado: 8 carros e 11 pessoas entravam na sombra do sol (4,8 milhões de
+## triângulos por quadro) sem aparecer. O sol bate por trás do barracão, não entra: o telhado já faz a sombra toda
+func _aliviar() -> void:
+	for r: Node in _recheio:
+		for gi in r.find_children("*", "GeometryInstance3D", true, false):
+			(gi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for a in r.find_children("*", "AnimationPlayer", true, false):
+			_anims.append(a)
+
+
+## dá pra ver lá dentro? só pelo portão (câmera do lado da rua) ou de dentro
+func _da_pra_ver(c: Vector3) -> bool:
+	return c.z > -0.5 or (absf(c.x) < LARG / 2.0 + 0.3 and c.z > -FUNDO - 0.3 and c.y < CUMEEIRA + 0.3)
+
+
+func _process(_dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _recheio.is_empty():
+		return
+	var ve := _da_pra_ver(xf.affine_inverse() * cam.global_position) and cam.global_position.distance_to(entrada) < 160.0
+	if ve == _mostra:
+		return
+	_mostra = ve
+	for r: Node3D in _recheio:
+		r.visible = ve
+	for a: AnimationPlayer in _anims:            # ninguém dança sem plateia (volta do mesmo ponto)
+		a.active = ve
 
 
 func _physics_process(_dt: float) -> void:

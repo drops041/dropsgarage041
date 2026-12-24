@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxyetll64dk6y"
-path="res://.godot/imported/drops_15.jpg-e4951df54a1302038ce7c69b0d63d1f0.ctex"
+path.s3tc="res://.godot/imported/drops_15.jpg-e4951df54a1302038ce7c69b0d63d1f0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "85a117f3dde03e158bb0e6f05f4cc7da"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://modelos/personagens/avaturn/drops_15.jpg"
-dest_files=["res://.godot/imported/drops_15.jpg-e4951df54a1302038ce7c69b0d63d1f0.ctex"]
+dest_files=["res://.godot/imported/drops_15.jpg-e4951df54a1302038ce7c69b0d63d1f0.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
