@@ -358,18 +358,18 @@ func _ir(y: float) -> bool:
 
 
 func _prender() -> void:
-	m.carro.linear_velocity = Vector3.ZERO
-	m.carro.angular_velocity = Vector3.ZERO
-	m.carro.freeze = true
+	m.prender_carro()
 	_rel = _corpo.global_transform.affine_inverse() * m.carro.global_transform
 
 
 func _soltar_carro() -> void:
-	if m.carro:
-		m.carro.freeze = false
-		m.carro.linear_velocity = Vector3.ZERO
-		m.carro.sleeping = false
+	m.soltar_carro()
 	_levando = false
+
+
+## tem carro preso na plataforma se mexendo?
+func levando() -> bool:
+	return andando and _levando
 
 
 # ======================================================================= de dentro do carro
@@ -405,9 +405,7 @@ func comecar() -> void:
 	_passos.append("subir" if a == 1 else "descer")
 	if a == 2:
 		_passos.append("sair")
-	m.carro.linear_velocity = Vector3.ZERO
-	m.carro.angular_velocity = Vector3.ZERO
-	m.carro.freeze = true
+	m.prender_carro()
 	of.dina._esconder_hud(true)
 	_proximo()
 
@@ -439,8 +437,7 @@ func _proximo() -> void:
 				_passos = []
 				_fim()
 		"sair":
-			_soltar_carro()
-			m.carro.freeze = true
+			_levando = false                                   # continua preso: só muda de lugar
 			_de = m.carro.global_transform
 			_para = pose(SAIDA, -1.0)
 
@@ -519,7 +516,8 @@ func _mover(dt: float) -> void:
 	var abrir := 1.0 if em_cima() and not andando else 0.0
 	_abre = move_toward(_abre, abrir, dt * 1.6)
 	_cancela.rotation.z = -smoothstep(0.0, 1.0, _abre) * 1.45
-	_trava.disabled = _abre > 0.6
+	if _trava.disabled != (_abre > 0.6):                # mexer nisso todo passo acordava a física à toa
+		_trava.disabled = _abre > 0.6
 	_luz.light_energy = 0.0
 	if andando:
 		var falta := absf(alvo - h)

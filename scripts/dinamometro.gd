@@ -11,7 +11,7 @@ const MEIO_VAO := 0.25                            # meia distância entre os doi
 const FUNDO_ROLO := 0.115                         # quanto o centro do rolo fica embaixo do piso
 const CONSOLE := Vector3(-1.75, 0.0, -1.0)         # painel de comando, do lado da cancela do elevador
 const PISO := 0.027
-enum {LIVRE, SUBINDO, PRONTO, PUXANDO, SOLTOU, RESULTADO, INSTALANDO}
+enum {LIVRE, SUBINDO, PRONTO, PUXANDO, SOLTOU, RESULTADO, INSTALANDO, SAINDO}
 
 var of: Oficina
 var m: Node
@@ -436,9 +436,7 @@ func comecar() -> void:
 	alvo.y = m.carro.global_position.y
 	_de = m.carro.global_transform
 	_para = Transform3D(b, alvo - b * Vector3(0, 0, axF))
-	m.carro.linear_velocity = Vector3.ZERO
-	m.carro.angular_velocity = Vector3.ZERO
-	m.carro.freeze = true
+	m.prender_carro()
 	_reb = [m.ar_alvo, m.ar_alvo_t]
 	m.ar_alvo = minf(m.ar_alvo, 6.0)                 # rebaixado demais não entra no rolo: sobe a suspensão e devolve depois
 	m.ar_alvo_t = minf(m.ar_alvo_t, 6.0)
@@ -489,25 +487,45 @@ func _esconder_hud(sim: bool) -> void:
 			_hud.append(n)
 
 
+## solta as cintas e tira o carro do rolo sozinho: atrás dele é o vão do elevador e na frente o ventilador, então dirigindo
+## não dava pra sair dali. Ele aparece na vaga pintada da tunagem, pronto pra andar, medir de novo (T) ou descer (G)
 func sair() -> void:
-	if not ativo or estado == INSTALANDO:
+	if not ativo or estado in [INSTALANDO, SAINDO]:
 		return
+	estado = SAINDO
+	_t = 0.0
+	gas = 0.0
+	for c in _cintas:
+		c.visible = false
+	_painel.visible = false
+	_sair.visible = false
+	_de = m.carro.global_transform
+	_para = of.elev.pose(_vaga_livre(), 1.0)
+
+
+## a vaga da tunagem; se tiver outro carro parado nela (modo história), do lado
+func _vaga_livre() -> Vector3:
+	var v: Vector3 = SegundoAndar.VAGA[0]
+	var pk: Node3D = of.elev._parado()
+	if pk and of.local(pk.global_position).distance_to(v) < 3.2:
+		return v + Vector3(3.6, 0, 0)
+	return v
+
+
+func _liberar() -> void:
 	ativo = false
 	estado = LIVRE
 	gas = 0.0
+	of.elev._preto.color.a = 0.0                      # saindo no meio da manobra a tela podia ficar escura
 	m.rolo_vel = 0.0
 	m.rolo_y = 0.0
 	m.rolo_gas = 0.0
 	m.ar_alvo = _reb[0]
 	m.ar_alvo_t = _reb[1]
-	m.carro.freeze = false
-	m.carro.linear_velocity = Vector3.ZERO
-	for c in _cintas:
-		c.visible = false
+	m.soltar_carro()
 	_console.visible = true
-	_painel.visible = false
-	_sair.visible = false
 	_esconder_hud(false)
+	m.toast("MEDIR DE NOVO (T) · DESCER (G)", 2.6)
 	m.cam_yaw = 0.0
 	_mostrar_tv({})
 	if m.ronco:
@@ -532,6 +550,15 @@ func passo(dt: float) -> void:
 				_amarrar()
 				_chave.play()
 				_preparar()
+		SAINDO:
+			_t += dt
+			_marcha_lenta(dt)
+			var chegou := ElevadorCarro.manobrar(m, of.elev._preto, _de, _para, _t, dt)
+			if m.carro.global_position.distance_to(_de.origin) > 0.3:
+				m.rolo_y = 0.0
+			if chegou:
+				_liberar()
+				return
 		PRONTO, SOLTOU, RESULTADO:
 			_marcha_lenta(dt)
 			if estado == PRONTO and _pe() > 0.15:
@@ -757,7 +784,7 @@ func tecla(k: int) -> bool:
 			comecar()
 			return true
 		return false
-	if k == KEY_ESCAPE or k == KEY_F:
+	if (k == KEY_ESCAPE or k == KEY_F):
 		sair()
 	return k != KEY_N
 

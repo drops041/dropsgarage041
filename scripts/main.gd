@@ -1118,8 +1118,62 @@ func _criar_carro(pos: Vector3, giro: float) -> void:
 
 
 # ---------------------------------------------------------------- física / direção
+## (24/12) trava o carro no lugar (elevador de carro, dinamômetro). A tecla chega ENTRE dois passos da física, e o carro
+## ainda faz uma conta com o passo anterior: se travar ali (massa zero), o giro dele vira "infinito" e, ao soltar, o jogo
+## congelava. Então fora do passo da física só anota, e trava no começo do próximo passo.
+var _prender := false
+func prender_carro() -> void:
+	if carro == null:
+		return
+	carro.linear_velocity = Vector3.ZERO
+	carro.angular_velocity = Vector3.ZERO
+	if Engine.is_in_physics_frame():
+		carro.freeze = true
+		_prender = false
+	else:
+		_prender = true
+
+
+func soltar_carro() -> void:
+	_prender = false
+	if carro == null:
+		return
+	carro.freeze = false
+	carro.linear_velocity = Vector3.ZERO
+	carro.angular_velocity = Vector3.ZERO      # os dois: sem zerar o giro, sobrava o "infinito"
+	carro.sleeping = false
+
+
+## proteção: se um dia a física do carro der número inválido, ele volta pro último lugar bom em vez de travar o jogo
+var _xf_bom := Transform3D.IDENTITY
+var _t_bom := 0.0
+func _conferir_fisica(dt: float) -> bool:
+	var x := carro.global_transform
+	var ok := x.origin.is_finite() and x.basis.x.is_finite() and x.basis.y.is_finite() and x.basis.z.is_finite()
+	if ok and carro.linear_velocity.is_finite() and carro.angular_velocity.is_finite():
+		_t_bom -= dt
+		if _t_bom <= 0.0:
+			_t_bom = 0.5
+			_xf_bom = x
+		return true
+	push_warning("carro com número inválido na física: voltou pro último lugar bom")
+	if ok:
+		carro.linear_velocity = Vector3.ZERO
+		carro.angular_velocity = Vector3.ZERO
+	else:
+		_criar_carro(_xf_bom.origin + Vector3.UP * 0.3, _xf_bom.basis.get_euler().y)
+	return false
+
+
 func _physics_process(dt: float) -> void:
 	if carro == null:
+		return
+	if _prender:
+		_prender = false
+		carro.linear_velocity = Vector3.ZERO
+		carro.angular_velocity = Vector3.ZERO
+		carro.freeze = true
+	if not _conferir_fisica(dt):
 		return
 	var xf_agora := carro.global_transform
 	if not _tem_xf or xf_agora.origin.distance_to(_xf_cur.origin) > 6.0:   # teleporte: não "voa" até lá
@@ -1141,7 +1195,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if oficina and oficina.elev:                             # (24/12) plataforma do segundo andar (com ou sem carro em cima)
 		oficina.elev.passo(dt)
-		if oficina.elev.ativo:
+		if oficina.elev.ativo or (oficina.elev.levando() and not pe):
 			_vel_ant = Vector3.ZERO
 			carro.engine_force = 0.0
 			carro.steering = 0.0
@@ -4753,7 +4807,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

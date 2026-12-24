@@ -8,6 +8,16 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+SAIR DO ROLO / ELEVADOR SEM CONGELAR (24/12, versão 2026-12-24d)
+- O jogo congelava depois de usar o dinamômetro ou o elevador pelo teclado: a tecla chegava entre dois passos da física, o
+  carro era travado com uma conta pela metade e o giro dele virava "infinito". Quem trava e solta o carro agora é só
+  prender_carro() e soltar_carro() (scripts/main.gd): NÃO mexer em carro.freeze direto. Se um dia aparecer número inválido
+  de novo, _conferir_fisica() devolve o carro pro último lugar bom em vez de travar o jogo.
+- Ao sair do rolo (ESC, F ou o botão) o carro vai sozinho pra vaga da TUNAGEM. Antes ele ficava preso ali: atrás é a cancela
+  do elevador e na frente o ventilador.
+- Testes: DROPS_TESTE=rolo (entra e sai pelas teclas com vários carros) e DROPS_TESTE=macaco (aperta tudo ao acaso;
+  DROPS_SEMENTE, DROPS_MINUTOS).
+
 SEGUNDO ANDAR: TUNAGEM E ELEVADOR DE CARRO (24/12, versão 2026-12-24c)
 - ELEVADOR DE CARRO no salão, do lado do POLIMENTO. De carro: para no salão e aperta G (ou o botão). O jogo coloca o carro
   na plataforma, sobe e solta em cima. Pra descer, G de novo: ele já sai embaixo virado pra rua. A pé: E no botão amarelo do
@@ -27,7 +37,7 @@ SEGUNDO ANDAR: TUNAGEM E ELEVADOR DE CARRO (24/12, versão 2026-12-24c)
 DINAMÔMETRO (24/12)
 - Fica no segundo andar, na frente do elevador. Com o carro lá em cima: T dentro do carro, ou E no painel de comando. O jogo leva o carro até o rolo, encosta os rolos nas rodas e amarra com as cintas.
 - SEGURA O ACELERADOR (W) até o corte. Soltou antes = não vale. O gráfico (amarelo = cv, azul = torque) desenha na tela e
-  na TV; tracejado = a medição de antes. Dali mesmo dá pra comprar a próxima preparação e medir de novo. ESC sai.
+  na TV; tracejado = a medição de antes. Dali mesmo dá pra comprar a próxima preparação e medir de novo. ESC sai e o carro volta pra vaga da tunagem.
 - Números de cada carro em carros.json ("motor": cv, kgfm, giros, corte, tipo, peso), aproximados dos carros parecidos.
   As preparações são as mesmas da loja (Dados.MOTOR). Contas em scripts/motor_dados.gd; gráfico em scripts/dina_grafico.gd;
   máquina em scripts/dinamometro.gd (tudo sai de LUGAR, dá pra mudar de lugar numa linha).

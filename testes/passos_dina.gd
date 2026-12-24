@@ -38,9 +38,9 @@ func _init(main: Node) -> void:
 		[250, func(): resultado("estágio 2"); m.oficina.dina.teste_gas = 0.0; m.oficina.dina.comprar(3)],
 		[130, func(): m.oficina.dina.teste_gas = 1.0],
 		[250, func(): foto("09_turbo"); resultado("estágio 3"); m.oficina.dina.teste_gas = -1.0; m.oficina.dina.sair()],
-		[40, func(): foto("10_saiu"); m._conferir_tela("saiu"); print("dn saiu: ativo ", m.oficina.dina.ativo, " preso ", m.carro.freeze, " rolo_y ", m.rolo_y, " suspensão ", snappedf(m.ar_alvo, 0.1), " botão ", m.oficina.dina._botao_carro.visible); m._acel_teste = 1.0],
+		[60, func(): foto("10_saiu"); m._conferir_tela("saiu"); print("dn saiu: ativo ", m.oficina.dina.ativo, " preso ", m.carro.freeze, " rolo_y ", m.rolo_y, " suspensão ", snappedf(m.ar_alvo, 0.1), " botão ", m.oficina.dina._botao_carro.visible); m._acel_teste = 1.0],
 		[14, func(): m._acel_teste = 0.0; print("dn anda depois de sair: ", snappedf(m.carro.linear_velocity.length(), 0.1), " m/s"); m.carro.linear_velocity = -m.carro.global_basis.z * 4.0],
-		[75, func(): print("dn saiu de ré: ", m.oficina.local(m.oficina._centro_carro()).snapped(Vector3.ONE * 0.1), " (em cima, reto = x perto de 5.7, z >= 17)")],
+		[75, func(): print("dn saiu de ré: ", m.oficina.local(m.oficina._centro_carro()).snapped(Vector3.ONE * 0.1), " (em cima, na vaga da tunagem: x perto de -0.9)")],
 		[4, func(): m.get_tree().quit()],
 	]
 
