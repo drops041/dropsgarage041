@@ -105,6 +105,9 @@ var concessionaria: Concessionaria   # Drafael Motors (loja com um de cada carro
 var barracao: Barracao         # (v34) evento dos carros novos no barracão do lado da Drops
 var sol_luz: DirectionalLight3D
 var ambiente: Environment       # (18/12) o Environment da cidade (muda com a qualidade do gráfico)
+var rolo_vel := 0.0                  # (24/12) dinamômetro: velocidade da roda com o carro parado em cima do rolo (m/s)
+var rolo_y := 0.0                    # quanto o carro afunda entre os rolos
+var rolo_gas := 0.0                  # força empurrando (a traseira agacha)
 var elev_y := 0.0
 # v32: movimento liso — a física roda em passos fixos; o que aparece (lataria/rodas/câmera) é interpolado entre os passos
 var corpo_vis: Node3D
@@ -1136,6 +1139,13 @@ func _physics_process(dt: float) -> void:
 		carro.steering = 0.0
 		_suspensao(dt)
 		return
+	if oficina and oficina.dina and oficina.dina.ativo:      # (24/12) no dinamômetro o carro não anda: só a roda gira
+		_vel_ant = Vector3.ZERO
+		carro.engine_force = 0.0
+		carro.steering = 0.0
+		oficina.dina.passo(dt)
+		_suspensao(dt)
+		return
 	if pe:
 		_vel_ant = carro.linear_velocity
 		carro.engine_force = 0.0
@@ -1326,7 +1336,7 @@ func _suspensao(dt: float) -> void:
 	var hs: Array[float] = []
 	var t := carro.global_transform
 	# giro da roda pela velocidade (a roda que aparece não fica pendurada na roda da física: sem balanço)
-	giro_roda = fmod(giro_roda + carro.linear_velocity.dot(carro.global_basis.z) / maxf(0.1, visual.raio()) * dt, TAU)
+	giro_roda = fmod(giro_roda + (carro.linear_velocity.dot(carro.global_basis.z) if rolo_vel == 0.0 else rolo_vel) / maxf(0.1, visual.raio()) * dt, TAU)
 	var off_elev := elev_y - 0.07 * clampf(elev_y / 0.3, 0.0, 1.0)
 	for i in rodas.size():
 		var w := rodas[i]
@@ -1336,7 +1346,7 @@ func _suspensao(dt: float) -> void:
 		if i < rodas_vis.size():
 			var r := rodas_vis[i]
 			var xr := signf(w.position.x) * visual.x_roda_eixo(i < 2, rebaixo if i < 2 else rebaixo_t)   # baixou muito: roda pra dentro do para-lama
-			r.position = Vector3(xr, lerpf(r.position.y, w.position.y + h + off_elev, 0.5), w.position.z)
+			r.position = Vector3(xr, lerpf(r.position.y, w.position.y + h + off_elev + rolo_y, 0.5), w.position.z)
 			r.rotation = Vector3(0, carro.steering if i < 2 else 0.0, 0)
 			var gn := r.find_child("gira", true, false) as Node3D
 			if gn:
@@ -1344,6 +1354,9 @@ func _suspensao(dt: float) -> void:
 	# dianteira e traseira: cada eixo desce o seu tanto
 	var hf := (hs[0] + hs[1]) / 2.0 - visual.rebaixo_eixo(true, rebaixo)
 	var hr := (hs[2] + hs[3]) / 2.0 - visual.rebaixo_eixo(false, rebaixo_t)
+	if rolo_gas > 0.001:                                     # no rolo: a força agacha a traseira e o motor faz tremer
+		hf += 0.012 * rolo_gas + randf_range(-1.0, 1.0) * 0.0015 * rolo_gas
+		hr -= 0.022 * rolo_gas
 	var sobe := (hf + hr) / 2.0
 	visual.corpo.rotation.x = lerpf(visual.corpo.rotation.x, -atan((hf - hr) / (float(dados["axF"]) - float(dados["axR"]))), 0.5)
 	visual.corpo.rotation.z = lerpf(visual.corpo.rotation.z, atan(((hs[1] + hs[3]) - (hs[0] + hs[2])) / 2.0 / (visual.x_roda() * 2.0)), 0.5)
@@ -1351,7 +1364,7 @@ func _suspensao(dt: float) -> void:
 	visual.neon_luz.position.y = media - visual.raio() + 0.12
 	visual.neon_chao.position.y = media - visual.raio() + 0.015
 	# elevador da oficina: a lataria e as rodas sobem (as rodas ficam um pouco penduradas, suspensão esticada)
-	visual.position.y = elev_y
+	visual.position.y = elev_y + rolo_y
 
 
 ## (fase 2) desgaste de verdade: batida forte amassa (no lado que bateu), rodar suja, e carro sujo e amassado
@@ -1530,12 +1543,17 @@ func _process(dt: float) -> void:
 			get_tree().quit()
 	if carro == null:
 		return
-	if Input.is_action_just_pressed("trocar_carro") and not (oficina and oficina.mao and oficina.mao.ativo) and not Carregando.ativo():
+	if Input.is_action_just_pressed("trocar_carro") and not (oficina and oficina.dina and oficina.dina.ativo) and not (oficina and oficina.mao and oficina.mao.ativo) and not Carregando.ativo():
 		Carregando.durante(_proximo_carro, "Trazendo o carro")
 		return
 	_interpolar_carro()
 	if usar_cam_teste:
 		cam.global_transform = cam_teste
+		return
+	if oficina and oficina.dina and oficina.dina.camera(dt):
+		if toast_t > 0.0:
+			toast_t -= dt
+			toast_l.modulate.a = clampf(toast_t / 0.4, 0.0, 1.0)
 		return
 	if Input.is_physical_key_pressed(KEY_Q):
 		ar_dir = -1
@@ -2083,6 +2101,8 @@ func _input(e: InputEvent) -> void:
 			cam_yaw = wrapf(cam_yaw - rel.x * 0.006, -PI, PI)
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k := (e as InputEventKey).physical_keycode
+		if oficina and oficina.dina and oficina.dina.tecla(k):
+			return
 		if k == KEY_F:
 			if pe: entrar_carro()
 			else: descer()
@@ -3742,7 +3762,11 @@ var _cl_teste: Clandestina
 func _teste18() -> void:
 	# mede o tempo dos 500 m da clandestina (Av. Juscelino) de cada carro inicial com cada estágio de motor,
 	# com um "piloto" que segue a avenida
-	var carros := ["corsa", "golg2", "clio", "astrag", "logan"]
+	var carros: Array = ["corsa", "golg2", "clio", "astrag", "logan"]
+	var niveis := [0, 1, 2, 3]
+	if OS.has_environment("DROPS_T18"):          # outros carros, só original e no talo
+		carros = Array(OS.get_environment("DROPS_T18").split(","))
+		niveis = [0, 3]
 	if _t18.is_empty():
 		_t18 = {"k": 0, "fase": "largar", "t": 0.0}
 		intro = 0.0
@@ -3750,11 +3774,11 @@ func _teste18() -> void:
 		_cl_teste.m = self
 		add_child(_cl_teste)
 	var k: int = _t18["k"]
-	if k >= carros.size() * 4:
+	if k >= carros.size() * niveis.size():
 		get_tree().quit()
 		return
-	var cid: String = carros[k / 4]
-	var mot: int = k % 4
+	var cid: String = carros[k / niveis.size()]
+	var mot: int = niveis[k % niveis.size()]
 	var dt := get_physics_process_delta_time()
 	match _t18["fase"]:
 		"largar":
@@ -4716,6 +4740,11 @@ func _roteiro_teste() -> void:
 		return
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
+		return
+	if OS.get_environment("DROPS_TESTE") == "dina":      # (24/12) dinamômetro: o roteiro fica em testes/passos_dina.gd
+		if not _ta.has("obj"):
+			_ta["obj"] = load("res://testes/passos_dina.gd").new(self)
+		_ta["obj"].passo()
 		return
 	if OS.get_environment("DROPS_TESTE") == "posto":
 		_teste_posto()

@@ -54,6 +54,7 @@ var barra: ProgressBar
 # pintura
 var pintando := false
 var laje: Laje
+var dina: Dinamometro                # (24/12) dinamômetro: mede os cavalos do carro
 var banco: BancoPintor
 var posto: PostoFerramentas          # (23/12) pistola, lixadeira e martelinho nos cantos da cabine
 var barra_aberta := false            # (23/12) barra de serviços só aparece quando chama (M)
@@ -94,6 +95,8 @@ func _ready() -> void:
 	add_child(mao)
 	posto = PostoFerramentas.new(self)
 	raiz.add_child(posto)
+	dina = Dinamometro.new(self)
+	raiz.add_child(dina)
 	rapido = ServicoRapido.new(self)
 	add_child(rapido)
 	_areas()
@@ -756,6 +759,10 @@ func _escolher_acao() -> void:
 		_acao = laje.acao(l)
 		if _acao != "":
 			return
+	if dina and segurando == "" and (posto == null or posto.na_mao == "") and (desm == null or desm.carregando == ""):
+		_acao = dina.acao(l)
+		if _acao != "":
+			return
 	# (23/12) ferramentas: pegar/guardar no painel do canto; com ela na mão, perto do carro, o E começa o trabalho
 	if posto:
 		_acao = posto.acao(l)
@@ -831,6 +838,8 @@ func _dicas() -> void:
 		_dica("ferramentas", "CABINE: lavagem e pintura. A WAP fica no canto do fundo e a PISTOLA no canto da entrada.\nPega com E, chega no carro e E de novo.")
 	elif Vector2(l.x - 1.45, l.z - 7.5).length() < 3.2 and segurando == "":
 		_dica("funilaria", "FUNILARIA: para o carro no quadrado. O MARTELINHO e a LIXADEIRA ficam em cima da bancada.\nPega com E, chega no carro e E de novo: NA MÃO ou INSTANTÂNEO.")
+	elif Vector2(l.x - (Dinamometro.LUGAR.x + Dinamometro.CONSOLE.x), l.z - (Dinamometro.LUGAR.z + Dinamometro.CONSOLE.z)).length() < 1.6 and segurando == "":
+		_dica("dina", "DINAMÔMETRO: traz o carro pro salão e aperta E no painel. Segura o acelerador até o corte\npra ver os cavalos, compra a preparação e mede de novo.")
 	elif Vector2(l.x - 2.8, l.z - 20.3).length() < 3.2 and segurando == "":
 		_dica("polimento", "POLIMENTO: carro pintado vem pra cá. A POLITRIZ fica na parede preta do fundo.")
 
@@ -876,6 +885,8 @@ func interagir() -> void:
 		return
 	if _acao == "COLOCAR BANCO":
 		banco.colocar()
+	elif _acao == "USAR O DINAMÔMETRO":
+		dina.comecar()
 	elif posto and posto.e_minha(_acao):
 		posto.fazer(_acao)
 	elif _acao in ["SUBIR NA LAJE", "DESCER DA LAJE", "JOGAR SINUCA"]:

@@ -1,6 +1,15 @@
 DROPS GARAGE RACHA — LISTA DE IDEIAS (o que já foi combinado, mas ainda não está no jogo)
 Atualizado em 24/12/2026. FOCO DE AGORA (pedido do dono): CARROS e MECÂNICA; personagem se der. Cenário fica pra depois.
 
+====================================================== MECÂNICA
+[x] DINAMÔMETRO na oficina (24/12, versão 2026-12-24b): mede cv e torque de cada carro e de cada preparação.
+[ ] SEGUNDO ANDAR NA OFICINA (pedido do dono, 24/12): elevador de carga que sobe com o carro em cima, e lá fica a
+    TUNAGEM: dinamômetro (muda de lugar inteiro, é só trocar Dinamometro.LUGAR), bancada de motor, prateleiras com
+    escapamento, turbina e nitro.
+[ ] INSTALAR PEÇA COM A MÃO: pega a peça na prateleira, leva no carro, aperta parafuso (hoje a preparação instala sozinha).
+[ ] ARRANCADA com troca de marcha na hora certa e botão de NITRO.
+[ ] Peças separadas no motor (filtro, escape, comando, turbina, injeção), cada uma mexendo na curva do dinamômetro.
+
 ====================================================== SOM
 [ ] Carro FECHADO com caixa menor: sub de 12, caixa trio e sub duplo (hoje todos usam a mesma caixa, colada no vidro).
 [ ] Alto-falante mais bonito no paredão e no tampão das picapes.

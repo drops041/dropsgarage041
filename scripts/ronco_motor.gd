@@ -195,6 +195,39 @@ func atualizar(dt: float, vel: float, vmax: float, pe_gas: float, mao := false) 
 	_misturar(_gas * lerpf(0.55, 0.85, andando) * (0.45 if _t_troca > 0.0 else 1.0))
 
 
+## (24/12) no dinamômetro quem manda no giro é o rolo: uma marcha só, da lenta até o corte
+var _rolo := false
+func no_rolo(dt: float, giro: float, pe_gas: float, f: float) -> void:
+	if not ligado:
+		ligar(false)
+	_t_partida = 0.0
+	_rolo = true
+	if not _motor.playing:
+		_motor.play()
+	rpm = clampf(maxf(giro, 600.0), 600.0, CORTE)
+	_giro = [rpm, 0.0]
+	_gas = pe_gas
+	_f = f
+	var forte := smoothstep(0.1, 0.9, f)
+	var quer := -13.0 + 7.0 * forte * pe_gas + 2.0 * forte
+	_vol = move_toward(_vol, quer, dt * (60.0 if _vol < -25.0 else 16.0))
+	if _filtro:
+		_filtro.cutoff_hz = lerpf(_filtro.cutoff_hz, 1100.0 * pow(6.5, clampf(forte * 0.6 + pe_gas * 0.4, 0.0, 1.0)), 1.0 - exp(-dt * 6.0))
+	_misturar(pe_gas * lerpf(0.6, 0.95, forte))
+
+
+func sair_do_rolo() -> void:
+	_rolo = false
+	marcha = 0
+	_gas = 0.0
+
+
+## estouros no corte: 'n' seguidos
+func pipocar(n: int) -> void:
+	for i in n:
+		get_tree().create_timer(0.09 * i + randf_range(0.0, 0.05)).timeout.connect(_soltar_estouro.bind(randf_range(-17.0, -12.0)))
+
+
 func _giro_da_roda(m: int) -> float:
 	return float(PICO[m]) * _f / float(TROCA[m])
 

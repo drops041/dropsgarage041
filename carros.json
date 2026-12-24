@@ -227,6 +227,15 @@
      1.0
     ]
    ]
+  },
+  "motor": {
+   "cv": 104,
+   "kgfm": 15.6,
+   "giro_cv": 5250,
+   "giro_torque": 2500,
+   "corte": 6300,
+   "tipo": "aspirado",
+   "peso": 1030
   }
  },
  {
@@ -274,7 +283,16 @@
    ]
   },
   "saia": 0.235,
-  "preco": 35000
+  "preco": 35000,
+  "motor": {
+   "cv": 104,
+   "kgfm": 15.6,
+   "giro_cv": 5250,
+   "giro_torque": 2500,
+   "corte": 6300,
+   "tipo": "aspirado",
+   "peso": 960
+  }
  },
  {
   "id": "corsa",
@@ -322,7 +340,16 @@
   },
   "saia": 0.263,
   "preco": 12000,
-  "inicial": true
+  "inicial": true,
+  "motor": {
+   "cv": 92,
+   "kgfm": 13.0,
+   "giro_cv": 5600,
+   "giro_torque": 2800,
+   "corte": 6400,
+   "tipo": "aspirado",
+   "peso": 950
+  }
  },
  {
   "id": "saveiro",
@@ -510,7 +537,16 @@
     ]
    ]
   },
-  "paredao_z": -1.66
+  "paredao_z": -1.66,
+  "motor": {
+   "cv": 104,
+   "kgfm": 15.6,
+   "giro_cv": 5250,
+   "giro_torque": 2500,
+   "corte": 6300,
+   "tipo": "aspirado",
+   "peso": 1010
+  }
  },
  {
   "id": "golg2",
@@ -558,7 +594,16 @@
   },
   "saia": 0.157,
   "preco": 12000,
-  "inicial": true
+  "inicial": true,
+  "motor": {
+   "cv": 99,
+   "kgfm": 14.9,
+   "giro_cv": 5250,
+   "giro_torque": 3000,
+   "corte": 6200,
+   "tipo": "aspirado",
+   "peso": 970
+  }
  },
  {
   "id": "fusca",
@@ -605,7 +650,16 @@
    ]
   },
   "saia": 0.153,
-  "preco": 30000
+  "preco": 30000,
+  "motor": {
+   "cv": 65,
+   "kgfm": 12.0,
+   "giro_cv": 4600,
+   "giro_torque": 2600,
+   "corte": 5200,
+   "tipo": "aspirado",
+   "peso": 820
+  }
  },
  {
   "id": "saveirog7",
@@ -827,6 +881,15 @@
      1.069
     ]
    ]
+  },
+  "motor": {
+   "cv": 120,
+   "kgfm": 16.8,
+   "giro_cv": 5750,
+   "giro_torque": 4000,
+   "corte": 6600,
+   "tipo": "aspirado",
+   "peso": 1040
   }
  },
  {
@@ -874,7 +937,16 @@
    ]
   },
   "saia": 0.22,
-  "preco": 55000
+  "preco": 55000,
+  "motor": {
+   "cv": 128,
+   "kgfm": 16.5,
+   "giro_cv": 6000,
+   "giro_torque": 4500,
+   "corte": 6700,
+   "tipo": "aspirado",
+   "peso": 1210
+  }
  },
  {
   "id": "versa",
@@ -984,6 +1056,15 @@
      ]
     ]
    }
+  },
+  "motor": {
+   "cv": 114,
+   "kgfm": 15.5,
+   "giro_cv": 5600,
+   "giro_torque": 4000,
+   "corte": 6500,
+   "tipo": "aspirado",
+   "peso": 1080
   }
  },
  {
@@ -1031,7 +1112,16 @@
    ]
   },
   "saia": 0.196,
-  "preco": 30000
+  "preco": 30000,
+  "motor": {
+   "cv": 116,
+   "kgfm": 17.3,
+   "giro_cv": 5200,
+   "giro_torque": 2400,
+   "corte": 6300,
+   "tipo": "aspirado",
+   "peso": 1240
+  }
  },
  {
   "id": "bmw",
@@ -1078,7 +1168,16 @@
    ]
   },
   "saia": 0.192,
-  "preco": 330000
+  "preco": 330000,
+  "motor": {
+   "cv": 184,
+   "kgfm": 30.6,
+   "giro_cv": 5000,
+   "giro_torque": 1400,
+   "corte": 6800,
+   "tipo": "turbo",
+   "peso": 1505
+  }
  },
  {
   "id": "hilux",
@@ -1286,6 +1385,15 @@
      1.238
     ]
    ]
+  },
+  "motor": {
+   "cv": 204,
+   "kgfm": 50.9,
+   "giro_cv": 3400,
+   "giro_torque": 1600,
+   "corte": 4400,
+   "tipo": "diesel",
+   "peso": 2050
   }
  },
  {
@@ -1306,7 +1414,7 @@
   "trio": null,
   "picape": false,
   "vmax": 60,
-  "acc": 10.0,
+  "acc": 11.3,
   "padrao": {
    "cor": "#d11515",
    "acabamento": "metal",
@@ -1416,7 +1524,16 @@
    }
   },
   "saia": 0.271,
-  "preco": 420000
+  "preco": 420000,
+  "motor": {
+   "cv": 230,
+   "kgfm": 35.7,
+   "giro_cv": 5000,
+   "giro_torque": 1500,
+   "corte": 6700,
+   "tipo": "turbo",
+   "peso": 1320
+  }
  },
  {
   "id": "taigun",
@@ -1527,6 +1644,15 @@
      ]
     ]
    }
+  },
+  "motor": {
+   "cv": 150,
+   "kgfm": 25.5,
+   "giro_cv": 5000,
+   "giro_torque": 1500,
+   "corte": 6300,
+   "tipo": "turbo",
+   "peso": 1290
   }
  },
  {
@@ -1546,8 +1672,8 @@
   "tampao": false,
   "trio": null,
   "picape": false,
-  "vmax": 50,
-  "acc": 8.5,
+  "vmax": 55,
+  "acc": 9.6,
   "padrao": {
    "cor": "#8d9399",
    "acabamento": "metal",
@@ -1656,7 +1782,16 @@
    }
   },
   "saia": 0.243,
-  "preco": 230000
+  "preco": 230000,
+  "motor": {
+   "cv": 174,
+   "kgfm": 24.0,
+   "giro_cv": 5800,
+   "giro_torque": 3200,
+   "corte": 6600,
+   "tipo": "aspirado",
+   "peso": 1350
+  }
  },
  {
   "id": "tiguan",
@@ -1675,8 +1810,8 @@
   "tampao": false,
   "trio": null,
   "picape": false,
-  "vmax": 50,
-  "acc": 8.5,
+  "vmax": 54,
+  "acc": 9.5,
   "padrao": {
    "cor": "#c6c6c1",
    "acabamento": "metal",
@@ -1786,7 +1921,16 @@
    }
   },
   "saia": 0.28,
-  "preco": 300000
+  "preco": 300000,
+  "motor": {
+   "cv": 220,
+   "kgfm": 35.7,
+   "giro_cv": 4900,
+   "giro_torque": 1500,
+   "corte": 6500,
+   "tipo": "turbo",
+   "peso": 1720
+  }
  },
  {
   "id": "id4",
@@ -1805,7 +1949,7 @@
   "tampao": false,
   "trio": null,
   "picape": false,
-  "vmax": 50,
+  "vmax": 53,
   "acc": 8.5,
   "padrao": {
    "cor": "#a6bbca",
@@ -1916,7 +2060,16 @@
    }
   },
   "saia": 0.287,
-  "preco": 350000
+  "preco": 350000,
+  "motor": {
+   "cv": 204,
+   "kgfm": 31.6,
+   "giro_cv": 6200,
+   "giro_torque": 0,
+   "corte": 13000,
+   "tipo": "eletrico",
+   "peso": 2120
+  }
  },
  {
   "id": "saveirorobust",
@@ -2158,6 +2311,15 @@
      1.029
     ]
    ]
+  },
+  "motor": {
+   "cv": 106,
+   "kgfm": 15.4,
+   "giro_cv": 5250,
+   "giro_torque": 2500,
+   "corte": 6300,
+   "tipo": "aspirado",
+   "peso": 1020
   }
  },
  {
@@ -2177,8 +2339,8 @@
   "tampao": false,
   "trio": null,
   "picape": false,
-  "vmax": 50,
-  "acc": 8.5,
+  "vmax": 55,
+  "acc": 9.7,
   "padrao": {
    "cor": "#eeeeee",
    "acabamento": "metal",
@@ -2288,7 +2450,16 @@
    }
   },
   "saia": 0.235,
-  "preco": 450000
+  "preco": 450000,
+  "motor": {
+   "cv": 238,
+   "kgfm": 35.7,
+   "giro_cv": 5200,
+   "giro_torque": 1650,
+   "corte": 6500,
+   "tipo": "turbo",
+   "peso": 1800
+  }
  },
  {
   "id": "f150",
@@ -2312,8 +2483,8 @@
    "d": 1.08
   },
   "picape": true,
-  "vmax": 50,
-  "acc": 8.5,
+  "vmax": 60,
+  "acc": 11.6,
   "tampa": {
    "z0": -3.046,
    "z1": -1.429,
@@ -2577,7 +2748,16 @@
     ]
    ]
   },
-  "paredao_z": -2.5
+  "paredao_z": -2.5,
+  "motor": {
+   "cv": 405,
+   "kgfm": 56.7,
+   "giro_cv": 6000,
+   "giro_torque": 4250,
+   "corte": 6800,
+   "tipo": "aspirado",
+   "peso": 2200
+  }
  },
  {
   "id": "santacruz",
@@ -2601,8 +2781,8 @@
    "d": 1.08
   },
   "picape": true,
-  "vmax": 50,
-  "acc": 8.5,
+  "vmax": 56,
+  "acc": 10.5,
   "tampa": {
    "z0": -2.484,
    "z1": -1.224,
@@ -2827,6 +3007,15 @@
      1.28
     ]
    ]
+  },
+  "motor": {
+   "cv": 285,
+   "kgfm": 43.0,
+   "giro_cv": 5800,
+   "giro_torque": 1700,
+   "corte": 6500,
+   "tipo": "turbo",
+   "peso": 1870
   }
  },
  {
@@ -2846,7 +3035,7 @@
   "tampao": false,
   "trio": null,
   "picape": false,
-  "vmax": 50,
+  "vmax": 53,
   "acc": 8.5,
   "padrao": {
    "cor": "#111214",
@@ -2875,7 +3064,16 @@
     0.927
    ]
   },
-  "preco": 400000
+  "preco": 400000,
+  "motor": {
+   "cv": 204,
+   "kgfm": 50.9,
+   "giro_cv": 3400,
+   "giro_torque": 1600,
+   "corte": 4400,
+   "tipo": "diesel",
+   "peso": 2130
+  }
  },
  {
   "id": "saveirog3",
@@ -3106,6 +3304,15 @@
      0.94
     ]
    ]
+  },
+  "motor": {
+   "cv": 103,
+   "kgfm": 15.5,
+   "giro_cv": 5250,
+   "giro_torque": 3000,
+   "corte": 6200,
+   "tipo": "aspirado",
+   "peso": 990
   }
  },
  {
@@ -3218,6 +3425,15 @@
      ]
     ]
    }
+  },
+  "motor": {
+   "cv": 116,
+   "kgfm": 16.8,
+   "giro_cv": 5500,
+   "giro_torque": 2000,
+   "corte": 6400,
+   "tipo": "turbo",
+   "peso": 1085
   }
  },
  {
@@ -3242,7 +3458,7 @@
    "d": 1.08
   },
   "picape": true,
-  "vmax": 50,
+  "vmax": 53,
   "acc": 8.5,
   "tampa": {
    "z0": -2.445,
@@ -3441,6 +3657,15 @@
      1.161
     ]
    ]
+  },
+  "motor": {
+   "cv": 147,
+   "kgfm": 21.9,
+   "giro_cv": 5200,
+   "giro_torque": 2800,
+   "corte": 6000,
+   "tipo": "aspirado",
+   "peso": 1650
   }
  },
  {
@@ -3465,8 +3690,8 @@
    "d": 1.08
   },
   "picape": true,
-  "vmax": 50,
-  "acc": 8.5,
+  "vmax": 55,
+  "acc": 8.8,
   "tampa": {
    "z0": -2.866,
    "z1": -1.178,
@@ -3730,6 +3955,15 @@
      1.322
     ]
    ]
+  },
+  "motor": {
+   "cv": 250,
+   "kgfm": 61.2,
+   "giro_cv": 3250,
+   "giro_torque": 1750,
+   "corte": 4500,
+   "tipo": "diesel",
+   "peso": 2280
   }
  },
  {
@@ -3749,8 +3983,8 @@
   "tampao": false,
   "trio": null,
   "picape": false,
-  "vmax": 50,
-  "acc": 8.5,
+  "vmax": 58,
+  "acc": 11.4,
   "padrao": {
    "cor": "#d11515",
    "acabamento": "metal",
@@ -3779,7 +4013,16 @@
   },
   "saia": 0.168,
   "Wt": 1.845,
-  "preco": 50000
+  "preco": 50000,
+  "motor": {
+   "cv": 253,
+   "kgfm": 46.0,
+   "giro_cv": 4800,
+   "giro_torque": 3200,
+   "corte": 5600,
+   "tipo": "aspirado",
+   "peso": 1430
+  }
  },
  {
   "id": "astrag",
@@ -3902,7 +4145,16 @@
   "saia": 0.083,
   "Wt": 1.757,
   "preco": 12000,
-  "inicial": true
+  "inicial": true,
+  "motor": {
+   "cv": 116,
+   "kgfm": 17.3,
+   "giro_cv": 5200,
+   "giro_torque": 2600,
+   "corte": 6200,
+   "tipo": "aspirado",
+   "peso": 1140
+  }
  },
  {
   "id": "rs6",
@@ -3921,8 +4173,8 @@
   "tampao": false,
   "trio": null,
   "picape": false,
-  "vmax": 50,
-  "acc": 8.5,
+  "vmax": 64,
+  "acc": 13.5,
   "padrao": {
    "cor": "#d11515",
    "acabamento": "metal",
@@ -3951,7 +4203,16 @@
   },
   "saia": 0.165,
   "Wt": 1.957,
-  "preco": 500000
+  "preco": 500000,
+  "motor": {
+   "cv": 600,
+   "kgfm": 81.6,
+   "giro_cv": 6000,
+   "giro_torque": 2050,
+   "corte": 6900,
+   "tipo": "turbo",
+   "peso": 2075
+  }
  },
  {
   "id": "sandero",
@@ -4063,6 +4324,15 @@
      ]
     ]
    }
+  },
+  "motor": {
+   "cv": 106,
+   "kgfm": 15.5,
+   "giro_cv": 5250,
+   "giro_torque": 2850,
+   "corte": 6300,
+   "tipo": "aspirado",
+   "peso": 1055
   }
  },
  {
@@ -4176,6 +4446,15 @@
      ]
     ]
    }
+  },
+  "motor": {
+   "cv": 106,
+   "kgfm": 15.5,
+   "giro_cv": 5250,
+   "giro_torque": 2850,
+   "corte": 6300,
+   "tipo": "aspirado",
+   "peso": 1060
   }
  },
  {
@@ -4308,6 +4587,15 @@
   "saia": 0.11,
   "Wt": 1.602,
   "preco": 12000,
-  "inicial": true
+  "inicial": true,
+  "motor": {
+   "cv": 110,
+   "kgfm": 15.3,
+   "giro_cv": 5750,
+   "giro_torque": 3750,
+   "corte": 6500,
+   "tipo": "aspirado",
+   "peso": 980
+  }
  }
 ]

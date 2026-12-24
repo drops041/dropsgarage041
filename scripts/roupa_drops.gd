@@ -2,12 +2,13 @@ class_name RoupaDrops
 ## (23/12) guarda-roupa do DROPS (avatar do dono): moletom, calça, detalhe da manga, tênis, cabelo e fone, sempre com a logo.
 ## As escolhas ficam em Dados.visual com as chaves "dr_...". Os materiais são um só pra todos os bonecos DROPS da cena.
 const PASTA := "res://modelos/personagens/avaturn/"
-const PADRAO := {"dr_moletom": "#1a1a1d", "dr_detalhe": "#ffd400", "dr_calca": "#212126", "dr_tenis": "#6b6d72", "dr_cabelo": "castanho", "dr_fone": true}
+## (24/12) o dono escolheu: a principal é a TODA PRETA
+const PADRAO := {"dr_moletom": "#202023", "dr_detalhe": "#202023", "dr_calca": "#1d1d20", "dr_tenis": "#1a1a1d", "dr_cabelo": "castanho", "dr_fone": true}
 const CONJUNTOS := {
+	"noite": ["TODO PRETO", {"dr_moletom": "#202023", "dr_detalhe": "#202023", "dr_calca": "#1d1d20", "dr_tenis": "#1a1a1d"}],
 	"classico": ["CLÁSSICO", {"dr_moletom": "#1a1a1d", "dr_detalhe": "#ffd400", "dr_calca": "#212126", "dr_tenis": "#6b6d72"}],
 	"amarelo": ["AMARELO", {"dr_moletom": "#ffc800", "dr_detalhe": "#1a1a1d", "dr_calca": "#212126", "dr_tenis": "#1a1a1d"}],
 	"branco": ["BRANCO", {"dr_moletom": "#e6e6e2", "dr_detalhe": "#ffd400", "dr_calca": "#38465c", "dr_tenis": "#e6e6e2"}],
-	"noite": ["TODO PRETO", {"dr_moletom": "#131315", "dr_detalhe": "#131315", "dr_calca": "#131315", "dr_tenis": "#1a1a1d"}],
 	"cinza": ["CINZA", {"dr_moletom": "#74767c", "dr_detalhe": "#1a1a1d", "dr_calca": "#212126", "dr_tenis": "#b3202a"}],
 	"vinho": ["VINHO", {"dr_moletom": "#5c1220", "dr_detalhe": "#e6e6e2", "dr_calca": "#212126", "dr_tenis": "#5c1220"}],
 }

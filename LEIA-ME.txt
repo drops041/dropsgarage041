@@ -8,6 +8,19 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+DINAMÔMETRO (24/12, versão 2026-12-24b)
+- Fica no salão da oficina, entre o quadrado do POLIMENTO e a parede de rodas. Com o carro dentro do salão: T dentro do
+  carro, ou E no painel de comando. O jogo leva o carro até o rolo, encosta os rolos nas rodas e amarra com as cintas.
+- SEGURA O ACELERADOR (W) até o corte. Soltou antes = não vale. O gráfico (amarelo = cv, azul = torque) desenha na tela e
+  na TV; tracejado = a medição de antes. Dali mesmo dá pra comprar a próxima preparação e medir de novo. ESC sai.
+- Números de cada carro em carros.json ("motor": cv, kgfm, giros, corte, tipo, peso), aproximados dos carros parecidos.
+  As preparações são as mesmas da loja (Dados.MOTOR). Contas em scripts/motor_dados.gd; gráfico em scripts/dina_grafico.gd;
+  máquina em scripts/dinamometro.gd (tudo sai de LUGAR, dá pra mudar de lugar numa linha).
+- Carros mais fortes que os do começo ficaram mais rápidos na rua também (acc e vmax). Os da história não mudaram.
+- Testes: DROPS_TESTE=dina (DROPS_CARRO escolhe o carro), testes/teste_dina_grafico.tscn, DROPS_TESTE=18 com
+  DROPS_T18=rs6,f150 (500 m na avenida).
+- ROUPA: a principal do DROPS agora é a TODA PRETA (RoupaDrops.PADRAO).
+
 SIMULADOR DE PINTURA (18/12) — etapa 1: PISTOLA NA MÃO
 - Na cabine, PINTAR põe a pistola na mão e a câmera por cima do ombro. Mouse mira, botão esquerdo pinta.
 - A tinta sai em LEQUE (faixa achatada, ~22 cm a 22 cm da lataria), mais carregada no meio. R deita/levanta o leque.

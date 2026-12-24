@@ -993,14 +993,15 @@ func _encher_pc() -> void:
 		"motor":
 			var nivel := clampi(int(c.get("motor", 0)), 0, Dados.MOTOR.size() - 1)
 			_texto("PREPARAÇÃO DO MOTOR · " + str(d["nome"]), 22, AMARELO)
-			_texto("Agora: " + str(Dados.MOTOR[nivel][0]), 18)
+			_texto("Agora: %s · %d cv (mede no DINAMÔMETRO, no salão da oficina)" % [MotorDados.nome(d, nivel)[0], roundi(MotorDados.curva(d, nivel)["cv"])], 18)
 			for k in range(1, Dados.MOTOR.size()):
 				var mt: Array = Dados.MOTOR[k]
 				var linha := HBoxContainer.new()
 				linha.add_theme_constant_override("separation", 10)
 				_pc_conteudo.add_child(linha)
 				var l := Label.new()
-				l.text = "%s\n+%d%% de força" % [mt[0], roundi((float(mt[2]) - 1.0) * 100.0)]
+				var nm := MotorDados.nome(d, k)
+				l.text = "%s · %s\n%d cv → %d cv" % [nm[0], nm[1], roundi(MotorDados.curva(d, 0)["cv"]), roundi(MotorDados.curva(d, k)["cv"])]
 				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				l.add_theme_font_size_override("font_size", 16)
 				l.add_theme_color_override("font_color", Color("7dff8a") if k <= nivel else Color.WHITE)
