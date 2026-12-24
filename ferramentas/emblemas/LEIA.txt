@@ -1,0 +1,5 @@
+Tira emblema, letreiro e placa dos carros (.glb), sem abrir programa 3D. Precisa de python3, numpy, pillow, opencv e gcc.
+  python3 final.py [carro] [--gravar]    apaga as marcas de marcas.py (sem --gravar só escreve em /tmp/emblemas/novo)
+  python3 rodas.py                       calotas aco15, sfn, tsi e r557 (sai em /tmp/emblemas/nrodas)
+  python3 sobras.py [--gravar]           acabamento do Golfo GTX, Esse Dez, G6 e Fênix; roda DEPOIS do final.py
+Já foi aplicado em 23/12/2026. Só rode de novo num modelo NOVO: marque os retângulos em marcas.py primeiro.

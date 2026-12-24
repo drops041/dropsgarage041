@@ -34,8 +34,7 @@ Sandeiro (sandero)        tonielpro520 (sketchfab.com/tonielpro520) / CC BY 4.0 
 Lógico (logan)            romanian_guy_0069 (sketchfab.com/romanian_guy_0069) / CC BY 4.0  OK (crédito)
 G5 Cross (saveirog5)      bimboit34 (sketchfab.com/bimboit34) / CC BY 4.0      OK (crédito) — logos e letreiro tirados
 Cliô (clio)               lsshikoku (sketchfab.com/azul88007) / CC BY 4.0       OK (crédito)
-  LIMPEZA ANTES DE PUBLICAR: ainda sobram as argolas e o RS6 do Áudio 6, o losango da Renault no Cliô,
-  e logo/letreiro SANDERO da Dacia no Sandeiro e no Lógico (são peças grudadas na grade/textura).
+  LIMPEZA FEITA EM 23/12/2026: argolas e letreiro do Áudio 6, losango do Cliô e letreiro do Sandeiro saíram.
 Também não entraram: Civic Type R, Audi S5 e RS3 (Ddiaz Design, CC BY-NC-SA); Civic Mugen RR (o
   perfil 'niev' diz que não fez os modelos que posta: licença não vale); VTR Força Tática (brasão real
   da PM-SP em 70 materiais; dá pra aproveitar a Duster depois tirando os adesivos).
@@ -58,8 +57,8 @@ Taigá (taigun)            ?                                                    
 Viatura                   ?                                                      PENDENTE
 SaborSW (fortuner)        ? (Fortuner.fbx enviado, autor desconhecido)           PENDENTE
 
-ATENÇÃO (todos os carros): nomes trocados e emblemas 3D tirados. Ainda sobram alguns emblemas pintados na
-textura (frente do Golfo GTX, escrita nas placas, LEXUS na traseira do Lexo NX).
+EMBLEMAS (23/12/2026): nomes trocados; emblemas, letreiros, placas, telas e volantes limpos nos 32 carros
+(ferramentas/emblemas). Tirar o emblema resolve a MARCA; não resolve de quem é o MODELO 3D: os PENDENTE continuam pendentes.
 
 ------------------------------------------------------------------ RODAS
 Tramada RS (BBS-Rims.obj), Antares 109 (Antera_Type_109.obj)                    PENDENTE

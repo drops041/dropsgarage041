@@ -560,9 +560,13 @@ func _mudar(chave: String, valor) -> void:
 			_som_ar.volume_db = -6.0
 			add_child(_som_ar)
 		_som_ar.play()   # chiado da suspensão a ar
+	if chave == "pessoa:quem":        # (23/12) você (avatar com a roupa da Drops) ou o outro boneco
+		Dados.personagem = valor
+		Dados.salvar()
+		_montar_aba()
+		return
 	if chave.begins_with("pessoa:"):
 		Dados.visual[chave.substr(7)] = valor
-		Dados.personagem = "protagonista"
 		Dados.salvar()
 		if boneco:
 			Pessoa.vestir(boneco, Dados.visual)
@@ -576,11 +580,16 @@ func _mudar(chave: String, valor) -> void:
 
 ## o protagonista em pé do lado do carro (só na aba do guarda-roupa)
 var boneco: Node3D
+var _quem_boneco := ""
 func _boneco(mostrar: bool) -> void:
+	if boneco and _quem_boneco != Dados.personagem:   # trocou de boneco: mostra quem vai pra rua de verdade
+		boneco.get_parent().queue_free()
+		boneco = null
 	if boneco == null:
 		if not mostrar:
 			return
-		var f := Pessoa.ficha("protagonista")
+		_quem_boneco = Dados.personagem
+		var f := Pessoa.ficha(Dados.personagem)
 		boneco = Pessoa.criar(str(f["arq"]), float(f["altura"]))
 		var raiz := Node3D.new()
 		add_child(raiz)
@@ -589,8 +598,9 @@ func _boneco(mostrar: bool) -> void:
 		raiz.rotation.y = 0.35
 		Pessoa.vestir(boneco, Dados.visual)
 		var ap := boneco.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		if ap and ap.has_animation("drops/Idle_FoldArms"):
-			ap.play("drops/Idle_FoldArms")
+		var pose := "drops/parado" if _quem_boneco == "avatar" else "drops/Idle_FoldArms"   # braço cruzado tampava a logo
+		if ap and ap.has_animation(pose):
+			ap.play(pose)
 	boneco.get_parent().visible = mostrar
 
 
@@ -1229,6 +1239,17 @@ func _montar_aba() -> void:
 			# (fase 2) guarda-roupa do protagonista (os personagens antigos ficam só nos encontros)
 			var v := Pessoa.VISUAL_PADRAO.duplicate()
 			v.merge(Dados.visual, true)
+			# (23/12) antes, clicar em qualquer roupa trocava o avatar do dono pelo boneco comum, sem volta
+			if ResourceLoader.exists(Dados.AVATAR):
+				_titulo("Quem é você")
+				_opcoes([["avatar", "DROPS"], ["protagonista", "OUTRO"]], "pessoa:quem", Dados.personagem, 2)
+				if Dados.personagem == "avatar":
+					var av := Label.new()
+					av.text = "Roupa da Drops Garage, com a logo.\nPra montar a roupa peça por peça, escolhe OUTRO."
+					av.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					av.add_theme_font_size_override("font_size", 18)
+					conteudo.add_child(av)
+					return
 			_titulo("Parte de cima")
 			_opcoes([["camiseta", "CAMISETA"], ["regata", "REGATA"]], "pessoa:cima", str(v["cima"]), 2)
 			_cores(Pessoa.CORES_ROUPA, "pessoa:cor_cima", str(v["cor_cima"]))

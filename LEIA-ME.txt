@@ -577,6 +577,12 @@ Entrar na oficina: na rua, entre de carro pela porta da Drops que volta pra gara
 Mapa: dados © colaboradores do OpenStreetMap (licença ODbL); lotes e curvas de nível: IPPUC / Prefeitura de Curitiba.
 Os dois precisam aparecer nos créditos do jogo.
 
+(23/12, noite) SEM EMBLEMAS E ROUPA DA DROPS DE VOLTA
+- Emblemas e letreiros de marca tirados dos carros (frente, traseira, volante, placa e tela) e das calotas de 4 rodas.
+  A ferramenta está em ferramentas/emblemas (leia o LEIA.txt de lá antes de usar num carro novo).
+- Aba VOCÊ > "Quem é você": DROPS (roupa com a logo) ou OUTRO. Trocar de roupa não troca mais o personagem.
+- testes/teste_emblemas.tscn fotografa frente, traseira, lados e painel de cada carro pra caçar marca.
+
 (23/12, tarde) NÍVEL, POLIMENTO E CONSERTOS
 - NÍVEL no alto da tela (modo história): cada serviço dá XP; passou de nível ganha R$ 100, 200, 300...
   A pintura melhora com o nível: 1 = bem cascuda; 5 = mais lisa e o polimento rende mais; 10 = sai lisinha, sem polir.
