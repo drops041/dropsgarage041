@@ -186,7 +186,7 @@ static func criar(arq: String, altura := 1.75) -> Node3D:
 	if esq == null:
 		return mod
 	if arq.contains("/avaturn/") and ResourceLoader.exists(AVATURN_ANIMS):
-		_roupa_avatar(mod)
+		RoupaDrops.vestir(mod, Dados.visual)
 		mod.set_meta("avatar", true)   # (19/12) avatar do Avaturn: animações do kit já passadas pro esqueleto dele
 		if not _cache_anims.has(arq):
 			_cache_anims[arq] = load(AVATURN_ANIMS)
@@ -426,7 +426,8 @@ const COBRE := {"camiseta": ["tronco", "ombro"], "regata": ["tronco"], "calca": 
 	"bermuda": ["quadril", "coxa", "joelho"], "tenis": ["pe", "tornozelo"], "sola": []}
 static func vestir(mod: Node, visual: Dictionary) -> void:
 	if mod.has_meta("avatar"):
-		return   # o avatar já vem vestido (moletom, calça, tênis do Avaturn)
+		RoupaDrops.vestir(mod, visual)   # (23/12) o DROPS tem guarda-roupa próprio, sempre com a logo
+		return
 	var v := VISUAL_PADRAO.duplicate()
 	v.merge(visual, true)
 	var usando := [str(v["cima"]), str(v["baixo"]), "tenis", "sola"]
@@ -490,31 +491,6 @@ static func _tecido(m: StandardMaterial3D, n: String) -> void:
 	m.uv1_scale = Vector3(2, 2, 1)
 
 
-## (23/12) roupa do avatar: a do Avaturn vinha com chamas soltas na calça e o material da calça era um espelho
-## (aspereza 0, metal 1: dava um clarão branco no joelho). Agora é pano preto com a logo da Drops (ferramentas/roupa_drops.py)
-const ROUPA_AVATAR := "res://modelos/personagens/avaturn/roupa_drops.png"
-static var _mat_roupa: StandardMaterial3D
-static func _roupa_avatar(mod: Node) -> void:
-	if not ResourceLoader.exists(ROUPA_AVATAR):
-		return
-	for mi: MeshInstance3D in mod.find_children("avaturn_look_0*", "MeshInstance3D", true, false):
-		if _mat_roupa == null:
-			_mat_roupa = (mi.mesh.surface_get_material(0) as StandardMaterial3D).duplicate()
-			_mat_roupa.albedo_texture = load(ROUPA_AVATAR)
-			_mat_roupa.metallic = 0.0
-			_mat_roupa.metallic_texture = null
-			_mat_roupa.roughness = 0.92
-			_mat_roupa.roughness_texture = null
-			_mat_roupa.metallic_specular = 0.3
-			_mat_roupa.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR   # onde eram as chamas: recorte
-			_mat_roupa.alpha_scissor_threshold = 0.5
-			_mat_roupa.cull_mode = BaseMaterial3D.CULL_DISABLED
-			_mat_roupa.rim_enabled = true
-			_mat_roupa.rim = 0.25
-			_mat_roupa.rim_tint = 0.6
-		mi.set_surface_override_material(0, _mat_roupa)
-
-
 ## personagem dançando (festinha/encontro): a dança do dançarino passada pro esqueleto dele, já tocando
 static var _cache_danca := {}
 static func criar_dancando(arq: String, altura := 1.75) -> Node3D:
@@ -533,7 +509,7 @@ static func criar_dancando(arq: String, altura := 1.75) -> Node3D:
 	if esq == null:
 		return mod
 	if arq.contains("/avaturn/"):
-		_roupa_avatar(mod)
+		RoupaDrops.vestir(mod, Dados.visual)
 	if not _cache_danca.has(arq):
 		_cache_danca[arq] = _animacoes_para(esq, ap, DANCA, [["danca", ""]])
 	if not ap.has_animation_library("drops"):

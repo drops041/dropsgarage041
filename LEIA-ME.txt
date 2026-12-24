@@ -577,6 +577,14 @@ Entrar na oficina: na rua, entre de carro pela porta da Drops que volta pra gara
 Mapa: dados © colaboradores do OpenStreetMap (licença ODbL); lotes e curvas de nível: IPPUC / Prefeitura de Curitiba.
 Os dois precisam aparecer nos créditos do jogo.
 
+(24/12) GUARDA-ROUPA DO DROPS
+- Aba VOCÊ > DROPS: 6 conjuntos prontos ou cor por peça (moletom, detalhe da manga, calça, tênis), cabelo e fone.
+  A logo fica sempre no peito e nas costas. Código em scripts/roupa_drops.gd; pra mudar as cores dos conjuntos, é a lista CONJUNTOS.
+- A cor sai do shader (shaders/roupa_drops.gdshader): moletom com malha e punho canelado. Máscara: ferramentas/roupa_mascara.py.
+- O boneco usava dois pares de tênis ao mesmo tempo (um deles com marca de verdade): agora só o cinza, que também muda de cor.
+- Calça sem as pontas rasgadas na barra e sem o tênis atravessando o pano (ferramentas/pesos_calca.py).
+- testes/teste_avatar.tscn fotografa o boneco de perto, com a roupa e a pose que quiser.
+
 (23/12, noite) SEM EMBLEMAS E ROUPA DA DROPS DE VOLTA
 - Emblemas e letreiros de marca tirados dos carros (frente, traseira, volante, placa e tela) e das calotas de 4 rodas.
   A ferramenta está em ferramentas/emblemas (leia o LEIA.txt de lá antes de usar num carro novo).

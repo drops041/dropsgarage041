@@ -1,11 +1,5 @@
 DROPS GARAGE RACHA — LISTA DE IDEIAS (o que já foi combinado, mas ainda não está no jogo)
-Atualizado em 23/12/2026
-
-====================================================== CIDADE
-[ ] GALPÃO VELHO (ponto de encontro de racha): barracão abandonado, parede descascada e pichada, mato, sucata e carro
-    velho do lado de fora, luz fraca, tambor com fogo e som tocando. Vira o ponto de saída das clandestinas.
-    Já achados: carros enferrujados com mato (ogilko) e pilha de sucata escaneada (FOUR4Dimension). Falta o barracão.
-[ ] Peças soltas pra CIC: sobrado e casa simples, muro com portão, poste com fiação, ponto de ônibus, lixeira, mercadinho.
+Atualizado em 24/12/2026. FOCO DE AGORA (pedido do dono): CARROS e MECÂNICA; personagem se der. Cenário fica pra depois.
 
 ====================================================== SOM
 [ ] Carro FECHADO com caixa menor: sub de 12, caixa trio e sub duplo (hoje todos usam a mesma caixa, colada no vidro).
@@ -17,9 +11,16 @@ Atualizado em 23/12/2026
 [ ] Motor V8 biturbo na parte de motores.
 [ ] Carros novos: Lancer, Civic e Mercedes C63 (outro nome, sem emblema, mais leves). Red Car no trânsito.
 
+====================================================== CIDADE (depois)
+[ ] GALPÃO VELHO (ponto de encontro de racha): barracão abandonado, parede descascada e pichada, mato, sucata e carro
+    velho do lado de fora, luz fraca, tambor com fogo e som tocando. Vira o ponto de saída das clandestinas.
+    Já achados: carros enferrujados com mato (ogilko) e pilha de sucata escaneada (FOUR4Dimension). Falta o barracão.
+[ ] Peças soltas pra CIC: sobrado e casa simples, muro com portão, poste com fiação, ponto de ônibus, lixeira, mercadinho.
+
 ====================================================== PRA LANÇAR
 [ ] Deixar o GitHub privado antes de colocar modelo do CGTrader (a licença não deixa o arquivo ficar solto pra qualquer um baixar).
 [ ] Descobrir de onde vieram os 12 carros sem origem anotada (ver LICENCAS.txt).
+[ ] Tirar de dentro do modelo do DROPS o tênis escondido com marca (avaturn_shoes_0).
 [ ] Trocar o Lexo NX (a licença dele não permite vender).
 
 ====================================================== LINKS DO CGTRADER (RF = Royalty Free, pode no jogo)

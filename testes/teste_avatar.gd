@@ -1,64 +1,64 @@
 extends Node3D
-## (19/12) fotos do avatar (Avaturn) nas animações do jogo, do lado do protagonista antigo pra comparar.
-## DROPS_FOTO=/caminho_%s.png  DROPS_ANIMS="Idle:0.5,Walk:0.3,..."
+## (23/12) foto do boneco DROPS de perto: corpo todo, costas, rosto e tênis, com as roupas pedidas.
+## DROPS_FOTO=/tmp/av_%s.png   DROPS_ROUPAS='{"nome": {"drops_moletom": "#..."}}' (opcional)  DROPS_VISTAS=corpo,costas,rosto,tenis,mao
 func _ready() -> void:
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.42, 0.44, 0.47)
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.75, 0.75, 0.78)
-	e.ambient_light_energy = 0.7
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.environment = e
-	add_child(env)
 	var sol := DirectionalLight3D.new()
-	sol.rotation_degrees = Vector3(-45, 35, 0)
-	sol.light_energy = 1.6
+	sol.rotation_degrees = Vector3(-38, 28, 0)
+	sol.light_energy = 1.0
 	sol.shadow_enabled = true
 	add_child(sol)
-	var chao := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(8, 8)
-	chao.mesh = pm
-	add_child(chao)
-	var fa := Pessoa.ficha("avatar")
-	var a := Pessoa.criar(str(fa["arq"]), float(fa["altura"]))
-	a.position.x = -0.55
-	add_child(a)
-	var fp := Pessoa.ficha("protagonista")
-	var p := Pessoa.criar(str(fp["arq"]), float(fp["altura"]))
-	p.position.x = 0.55
-	add_child(p)
-	Pessoa.vestir(p, {})
-	# ferramenta na mão direita do avatar (com o giro de correção) e na do protagonista
-	for par in [[a, "RightHand"], [p, "hand_r"]]:
-		var esq := (par[0] as Node).find_child("Skeleton3D", true, false) as Skeleton3D
-		var ba := BoneAttachment3D.new()
-		ba.bone_name = par[1]
-		esq.add_child(ba)
-		var giro := Node3D.new()
-		var lib: AnimationLibrary = (par[0] as Node).find_child("AnimationPlayer", true, false).get_animation_library("drops")
-		if par[1] == "RightHand" and lib.has_meta("corr_r"):
-			giro.quaternion = lib.get_meta("corr_r")
-		ba.add_child(giro)
-		giro.add_child(Ferramenta.criar("parafusadeira"))
+	var luz := OmniLight3D.new()
+	luz.position = Vector3(-1.6, 1.9, -1.2)
+	luz.light_energy = 1.2
+	luz.omni_range = 5.0
+	add_child(luz)
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.36, 0.38, 0.42)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.9, 0.93, 1.0)
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	we.environment = env
+	add_child(we)
 	var cam := Camera3D.new()
-	cam.fov = 38
+	cam.fov = 30.0
 	add_child(cam)
-	cam.position = Vector3(0.6, 1.3, 3.9)
-	cam.look_at(Vector3(0, 0.95, 0))
-	var lista := (OS.get_environment("DROPS_ANIMS") if OS.has_environment("DROPS_ANIMS") else "Idle:0.5,Walk:0.3,Jog_Fwd:0.2,Interact:0.8,PickUp_Table:0.6,Carry_Idle:0.3,Idle_Torch:0.6,Mira_Walk:0.3,Crouch_Idle:0.5,Dance:1.0").split(",")
-	for item in lista:
-		var nome := item.get_slice(":", 0)
-		var t := float(item.get_slice(":", 1))
-		for b in [a, p]:
-			var ap := (b as Node).find_child("AnimationPlayer", true, false) as AnimationPlayer
-			if ap.has_animation("drops/" + nome):
-				ap.play("drops/" + nome)
-				ap.seek(t, true)
+	cam.current = true
+	await get_tree().create_timer(2.0).timeout
+	var roupas := {"padrao": {}}
+	if OS.has_environment("DROPS_ROUPAS"):
+		roupas = JSON.parse_string(OS.get_environment("DROPS_ROUPAS"))
+	var so := OS.get_environment("DROPS_VISTAS").split(",") if OS.has_environment("DROPS_VISTAS") else PackedStringArray(["corpo", "costas", "rosto", "tenis"])
+	var vistas := {"corpo": [Vector3(0.7, 1.15, 3.7), Vector3(0, 0.92, 0)], "costas": [Vector3(-0.8, 1.2, -3.7), Vector3(0, 0.92, 0)],
+		"rosto": [Vector3(0.35, 1.68, 1.05), Vector3(0, 1.62, 0)], "tenis": [Vector3(0.6, 0.35, 1.15), Vector3(0, 0.1, 0)], "mao": [Vector3(1.1, 1.0, 0.9), Vector3(0.2, 0.92, 0)]}
+	for nome in roupas:
+		var f := Pessoa.ficha("avatar")
+		var b: Node3D = Pessoa.criar(str(f["arq"]), float(f["altura"]))
+		add_child(b)
+		var v: Dictionary = Pessoa.VISUAL_PADRAO.duplicate()
+		v.merge(roupas[nome], true)
+		Pessoa.vestir(b, v)
+		var ap := b.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		var pose := OS.get_environment("DROPS_POSE") if OS.has_environment("DROPS_POSE") else "parado:0"   # ex.: Walk:0.25
+		if ap and ap.has_animation("drops/" + pose.get_slice(":", 0)):
+			ap.play("drops/" + pose.get_slice(":", 0))
+			if float(pose.get_slice(":", 1)) > 0.0:
+				ap.seek(ap.current_animation_length * float(pose.get_slice(":", 1)), true)
 				ap.pause()
-		for i in 6:
+		elif ap:
+			print("poses: ", ap.get_animation_list())
+		for q in 6:
 			await get_tree().process_frame
-		get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO") % nome)
+		for k in so:
+			cam.global_position = vistas[k][0]
+			cam.look_at(vistas[k][1], Vector3.UP)
+			for q in 4:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO") % (nome + "_" + k))
+		b.queue_free()
+		await get_tree().process_frame
 	get_tree().quit()
+

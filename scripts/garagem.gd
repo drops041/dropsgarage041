@@ -565,8 +565,11 @@ func _mudar(chave: String, valor) -> void:
 		Dados.salvar()
 		_montar_aba()
 		return
-	if chave.begins_with("pessoa:"):
+	if chave == "pessoa:dr_conjunto":   # (24/12) conjunto pronto do DROPS: troca tudo de uma vez
+		Dados.visual.merge(RoupaDrops.CONJUNTOS[valor][1], true)
+	elif chave.begins_with("pessoa:"):
 		Dados.visual[chave.substr(7)] = valor
+	if chave.begins_with("pessoa:"):
 		Dados.salvar()
 		if boneco:
 			Pessoa.vestir(boneco, Dados.visual)
@@ -1244,11 +1247,7 @@ func _montar_aba() -> void:
 				_titulo("Quem é você")
 				_opcoes([["avatar", "DROPS"], ["protagonista", "OUTRO"]], "pessoa:quem", Dados.personagem, 2)
 				if Dados.personagem == "avatar":
-					var av := Label.new()
-					av.text = "Roupa da Drops Garage, com a logo.\nPra montar a roupa peça por peça, escolhe OUTRO."
-					av.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-					av.add_theme_font_size_override("font_size", 18)
-					conteudo.add_child(av)
+					_guarda_roupa_drops()
 					return
 			_titulo("Parte de cima")
 			_opcoes([["camiseta", "CAMISETA"], ["regata", "REGATA"]], "pessoa:cima", str(v["cima"]), 2)
@@ -1270,6 +1269,28 @@ func _montar_aba() -> void:
 			pm.visible = true
 			pm.top_level = false
 			conteudo.add_child(pm)
+
+
+## (24/12) guarda-roupa do DROPS: conjuntos prontos ou cor por peça, sempre com a logo no peito e nas costas
+func _guarda_roupa_drops() -> void:
+	var v := RoupaDrops.visual(Dados.visual)
+	_titulo("Conjunto pronto")
+	var lista := []
+	for id in RoupaDrops.CONJUNTOS:
+		lista.append([id, RoupaDrops.CONJUNTOS[id][0]])
+	_opcoes(lista, "pessoa:dr_conjunto", RoupaDrops.conjunto(Dados.visual), 2)
+	_titulo("Moletom")
+	_cores(Pessoa.CORES_ROUPA, "pessoa:dr_moletom", str(v["dr_moletom"]))
+	_titulo("Detalhe da manga")
+	_cores(Pessoa.CORES_ROUPA, "pessoa:dr_detalhe", str(v["dr_detalhe"]))
+	_titulo("Calça")
+	_cores(Pessoa.CORES_ROUPA, "pessoa:dr_calca", str(v["dr_calca"]))
+	_titulo("Tênis")
+	_cores(Pessoa.CORES_ROUPA, "pessoa:dr_tenis", str(v["dr_tenis"]))
+	_titulo("Cabelo")
+	_opcoes([["preto", "PRETO"], ["castanho", "CASTANHO"], ["original", "ACOBREADO"], ["loiro", "LOIRO"]], "pessoa:dr_cabelo", str(v["dr_cabelo"]), 2)
+	_titulo("Fone")
+	_opcoes([[true, "COM FONE"], [false, "SEM FONE"]], "pessoa:dr_fone", str(v["dr_fone"]), 2)
 
 
 func _linha(nome: String, chave: String, passo: float, mn: float, mx: float, c: Dictionary, fmt: String, dica: String) -> void:
