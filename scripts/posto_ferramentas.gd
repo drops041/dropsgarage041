@@ -6,7 +6,7 @@ extends Node3D
 
 const PINTURA := Vector3(-0.83, 0.0, 13.72)       # parede da frente da cabine, canto do vão
 const BANCADA := Vector3(4.0, 0.935, 5.5)         # (23/12) em cima da bancada vermelha do corredor
-const POLIR := Vector3(5.5, 0.0, 28.36)           # (23/12) parede preta do fundo, do lado da logo
+const POLIR := Vector3(5.86, 0.0, 28.36)          # (23/12) parede preta do fundo, do lado da logo
 const DIST := 1.35                                # quão perto do painel
 const DIST_CARRO := 1.7                           # quão perto da lataria pra começar a trabalhar
 const WAP := Vector3(-4.55, 0.0, 21.95)            # (23/12) lavadora no canto do fundo da cabine

@@ -15,7 +15,7 @@ const CAB_MAX := Vector2(-0.35, 23.3)            # (fase 2) cabine aumentada: a 
 const PAREDE_X := 8.18                           # parede preta da esquerda (a das rodas). (18/12 noite) era 4,58: a oficina cresceu pro terreno do lado
 const RACK_Z0 := 14.2
 const RACK_Z1 := 26.4                           # v31: oficina mais funda -> prateleira mais comprida
-const CAIXA_SOM := Vector3(7.86, 1.42, 27.3)     # (19/12) em cima do gaveteiro vermelho, os dois na parede nova da esquerda
+const CAIXA_SOM := Vector3(4.80, 1.42, 28.16)    # (24/12) em cima do gaveteiro vermelho, os dois na parede do fundo (no canto agora é a escada caracol)
 # (antes ficava na estante da parede velha da esquerda, que saiu quando a oficina aumentou: ficava no ar no meio)
 const RACK_Y := [0.42, 1.04]
 const SALA_RECUO := 0.32                         # (22/11) sala gamer 32 cm pro fundo (o sofá passava da parede da cabine)
@@ -55,6 +55,8 @@ var barra: ProgressBar
 var pintando := false
 var laje: Laje
 var dina: Dinamometro                # (24/12) dinamômetro: mede os cavalos do carro
+var elev: ElevadorCarro              # (24/12) plataforma que sobe com o carro pro segundo andar
+var cima: SegundoAndar               # (24/12) segundo andar: luz, escada caracol e tunagem
 var banco: BancoPintor
 var posto: PostoFerramentas          # (23/12) pistola, lixadeira e martelinho nos cantos da cabine
 var barra_aberta := false            # (23/12) barra de serviços só aparece quando chama (M)
@@ -97,6 +99,10 @@ func _ready() -> void:
 	raiz.add_child(posto)
 	dina = Dinamometro.new(self)
 	raiz.add_child(dina)
+	elev = ElevadorCarro.new(self)
+	raiz.add_child(elev)
+	cima = SegundoAndar.new(self)
+	raiz.add_child(cima)
 	rapido = ServicoRapido.new(self)
 	add_child(rapido)
 	_areas()
@@ -445,7 +451,7 @@ func _sala_gamer() -> void:
 func _caixa_som() -> void:
 	var cx := Node3D.new()
 	cx.position = CAIXA_SOM
-	cx.rotation.y = -PI / 2.0     # frente pra dentro da oficina (de costas pra parede)
+	cx.rotation.y = PI            # frente pra dentro da oficina (de costas pra parede)
 	raiz.add_child(cx)
 	var preto := _mat(Color(0.05, 0.05, 0.06), 0.1, 0.6)
 	var tela := _mat(Color(0.12, 0.12, 0.13), 0.0, 0.9)
@@ -534,7 +540,7 @@ func area_certa(ferr: String, avisar := true) -> bool:
 ## pessoa/carro dentro da Drops (pra abaixar a música do jogo e ouvir o som da oficina)
 func dentro(p: Vector3, z0 := 3.6) -> bool:   # (23/12) era 6: a funilaria fica no corredor
 	var l := local(p)
-	return l.z > z0 and l.z < 29.0 and l.x > -5.5 and l.x < 8.6 and absf(l.y) < 5.0
+	return l.z > z0 and l.z < 29.0 and l.x > -5.5 and l.x < 8.6 and l.y > -5.0 and l.y < (9.0 if l.z > 13.4 else 5.0)
 
 
 func _sons() -> void:
@@ -651,7 +657,7 @@ func _process(dt: float) -> void:
 		return
 	_mover_elevador(dt)
 	_atualizar_barra()
-	if pintando or (mao and mao.ativo) or (laje and (laje.sinuca.ativo or laje.subindo)):
+	if pintando or (mao and mao.ativo) or (laje and (laje.sinuca.ativo or laje.subindo)) or (cima and cima.subindo):
 		_acao = ""
 		_mostrar_botao()
 		return
@@ -759,9 +765,10 @@ func _escolher_acao() -> void:
 		_acao = laje.acao(l)
 		if _acao != "":
 			return
-	if dina and segurando == "" and (posto == null or posto.na_mao == "") and (desm == null or desm.carregando == ""):
-		_acao = dina.acao(l)
-		if _acao != "":
+	# (24/12) segundo andar: lá em cima só vale o que é de lá (as coisas do térreo ficam embaixo do mesmo ponto)
+	if cima:
+		_acao = cima.acao(l)
+		if _acao != "" or cima.em_cima(l):
 			return
 	# (23/12) ferramentas: pegar/guardar no painel do canto; com ela na mão, perto do carro, o E começa o trabalho
 	if posto:
@@ -785,7 +792,8 @@ func _escolher_acao() -> void:
 			_acao = "DEVOLVER RODA"
 			return
 	# 1b) (fase 2) perto de uma porta / capô / porta-malas do carro no elevador, ou do cavalete: tirar, guardar, pegar, colocar
-	if desm and segurando == "":
+	var mesmo_andar: bool = m.carro == null or absf(local(_centro_carro()).y - l.y) < 2.5       # (24/12) o carro pode estar no segundo andar, bem em cima
+	if desm and segurando == "" and (mesmo_andar or desm.carregando != ""):
 		_acao = desm.acao(p)
 		if _acao != "" or desm.carregando != "":
 			return
@@ -830,6 +838,9 @@ func _par_vertical(k: int) -> int:
 func _dicas() -> void:
 	var p: Vector3 = m.pessoa.global_position
 	var l := local(p)
+	if cima and cima.em_cima(l):
+		cima.dicas(l)
+		return
 	if l.x > PAREDE_X - 1.4 and l.z > RACK_Z0 - 0.8 and l.z < RACK_Z1 + 0.8:
 		_dica("rodas", "PAREDE DAS RODAS: escolha o jogo e aperte PEGAR. A seta ▲▼ troca entre a linha de cima e a de baixo.\nDepois suba o carro no elevador e instale roda por roda.")
 	elif carro_no_elevador() and Vector2(l.x - ELEV.x, l.z - ELEV.z).length() < 3.6:
@@ -838,8 +849,8 @@ func _dicas() -> void:
 		_dica("ferramentas", "CABINE: lavagem e pintura. A WAP fica no canto do fundo e a PISTOLA no canto da entrada.\nPega com E, chega no carro e E de novo.")
 	elif Vector2(l.x - 1.45, l.z - 7.5).length() < 3.2 and segurando == "":
 		_dica("funilaria", "FUNILARIA: para o carro no quadrado. O MARTELINHO e a LIXADEIRA ficam em cima da bancada.\nPega com E, chega no carro e E de novo: NA MÃO ou INSTANTÂNEO.")
-	elif Vector2(l.x - (Dinamometro.LUGAR.x + Dinamometro.CONSOLE.x), l.z - (Dinamometro.LUGAR.z + Dinamometro.CONSOLE.z)).length() < 1.6 and segurando == "":
-		_dica("dina", "DINAMÔMETRO: traz o carro pro salão e aperta E no painel. Segura o acelerador até o corte\npra ver os cavalos, compra a preparação e mede de novo.")
+	elif Vector2(l.x - ElevadorCarro.CAIXA_BAIXO.x, l.z - ElevadorCarro.CAIXA_BAIXO.z).length() < 2.2 and l.y < 1.5 and segurando == "":
+		_dica("elev", "ELEVADOR DE CARRO: leva pro 2º ANDAR, onde fica a TUNAGEM. De carro: para no salão e aperta G.\nA pé: E no botão amarelo do poste, ou sobe pela escada caracol do canto.")
 	elif Vector2(l.x - 2.8, l.z - 20.3).length() < 3.2 and segurando == "":
 		_dica("polimento", "POLIMENTO: carro pintado vem pra cá. A POLITRIZ fica na parede preta do fundo.")
 
@@ -885,8 +896,8 @@ func interagir() -> void:
 		return
 	if _acao == "COLOCAR BANCO":
 		banco.colocar()
-	elif _acao == "USAR O DINAMÔMETRO":
-		dina.comecar()
+	elif cima and cima.e_minha(_acao):
+		cima.fazer(_acao)
 	elif posto and posto.e_minha(_acao):
 		posto.fazer(_acao)
 	elif _acao in ["SUBIR NA LAJE", "DESCER DA LAJE", "JOGAR SINUCA"]:

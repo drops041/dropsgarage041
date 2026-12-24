@@ -153,3 +153,7 @@ Carnegie Mellon University (mocap.cs.cmu.edu), uso livre inclusive comercial (s�
 Crédito pedido por eles: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created
 with funding from NSF EIA-0196217." Versão .bvh: conversão de Bruce Hahne (cgspeed), sem restrição de uso.
 Clipes: 104_19 e 91_12 (andar), 104_04 (trote), 16_46 (correr), 82_08, 40_10 e 40_11 (parado).
+
+SEGUNDO ANDAR (24/12): mapa_cic/blocos/drops_andar2.glb e modelos/cenario/tunagem/pecas.glb (turbina, escapamento, comando,
+filtro, intercooler, garrafa de nitro, motor no cavalete, notebook, inversor, prateleira e bancada) são modelos próprios, feitos
+por código (mapa_cic/gerador/drops_andar2.py e ferramentas/pecas_tunagem.py), sem marca de ninguém: livres pra usar e vender.

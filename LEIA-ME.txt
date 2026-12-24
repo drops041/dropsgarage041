@@ -8,9 +8,24 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
-DINAMÔMETRO (24/12, versão 2026-12-24b)
-- Fica no salão da oficina, entre o quadrado do POLIMENTO e a parede de rodas. Com o carro dentro do salão: T dentro do
-  carro, ou E no painel de comando. O jogo leva o carro até o rolo, encosta os rolos nas rodas e amarra com as cintas.
+SEGUNDO ANDAR: TUNAGEM E ELEVADOR DE CARRO (24/12, versão 2026-12-24c)
+- ELEVADOR DE CARRO no salão, do lado do POLIMENTO. De carro: para no salão e aperta G (ou o botão). O jogo coloca o carro
+  na plataforma, sobe e solta em cima. Pra descer, G de novo: ele já sai embaixo virado pra rua. A pé: E no botão amarelo do
+  poste ou em cima da plataforma. Não desce com gente ou carro embaixo; a cancela de cima só abre com a plataforma lá.
+- ESCADA CARACOL no canto do fundo (E sobe e desce).
+- TUNAGEM em cima: na prateleira do meio fica a próxima preparação do SEU carro, com preço e quantos cv ganha. E pega, leva
+  até o carro (escape por trás, o resto pela frente; Fusca é por trás) e E instala NA MÃO. Comprar no painel do dinamômetro
+  continua sendo o jeito INSTANTÂNEO.
+- Peças (mapa_cic/blocos/drops_andar2.glb = prédio; modelos/cenario/tunagem/pecas.glb = turbina, escape, comando, motor...)
+  feitas aqui por código: mapa_cic/gerador/drops_andar2.py, ferramentas/segundo_andar.py (corta o telhado velho e os caibros;
+  rodar uma vez só) e ferramentas/pecas_tunagem.py (Blender). Código: scripts/elevador_carro.gd e scripts/segundo_andar.gd.
+- LUZ: o prédio voltou a fazer sombra do sol. Antes o sol atravessava as paredes da oficina e deixava a parede preta marrom.
+  As luzes de um andar não passam pro outro (SegundoAndar._apagar_o_outro).
+- Testes: DROPS_TESTE=andar (DROPS_SO=fotos só tira foto); testes/teste_predio_oficina.tscn mostra só o prédio com a luz do PC
+  (DROPS_MOVEIS=saveirog5 põe os móveis e o carro); testes/teste_pecas.tscn fotografa cada peça.
+
+DINAMÔMETRO (24/12)
+- Fica no segundo andar, na frente do elevador. Com o carro lá em cima: T dentro do carro, ou E no painel de comando. O jogo leva o carro até o rolo, encosta os rolos nas rodas e amarra com as cintas.
 - SEGURA O ACELERADOR (W) até o corte. Soltou antes = não vale. O gráfico (amarelo = cv, azul = torque) desenha na tela e
   na TV; tracejado = a medição de antes. Dali mesmo dá pra comprar a próxima preparação e medir de novo. ESC sai.
 - Números de cada carro em carros.json ("motor": cv, kgfm, giros, corte, tipo, peso), aproximados dos carros parecidos.

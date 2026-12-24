@@ -4,12 +4,12 @@ extends Node3D
 ## cinta, e você segura o acelerador até o corte. O gráfico sai na hora, na sua tela e na TV do lado, com a medição
 ## anterior apagada atrás. Dali mesmo dá pra comprar a próxima preparação e medir de novo.
 ## É tudo num bloco só: pra mudar de lugar (ex.: segundo andar) é só trocar LUGAR.
-const LUGAR := Vector3(5.72, 0.0, 20.35)         # centro, em coordenadas da oficina (x pra esquerda, z pro fundo)
+const LUGAR := Vector3(5.72, 4.695, 23.3)        # centro, em coordenadas da oficina. (24/12) no segundo andar, na frente do elevador de carro
 const Z_FRENTE := 1.45                            # eixo da frente do carro (daqui pra trás o entre-eixos manda)
 const R_ROLO := 0.15
 const MEIO_VAO := 0.25                            # meia distância entre os dois rolos de cada roda
 const FUNDO_ROLO := 0.115                         # quanto o centro do rolo fica embaixo do piso
-const CONSOLE := Vector3(-1.45, 0.0, -3.35)       # painel de comando, na entrada do salão
+const CONSOLE := Vector3(-1.75, 0.0, -1.0)         # painel de comando, do lado da cancela do elevador
 const PISO := 0.027
 enum {LIVRE, SUBINDO, PRONTO, PUXANDO, SOLTOU, RESULTADO, INSTALANDO}
 
@@ -33,6 +33,7 @@ var _giram: Array[MeshInstance3D] = []
 var _cintas: Array[Node3D] = []
 var _pas: Node3D                                 # hélice do ventilador
 var _console: Node3D
+var _no_rolo_t := -1.0                           # quando o carro chegou no lugar
 var _vento := 0.0
 var _ang := 0.0
 var _cam_t := 0.0
@@ -182,21 +183,6 @@ func _montar() -> void:
 				of._caixa(g, Vector3(0.035, 0.022, 0.90), Vector3(s * 0.72 + q * 0.41, PISO + 0.004, 0), aco)
 				_giram.append(_cilindro(g, R_ROLO, 0.76, Vector3(s * 0.72, PISO - FUNDO_ROLO, q * MEIO_VAO), rolo))
 		_cilindro(g, 0.035, 0.62, Vector3(0, PISO + 0.005, 0), aco)      # eixo que liga os dois lados
-	# nome no chão
-	var l := Label3D.new()
-	l.text = "DINAMÔMETRO"
-	l.font = load("res://fontes/Rajdhani-Bold.ttf")
-	l.font_size = 150
-	l.pixel_size = 0.0022
-	l.modulate = Color(1.0, 0.78, 0.04)
-	l.outline_size = 0
-	l.shaded = true
-	l.double_sided = false
-	l.alpha_cut = Label3D.ALPHA_CUT_DISCARD
-	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	l.transform = Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)), Vector3(0.15, Oficina.CHAO_Y + 0.004, -2.9))
-	l.visibility_range_end = 45.0
-	add_child(l)
 	# argolas no chão e cintas (só aparecem com o carro no rolo)
 	for i in 4:
 		var c := Node3D.new()
@@ -241,7 +227,7 @@ func _montar() -> void:
 ## ventilador grande na frente do radiador
 func _ventilador() -> void:
 	var v := StaticBody3D.new()
-	v.position = Vector3(0.0, 0.0, 3.62)
+	v.position = Vector3(0.0, 0.0, 3.12)
 	add_child(v)
 	var preto := _mat(Color(0.03, 0.03, 0.035), 0.2, 0.5)
 	var amar := _mat(Color(1.0, 0.76, 0.03), 0.1, 0.45)
@@ -395,7 +381,7 @@ func carro_perto() -> bool:
 	if m.carro == null:
 		return false
 	var c: Vector3 = of.local(of._centro_carro())
-	return c.x > -0.2 and c.x < 8.0 and c.z > 13.4 and c.z < 28.0 and absf(c.y) < 1.5
+	return c.x > -5.2 and c.x < 8.1 and c.z > 13.4 and c.z < 28.4 and absf(c.y - LUGAR.y) < 1.5
 
 
 ## a pé: o que o E faz aqui ("" = nada)
@@ -403,19 +389,19 @@ func acao(l: Vector3) -> String:
 	if ativo:
 		return ""
 	var d := l - LUGAR
-	if Vector2(d.x - CONSOLE.x, d.z - CONSOLE.z).length() < 1.25:
+	if Vector2(d.x - CONSOLE.x, d.z - CONSOLE.z).length() < 1.1:
 		return "USAR O DINAMÔMETRO"
 	return ""
 
 
 func _pode() -> bool:
-	if ativo or m.carro == null or estado != LIVRE:
+	if ativo or m.carro == null or estado != LIVRE or of.elev.ativo or of.elev.andando:
 		return false
 	if of.carro_alto or of.subindo != 0:
 		m.toast("DESCE O ELEVADOR PRIMEIRO")
 		return false
 	if not carro_perto():
-		m.toast("TRAZ O CARRO PRO SALÃO DA OFICINA\n(do lado do quadrado do POLIMENTO)", 3.0)
+		m.toast("O DINAMÔMETRO FICA NO 2º ANDAR\nPARA NO SALÃO E SOBE DE ELEVADOR (G)", 3.0)
 		return false
 	if of.desm and of.desm.carregando != "":
 		m.toast("GUARDA A PEÇA NO CAVALETE PRIMEIRO")
@@ -439,6 +425,7 @@ func comecar() -> void:
 	ativo = true
 	estado = SUBINDO
 	_t = 0.0
+	_no_rolo_t = -1.0
 	giro = 900.0
 	gas = 0.0
 	var d: Dictionary = m.dados
@@ -533,16 +520,14 @@ func passo(dt: float) -> void:
 	match estado:
 		SUBINDO:
 			_t += dt
-			var longe := _de.origin.distance_to(_para.origin)
-			var dur := clampf(longe / 2.2, 1.0, 2.6)
-			var k := smoothstep(0.0, 1.0, clampf(_t / dur, 0.0, 1.0))
-			var antes: Vector3 = m.carro.global_position
-			m.carro.global_transform = Transform3D(Basis(_de.basis.get_rotation_quaternion().slerp(_para.basis.get_rotation_quaternion(), k)), _de.origin.lerp(_para.origin, k))
-			m.rolo_vel = (m.carro.global_position - antes).dot(m.carro.global_basis.z) / maxf(dt, 0.001)
+			# (24/12) saindo reto da plataforma ele vai rodando até o rolo; torto, a tela escurece e ele já aparece lá
+			if ElevadorCarro.manobrar(m, of.elev._preto, _de, _para, _t, dt) and _no_rolo_t < 0.0:
+				_no_rolo_t = _t
+			var k := clampf(1.0 - (m.carro.global_position.distance_to(_para.origin) / maxf(0.05, _de.origin.distance_to(_para.origin))), 0.0, 1.0)
 			m.rolo_y = lerpf(0.0, _afunda(), smoothstep(0.75, 1.0, k))
 			_ajeitar_rolos(k)
 			giro = lerpf(giro, 1300.0 if k < 0.95 else 900.0, dt * 5.0)
-			if _t >= dur + 0.45:
+			if _no_rolo_t >= 0.0 and _t >= _no_rolo_t + 0.45:
 				m.rolo_vel = 0.0
 				_amarrar()
 				_chave.play()
@@ -749,14 +734,14 @@ func _posicionar() -> void:
 
 func _process(_dt: float) -> void:
 	if not ativo:
-		var mostra: bool = not m.pe and m.carro != null and carro_perto() and m.carro.linear_velocity.length() < 1.0 and not of.carro_alto \
+		var mostra: bool = not m.pe and m.carro != null and carro_perto() and m.carro.linear_velocity.length() < 1.0 and not of.carro_alto and not of.elev.ativo and not of.elev.andando \
 			and not m.congelado and not m.foto and not m.mapa_aberto and m.intro <= 0.0
 		if mostra != _botao_carro.visible:
 			_botao_carro.visible = mostra
 		if mostra:
 			var t := get_viewport().get_visible_rect().size
 			_botao_carro.reset_size()
-			_botao_carro.position = Vector2((t.x - _botao_carro.size.x) / 2.0, t.y - _botao_carro.size.y - 28.0)
+			_botao_carro.position = Vector2(t.x / 2.0 - _botao_carro.size.x - 8.0, t.y - _botao_carro.size.y - 28.0)
 		return
 	_botao_carro.visible = false
 	if _painel.visible:
@@ -792,8 +777,6 @@ func camera(dt: float) -> bool:
 	var dir: Vector3 = global_basis * Vector3(sin(az), 0, cos(az))
 	var lado: Vector3 = global_basis * Vector3(cos(az), 0, -sin(az))
 	var alvo := foco + dir * dist + Vector3.UP * lerpf(0.75, 0.95, _k_cam)
-	if of.local(alvo).x < 0.1 and of.local(alvo).z < 23.0:           # não entra na parede da cabine
-		alvo = foco + (alvo - foco) * 0.9
 	if _cam_t < 0.05:
 		m.cam_pos = alvo
 	m.cam_pos = m.cam_pos.lerp(alvo, 1.0 - exp(-dt * 3.0))

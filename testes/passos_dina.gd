@@ -20,7 +20,7 @@ func _init(main: Node) -> void:
 		[40, func(): print("dn na funilaria: perto? ", m.oficina.dina.carro_perto()); m.descer()],
 		[20, func(): pe_em(Dinamometro.LUGAR + Dinamometro.CONSOLE + Vector3(0, 0.1, -0.8))],
 		[10, func(): print("dn no painel: E = '", m.oficina._acao, "'"); m.oficina.interagir(); print("dn carro longe: ativo ", m.oficina.dina.ativo, " aviso '", m.toast_l.text, "'")],
-		[10, func(): carro_em(Vector3(2.6, 0, 19.0)); m.cam_teste = Transform3D(Basis(), m.mapa.drops_ponto(Vector3(3.2, 2.1, 14.4))).looking_at(m.mapa.drops_ponto(Vector3(5.2, 0.6, 21.5)), Vector3.UP); m.usar_cam_teste = true],
+		[10, func(): carro_em(Vector3(-0.9, SegundoAndar.Y, 20.6)); m.cam_teste = Transform3D(Basis(), m.mapa.drops_ponto(Vector3(2.2, 6.6, 19.4))).looking_at(m.mapa.drops_ponto(Vector3(5.2, 5.4, 24.5)), Vector3.UP); m.usar_cam_teste = true],
 		[30, func(): foto("01_vazio"); m.usar_cam_teste = false; m.oficina.interagir(); print("dn começou ", m.oficina.dina.ativo, " estado ", m.oficina.dina.estado, " no carro ", not m.pe)],
 		[24, func(): foto("02_subindo")],
 		[70, func(): foto("03_pronto"); m._conferir_tela("pronto"); print("dn pronto: estado ", m.oficina.dina.estado, " afunda ", snappedf(m.rolo_y, 0.001), " carro ", m.oficina.local(m.oficina._centro_carro()).snapped(Vector3.ONE * 0.01), " painel ", m.oficina.dina._painel.visible)],
@@ -40,7 +40,7 @@ func _init(main: Node) -> void:
 		[250, func(): foto("09_turbo"); resultado("estágio 3"); m.oficina.dina.teste_gas = -1.0; m.oficina.dina.sair()],
 		[40, func(): foto("10_saiu"); m._conferir_tela("saiu"); print("dn saiu: ativo ", m.oficina.dina.ativo, " preso ", m.carro.freeze, " rolo_y ", m.rolo_y, " suspensão ", snappedf(m.ar_alvo, 0.1), " botão ", m.oficina.dina._botao_carro.visible); m._acel_teste = 1.0],
 		[14, func(): m._acel_teste = 0.0; print("dn anda depois de sair: ", snappedf(m.carro.linear_velocity.length(), 0.1), " m/s"); m.carro.linear_velocity = -m.carro.global_basis.z * 4.0],
-		[75, func(): print("dn saiu de ré: ", m.oficina.local(m.oficina._centro_carro()).snapped(Vector3.ONE * 0.1), " (reto = x perto de 5.7)")],
+		[75, func(): print("dn saiu de ré: ", m.oficina.local(m.oficina._centro_carro()).snapped(Vector3.ONE * 0.1), " (em cima, reto = x perto de 5.7, z >= 17)")],
 		[4, func(): m.get_tree().quit()],
 	]
 

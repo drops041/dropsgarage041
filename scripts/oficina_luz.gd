@@ -154,8 +154,11 @@ static func _lampadas_mais_fortes(drops: Node3D) -> void:
 				n.emission = Color(1.0, 0.99, 0.97)
 				n.emission_energy_multiplier = 1.5
 				n.albedo_color = Color(1, 1, 1)
+				# (24/12) antes desligava a sombra da malha toda, e a malha das lâmpadas é a mesma do prédio: o sol passava
+				# reto pelas paredes (parede preta ficava marrom). Material "com transparência" (100% opaco) não faz sombra
+				# sozinho, então só a lâmpada deixa de fazer sombra
+				n.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 				m.set_surface_override_material(i, n)
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func _cabine(drops: Node3D) -> void:

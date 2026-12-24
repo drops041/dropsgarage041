@@ -1139,6 +1139,14 @@ func _physics_process(dt: float) -> void:
 		carro.steering = 0.0
 		_suspensao(dt)
 		return
+	if oficina and oficina.elev:                             # (24/12) plataforma do segundo andar (com ou sem carro em cima)
+		oficina.elev.passo(dt)
+		if oficina.elev.ativo:
+			_vel_ant = Vector3.ZERO
+			carro.engine_force = 0.0
+			carro.steering = 0.0
+			_suspensao(dt)
+			return
 	if oficina and oficina.dina and oficina.dina.ativo:      # (24/12) no dinamômetro o carro não anda: só a roda gira
 		_vel_ant = Vector3.ZERO
 		carro.engine_force = 0.0
@@ -1543,14 +1551,14 @@ func _process(dt: float) -> void:
 			get_tree().quit()
 	if carro == null:
 		return
-	if Input.is_action_just_pressed("trocar_carro") and not (oficina and oficina.dina and oficina.dina.ativo) and not (oficina and oficina.mao and oficina.mao.ativo) and not Carregando.ativo():
+	if Input.is_action_just_pressed("trocar_carro") and not (oficina and (oficina.dina.ativo or oficina.elev.ativo or oficina.elev.andando)) and not (oficina and oficina.mao and oficina.mao.ativo) and not Carregando.ativo():
 		Carregando.durante(_proximo_carro, "Trazendo o carro")
 		return
 	_interpolar_carro()
 	if usar_cam_teste:
 		cam.global_transform = cam_teste
 		return
-	if oficina and oficina.dina and oficina.dina.camera(dt):
+	if oficina and oficina.dina and (oficina.dina.camera(dt) or oficina.elev.camera(dt)):
 		if toast_t > 0.0:
 			toast_t -= dt
 			toast_l.modulate.a = clampf(toast_t / 0.4, 0.0, 1.0)
@@ -1845,10 +1853,14 @@ func descer() -> void:
 	# desce do lado que tem espaço (dentro da oficina um lado é parede); sem espaço nos lados, desce atrás do carro
 	var meio := carro.global_position + Vector3.UP * 0.9
 	var ok := false
-	for dir: Vector3 in [-carro.global_basis.x, carro.global_basis.x, -carro.global_basis.z]:
-		var dist: float = (float(dados["W"]) / 2.0 + 0.8) if dir != -carro.global_basis.z else 3.2
+	# (24/12) na plataforma do elevador, com guarda-corpo dos lados: tenta mais colado no carro, e por último na frente
+	var meia_l := float(dados["W"]) / 2.0
+	for op in [[-carro.global_basis.x, meia_l + 0.8], [carro.global_basis.x, meia_l + 0.8], [-carro.global_basis.z, 3.2],
+			[-carro.global_basis.x, meia_l + 0.38], [carro.global_basis.x, meia_l + 0.38], [carro.global_basis.z, 3.4]]:
+		var dir: Vector3 = op[0]
+		var dist: float = op[1]
 		var alvo := meio + dir * dist
-		var q := PhysicsRayQueryParameters3D.create(meio, alvo + dir * 0.4)
+		var q := PhysicsRayQueryParameters3D.create(meio, alvo + dir * (0.4 if dist > meia_l + 0.5 else 0.28))
 		q.exclude = [carro.get_rid()]
 		if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 			pessoa.global_position = alvo - Vector3.UP * 0.6
@@ -2101,7 +2113,7 @@ func _input(e: InputEvent) -> void:
 			cam_yaw = wrapf(cam_yaw - rel.x * 0.006, -PI, PI)
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k := (e as InputEventKey).physical_keycode
-		if oficina and oficina.dina and oficina.dina.tecla(k):
+		if oficina and oficina.dina and (oficina.dina.tecla(k) or oficina.elev.tecla(k)):
 			return
 		if k == KEY_F:
 			if pe: entrar_carro()
@@ -4741,9 +4753,9 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") == "dina":      # (24/12) dinamômetro: o roteiro fica em testes/passos_dina.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
-			_ta["obj"] = load("res://testes/passos_dina.gd").new(self)
+			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()
 		return
 	if OS.get_environment("DROPS_TESTE") == "posto":

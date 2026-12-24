@@ -706,9 +706,12 @@ func _criar_drops() -> void:
 				if real:
 					m.set_surface_override_material(i, real)
 	# (18/12 noite) anexo: a oficina cresceu pro terreno da esquerda e ficou mais alta (gerador/drops_anexo.py)
-	if ResourceLoader.exists(pasta + "blocos/drops_anexo.glb"):
-		var anexo: Node3D = load(pasta + "blocos/drops_anexo.glb").instantiate()
-		anexo.name = "DropsAnexo"
+	# (24/12) e o segundo andar (gerador/drops_andar2.py): laje, paredes, janelas, telhado e luminárias
+	for arq in ["drops_anexo", "drops_andar2"]:
+		if not ResourceLoader.exists(pasta + "blocos/%s.glb" % arq):
+			continue
+		var anexo: Node3D = load(pasta + "blocos/%s.glb" % arq).instantiate()
+		anexo.name = "DropsAnexo" if arq == "drops_anexo" else "DropsAndar2"
 		drops.add_child(anexo)
 		for mi in anexo.find_children("*", "MeshInstance3D", true, false):
 			var m2 := mi as MeshInstance3D
@@ -719,7 +722,7 @@ func _criar_drops() -> void:
 				var mat2 := m2.mesh.surface_get_material(i) as StandardMaterial3D
 				if mat2:
 					mat2.vertex_color_use_as_albedo = true
-					var real2 := _drops_real(mat2.resource_name)
+					var real2: Material = _drops_vidro() if mat2.resource_name == "vidro" else _drops_real(mat2.resource_name)
 					if real2:
 						m2.set_surface_override_material(i, real2)
 	portao_e = drops.find_child("PortaoEsquerdo", true, false) as Node3D
@@ -750,6 +753,8 @@ func _criar_drops() -> void:
 		l.shadow_blur = 1.4
 		l.light_size = 0.25 if Dados.grafico_ultra() else 0.0
 		drops.add_child(l)
+		if lz[0].y > 3.0:
+			l.add_to_group("luz_salao")   # (24/12) apaga aos poucos quando a câmera está no segundo andar (não vaza pela laje)
 	OficinaLuz.montar(drops)   # (19/12) lâmpadas brilhando, cabine com painéis, sondas de reflexo e luz global
 
 
@@ -760,6 +765,17 @@ const DROPS_UVS := {"epoxi": Vector2(3, 3), "cor": Vector2(1, 1), "reboco": Vect
 ## média (linear) das texturas antigas de cada material: a foto nova fica no mesmo tom
 const DROPS_TOM := {"epoxi": Vector3(0.36, 0.365, 0.375), "reboco": Vector3(0.52, 0.51, 0.49), "parede": Vector3(0.677, 0.672, 0.641), "laje": Vector3(0.406, 0.393, 0.364)}
 var _drops_cache := {}
+
+
+## (24/12) vidro das janelas do segundo andar: dá pra ver dos dois lados e reflete um pouco
+func _drops_vidro() -> StandardMaterial3D:
+	var v := StandardMaterial3D.new()
+	v.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	v.albedo_color = Color(0.55, 0.68, 0.72, 0.14)
+	v.metallic = 0.0
+	v.metallic_specular = 0.7
+	v.roughness = 0.06
+	return v
 
 
 func _drops_real(nome: String) -> Material:

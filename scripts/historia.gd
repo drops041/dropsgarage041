@@ -556,7 +556,7 @@ func _aceitar(p: Dictionary = {}) -> void:
 		if meu != str(p["carro"]) and m.carro:
 			estacionar(meu, meu_pos, meu_giro)
 		m._criar_carro(_vaga_na_rua(), _giro_pro_portao())
-	var no_elev: bool = parado != null and m.oficina and Vector2(m.oficina.local(meu_pos).x - Oficina.ELEV.x, m.oficina.local(meu_pos).z - Oficina.ELEV.z).length() < 3.2
+	var no_elev: bool = parado != null and m.oficina and Vector2(m.oficina.local(meu_pos).x - Oficina.ELEV.x, m.oficina.local(meu_pos).z - Oficina.ELEV.z).length() < 3.2 and m.oficina.local(meu_pos).y < 2.5
 	m.toast("+" + Dados.reais(p["pago"]) + "  ·  O carro do cliente tá na rua, em frente ao portão."
 		+ (" Tira o seu do elevador antes!" if no_elev else (" O seu tá em cima do quadrado: tira ele antes!" if _seu_no_quadrado(meu_pos) else " Leva ele pro quadrado da FUNILARIA!")), 5.0)
 	_atualizar_mundo()
@@ -568,7 +568,7 @@ func _seu_no_quadrado(p: Vector3) -> bool:
 		return false
 	for k in Oficina.AREAS:
 		var d: Vector3 = m.oficina.local(p) - (Oficina.AREAS[k][0] as Vector3)
-		if absf(d.x) < 2.2 and absf(d.z) < 4.2:
+		if absf(d.x) < 2.2 and absf(d.z) < 4.2 and absf(d.y) < 2.5:
 			return true
 	return false
 
