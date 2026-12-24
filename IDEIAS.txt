@@ -4,7 +4,7 @@ Atualizado em 23/12/2026
 ====================================================== CIDADE
 [ ] GALPÃO VELHO (ponto de encontro de racha): barracão abandonado, parede descascada e pichada, mato, sucata e carro
     velho do lado de fora, luz fraca, tambor com fogo e som tocando. Vira o ponto de saída das clandestinas.
-    Procurar: "abandoned warehouse", "junkyard", "rusty car", "barrel fire".
+    Já achados: carros enferrujados com mato (ogilko) e pilha de sucata escaneada (FOUR4Dimension). Falta o barracão.
 [ ] Peças soltas pra CIC: sobrado e casa simples, muro com portão, poste com fiação, ponto de ônibus, lixeira, mercadinho.
 
 ====================================================== SOM
@@ -51,3 +51,18 @@ Box Woofer Tweeter Cornet (mateus) RF 143k polys, FBX 120 MB, 86x57 cm: carro FE
 Caixa sub 12 pol (chris-b)       RF  FBX 136 KB, tirar marca Rockford Fosgate: carro FECHADO         /electronics/audio/rockford-fosgate-12-inch-subwoofer-enclosure
 PEDIDO DELE (23/12): caixas menores = carros fechados. Hoje todos usam a mesma caixa amarela (modelos/extras/caixa.glb) colada no vidro traseiro.
 Lumion Ruined City War 12        RF mas só cena do Lumion 11 (programa pago, não abre no Godot) -> NÃO SERVE  /architectural/architectural-street/lumion-scene-ruined-city-war-12
+
+---- achados na página de peças de veículo (23/12, tarde da noite); endereço: .../vehicle/vehicle-part/ + final
+Carros velhos com mato           RF  FBX 72 MB: carro, ônibus, moto, banco e motor velhos, reduzir   old-abandoned-rusty-cars-overgrown-post-apocalyptic-vehicle-pack
+Pilha de sucata escaneada        RF  153k polys, FBX 7 MB + textura; autor pede crédito              3d-scanned-car-parts-garbage-pile
+Escapamento TG001                RF  400 polys, FBX 61 KB + textura                                  exhaust-tg001
+Roda completa sem marca          RF  17k polys, disco e pinça, 5 cores, FBX                          generic-complete-car-wheel-pbr-game-ready
+Módulo de som                    RF  FBX 1,6 MB (porta-malas)                                        generic-car-audio-amplifier
+Turbina                          RF  OBJ 8,4 MB (nome Schwitzer é marca: trocar)                     turbo-schwitzer-detailed
+Dois cilindros de nitro          RF  27k polys, OBJ 19 MB                                            nitro-a3ae9fe8-e972-488f-b171-1630b6e15ba3
+Freio de mão hidráulico          RF  4,2k polys, FBX; proíbe compartilhar o arquivo; trocar nome     chasebays-hydraulic-handbrake
+Aerofólio simples                RF  15k polys, OBJ 0,9 MB                                           simple-spoiler-car
+Relógios de painel               RF  200k polys, só BLEND 4,5 MB, reduzir                            gauge-collection-for-cars
+Pacote 10 rodas (Vejtasa)        EDITORIAL -> NÃO PODE                                               10-car-rims-pack
+Não abri ainda: wheel-tg-24-inches-for-suv, sr20-det, radiator-with-fans, crankshaft-with-pistons, car-battery-low-poly,
+  realistic-rubber-tire-stack, low-poly-car-tire-game-ready-pbr, generic-car-antenna, rims-alloy, berg-5spoke-sport-alloy-wheel
