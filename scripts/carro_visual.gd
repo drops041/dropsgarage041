@@ -254,6 +254,45 @@ func caixa_lataria() -> AABB:
 	return cx
 
 
+## (23/12) altura da chapa do teto na posição z (espaço do corpo). A caixa da lataria não serve: ela pega a antena e o
+## bagageiro, e a câmera do interior saía por cima do teto
+var _teto := {}
+func teto_em(z: float) -> float:
+	var ch := snappedf(z, 0.05)
+	if _teto.has(ch):
+		return _teto[ch]
+	var cx := caixa_lataria()
+	var ys: Array = []
+	for meia: float in [0.35, 0.6, 0.9]:
+		for mm in _repouso:
+			var t: Transform3D = _repouso[mm]
+			var malha: Mesh = (mm as MeshInstance3D).mesh
+			for sf in malha.get_surface_count():
+				var arr := malha.surface_get_arrays(sf)
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var ns = arr[Mesh.ARRAY_NORMAL]
+				if ns == null:
+					continue
+				var tb := t.basis.inverse().transposed()
+				for i in vs.size():
+					var p := t * vs[i]
+					if absf(p.x) < meia * 1.1 and absf(p.z - z) < meia and p.y > cx.position.y + cx.size.y * 0.62 and (tb * (ns as PackedVector3Array)[i]).normalized().y > 0.75:
+						ys.append(p.y)
+		if ys.size() >= 6:
+			break
+	ys.sort()
+	_teto[ch] = float(ys[int(ys.size() / 2)]) if not ys.is_empty() else cx.end.y - 0.1
+	return _teto[ch]
+
+
+## onde fica a câmera do INTERIOR (espaço do corpo): no meio dos bancos da frente, um pouco atrás deles, embaixo do teto
+func olhos_interior() -> Vector3:
+	var aF := float(d["axF"])
+	var s := signf(aF - float(d["axR"]))
+	var z := aF - s * (1.72 if bool(d.get("picape", false)) else 1.85)
+	return Vector3(0.0, teto_em(z) - 0.31, z)
+
+
 ## a camada de tinta do carro (cria vazia se ainda não tem)
 func camada_tinta() -> CamadaTinta:
 	if camada == null:
@@ -770,7 +809,7 @@ func _achar_cones() -> void:
 			eixo = Vector3.RIGHT
 		elif ab.size.z <= ab.size.y:
 			eixo = Vector3.BACK
-		var amp := 0.012 if tampao else 0.018   # metros de verdade no grave máximo
+		var amp := float(mi.get_meta("amp", 0.012 if tampao else 0.018))  # metros de verdade no grave máximo
 		_cones.append([mi, mi.position, (mi.basis * eixo).normalized(), amp, Vector3.ZERO])
 
 
@@ -1299,16 +1338,8 @@ func _som() -> void:
 	corpo.add_child(som_no)
 	var W := float(d["W"])
 	var bed = d.get("bed")
-	if s == "tampao" and d.get("tampao", false):
-		# caçamba fechada com os alto-falantes: o tampão da Saveiro esticado pro tamanho da caçamba de cada picape
-		var tp: Node3D = load("res://modelos/carros/saveiro_som.glb").instantiate()
-		var tm = d.get("tampa")
-		if tm != null:
-			var sz := (float(tm["z1"]) - float(tm["z0"])) / 1.2
-			var sx := (W - 0.30) / 1.35
-			tp.scale = Vector3(sx, 1.0, sz)
-			tp.position = Vector3(0, float(tm["y"]) - 1.07, float(tm["z1"]) + 1.02 * sz)
-		som_no.add_child(tp)
+	if s == "tampao" and d.has("tampao_forma"):
+		som_no.add_child(TampaoSom.criar(d))   # (23/12) no formato da caçamba de cada picape
 	elif s == "on" and bed != null:
 		# paredão em pé, encostado na cabine, virado pra trás
 		var x: Node3D = load("res://modelos/extras/paredao.glb").instantiate()
@@ -1317,10 +1348,11 @@ func _som() -> void:
 		x.position = Vector3(1.2, 0, 2.4)
 		var rot := Node3D.new()
 		rot.add_child(inner)
-		var sc := (W - 0.36) / 9.62
+		var ap := TampaoSom.apoio(d, float(d.get("paredao_z", float(bed["z"]) + 0.5)), 0.36, W - 0.36)   # paredao_z: foge do santantônio
+		var sc := float(ap["larg"]) / 9.62
 		rot.scale = Vector3.ONE * sc
 		rot.rotation.y = PI / 2.0
-		rot.position = Vector3(0, float(bed["y"]) + 0.01, float(bed["z"]) + 0.5)
+		rot.position = Vector3(0, float(ap["y"]) + 0.01, float(ap["z"]))
 		som_no.add_child(rot)
 	else:
 		# caixa deitada (trio goiano na caçamba, ou no porta-malas)
@@ -1333,9 +1365,10 @@ func _som() -> void:
 		rot.add_child(inner)
 		rot.rotation.y = PI
 		if bed != null:
-			var sc := (W - 0.42) / 3.0
+			var ap := TampaoSom.apoio(d, float(d.get("paredao_z", bed["z"])), 0.45, W - 0.42)
+			var sc := float(ap["larg"]) / 3.0
 			rot.scale = Vector3.ONE * sc
-			rot.position = Vector3(0, float(bed["y"]) + 1.95 * sc / 2.0 + 0.01, float(bed["z"]))
+			rot.position = Vector3(0, float(ap["y"]) + 1.95 * sc / 2.0 + 0.01, float(ap["z"]))
 		else:
 			var g = d.get("som")
 			if g == null:

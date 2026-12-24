@@ -73,10 +73,12 @@ func _draw() -> void:
 				var a := PI + PI * k / 6.0
 				draw_line(c2 + Vector2(cos(a), sin(a)) * s * 0.28, c2 + Vector2(cos(a), sin(a)) * s * 0.38, cor, g, true)
 		"som":
+			# (23/12) os cones no contraste da caixa: com a aba escolhida o ícone é escuro e virava um quadrado preto
+			var furo := Color(0, 0, 0, 0.75) if cor.get_luminance() > 0.35 else Color("ffd21f")
 			draw_rect(Rect2(p.call(0.2, 0.1), Vector2(0.6, 0.8) * s), cor)
-			draw_circle(p.call(0.5, 0.6), s * 0.19, Color(0, 0, 0, 0.75))
+			draw_circle(p.call(0.5, 0.6), s * 0.19, furo)
 			draw_circle(p.call(0.5, 0.6), s * 0.07, cor)
-			draw_circle(p.call(0.5, 0.26), s * 0.08, Color(0, 0, 0, 0.75))
+			draw_circle(p.call(0.5, 0.26), s * 0.08, furo)
 		"personagem":
 			draw_circle(p.call(0.5, 0.3), s * 0.15, cor)
 			draw_colored_polygon(PackedVector2Array([p.call(0.2, 0.9), p.call(0.26, 0.6), p.call(0.5, 0.52), p.call(0.74, 0.6), p.call(0.8, 0.9)]), cor)

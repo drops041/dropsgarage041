@@ -1944,18 +1944,14 @@ var _rol: ScrollContainer
 func _camera_interior(dt: float) -> void:
 	var d: Dictionary = m.dados
 	var v: CarroVisual = m.visual
-	var aF := float(d["axF"])
-	var aR := float(d["axR"])
-	var s := signf(aF - aR)
-	var topo := 1.15
-	if v:
-		var cx := v.caixa_lataria()
-		if cx.size.y > 0.5:
-			topo = cx.position.y + cx.size.y
-	var recuo := 1.72 if bool(d.get("picape", false)) else 1.85
-	var local := Vector3(0.0, topo - 0.31, aF - s * recuo)
-	var xf: Transform3D = v.global_transform if v else m.carro.global_transform
-	var p := xf * local
+	if v == null:
+		return
+	var s := signf(float(d["axF"]) - float(d["axR"]))
+	# (23/12) no espaço do CORPO, que desce junto quando o carro é rebaixado (antes a câmera ficava na altura do carro
+	# original e saía por cima do teto)
+	var xf: Transform3D = v.corpo.global_transform
+	var p := xf * v.olhos_interior()
+	v.neon_luz.visible = false      # o neon de baixo vazava pra dentro e mudava a cor escolhida
 	var frente := (xf.basis * Vector3(0, 0, s)).normalized()
 	var dir := frente.rotated(Vector3.UP, _int_yaw)
 	dir = dir.rotated(dir.cross(Vector3.UP).normalized(), _int_pitch)
@@ -1977,12 +1973,16 @@ func _modo_interior(sim: bool) -> void:
 	if sim:
 		if not _no_interior:
 			_fov_antes = m.cam.fov
+			_neon_antes = m.visual.neon_luz.visible if m.visual else false
 	elif _no_interior:
 		m.cam.fov = _fov_antes
+		if m.visual:
+			m.visual.neon_luz.visible = _neon_antes
 	_no_interior = sim
 
 
 var _fov_antes := 62.0
+var _neon_antes := false
 var _no_interior := false
 
 

@@ -2925,6 +2925,35 @@ func m_teste_agua() -> void:
 	oficina.mao.teste_spray = true
 
 
+## (23/12) INTERIOR pelo menu de serviços, com a G5 toda rebaixada: a câmera tem que ficar embaixo do teto
+func _teste_interior() -> void:
+	match _f:
+		60:
+			intro = 0.0
+			for i in Dados.carros.size():
+				if Dados.carros[i]["id"] == "saveirog5":
+					Dados.idx = i
+			_criar_carro(carro.global_position + Vector3.UP * 0.8, carro.rotation.y)
+			teletransportar(mapa.drops_ponto(Oficina.ELEV), 0.0)
+		200:
+			descer()
+		320:
+			oficina.abrir_pintura("interior")
+		400, 460, 520:
+			var t: Vector3 = visual.corpo.global_transform * Vector3(0, visual.teto_em(visual.olhos_interior().z), visual.olhos_interior().z)
+			print("ti câmera ", cam.global_position.snapped(Vector3.ONE * 0.01), " teto ", snappedf(t.y, 0.01), " corpo ", snappedf(visual.corpo.position.y, 0.01), " -> ", "DENTRO" if cam.global_position.y < t.y - 0.15 else "FORA DO CARRO")
+			if OS.has_environment("DROPS_FOTO"):
+				get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO") % str(_f))
+			oficina._int_yaw = 0.0 if _f == 460 else 2.4
+			if _f == 400:
+				oficina._mudar("cor_interior", "#a3161d")
+				oficina._int_yaw = 0.0
+		530:
+			oficina.fechar_pintura()
+			print("ti fechou: menu ", oficina.pintando)
+			get_tree().quit()
+
+
 func _teste_areas() -> void:
 	var ft := OS.get_environment("DROPS_FOTO")
 	var foto := func(n: String) -> void:
@@ -4681,6 +4710,9 @@ func _roteiro_teste() -> void:
 		return
 	if OS.get_environment("DROPS_TESTE") == "pintura":
 		_teste_pintura()
+		return
+	if OS.get_environment("DROPS_TESTE") == "interior":
+		_teste_interior()
 		return
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()

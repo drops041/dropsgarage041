@@ -23,6 +23,14 @@ SIMULADOR DE PINTURA (18/12) — etapa 1: PISTOLA NA MÃO
   testes/teste_pintura.tscn (DROPS_FOTO=/tmp/p_%s.png, --fixed-fps 30). No jogo: DROPS_TESTE=pintura.
 - Próximas etapas: lavar e lixar na mão, massa e primer, fita crepe, verniz e polimento.
 
+CORREÇÕES: INTERIOR, TAMPÃO E PAREDÕES (23/12, versão 2026-12-23e)
+- INTERIOR (menu de serviços): a câmera usa o corpo do carro (que desce com a suspensão) e a altura real do teto, sem
+  contar antena e bagageiro (CarroVisual.olhos_interior / teto_em). O neon apaga enquanto essa tela está aberta.
+- TAMPÃO COM ALTO-FALANTES (scripts/tampao_som.gd): feito no formato da caçamba de cada picape, com alto-falantes
+  redondos. As medidas ficam em carros.json ("tampao_forma") e saem de testes/medir_cacamba.tscn + ferramentas/forma_tampao.py.
+- PAREDÕES: nas picapes com capota no modelo (G3, G5, G7) apoiam em cima dela; "paredao_z" foge do santantônio (G6 e F-150).
+- Conferência em todos os carros: testes/teste_interior.tscn, testes/teste_som_foto.tscn; na oficina: DROPS_TESTE=interior.
+
 ÁREAS DA OFICINA, INSTANTÂNEO E WAP (23/12 noite)
 - Três áreas pintadas/marcadas: FUNILARIA (corredor, do lado da bancada: martelinho e lixadeira em cima dela), CABINE
   (lavagem com a WAP e pintura) e POLIMENTO (salão, embaixo da bolinha e do triângulo: politriz na parede do fundo).
