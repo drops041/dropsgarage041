@@ -23,7 +23,7 @@ func _ready() -> void:
 	for i in Dados.carros.size():
 		Dados.idx = i
 		var d: Dictionary = Dados.carro()
-		if not d.get("tampao", false) or (so != "" and not (str(d["id"]) in so.split(","))):
+		if (so == "" and not d.get("tampao", false)) or (so != "" and not (str(d["id"]) in so.split(","))):
 			continue
 		for som in OS.get_environment("DROPS_SOM").split(","):
 			var cfg: Dictionary = Dados.cfg().duplicate(true)
@@ -35,8 +35,9 @@ func _ready() -> void:
 			add_child(v)
 			v.montar(d, cfg, true)
 			v.atualizar(cfg)
-			var z := (float(d["tampa"]["z0"]) + float(d["tampa"]["z1"])) / 2.0
-			var y := float(d["tampa"]["y"])
+			var fechado: bool = not d.get("tampao", false)      # carro fechado: olha o porta-malas de trás e de cima
+			var z := (float(d["tampa"]["z0"]) + float(d["tampa"]["z1"])) / 2.0 if not fechado else float(d["som"]["z"])
+			var y := float(d["tampa"]["y"]) if not fechado else float(d["som"]["y"])
 			for k in [["a", Vector3(-2.6, y + 1.5, z - 3.0)], ["c", Vector3(0.0, y + 3.6, z - 0.9)]]:
 				cam.global_position = k[1]
 				cam.look_at(Vector3(0, y - 0.1, z), Vector3.UP)

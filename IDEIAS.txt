@@ -1,0 +1,53 @@
+DROPS GARAGE RACHA — LISTA DE IDEIAS (o que já foi combinado, mas ainda não está no jogo)
+Atualizado em 23/12/2026
+
+====================================================== CIDADE
+[ ] GALPÃO VELHO (ponto de encontro de racha): barracão abandonado, parede descascada e pichada, mato, sucata e carro
+    velho do lado de fora, luz fraca, tambor com fogo e som tocando. Vira o ponto de saída das clandestinas.
+    Procurar: "abandoned warehouse", "junkyard", "rusty car", "barrel fire".
+[ ] Peças soltas pra CIC: sobrado e casa simples, muro com portão, poste com fiação, ponto de ônibus, lixeira, mercadinho.
+
+====================================================== SOM
+[ ] Carro FECHADO com caixa menor: sub de 12, caixa trio e sub duplo (hoje todos usam a mesma caixa, colada no vidro).
+[ ] Alto-falante mais bonito no paredão e no tampão das picapes.
+
+====================================================== CARROS E PEÇAS
+[ ] Rodas novas na loja (Enkie Arashi, Hostile H116, Arden, BBS com outro nome).
+[ ] Banco esportivo, volante esportivo e bagageiro de teto como peças de modificação.
+[ ] Motor V8 biturbo na parte de motores.
+[ ] Carros novos: Lancer, Civic e Mercedes C63 (outro nome, sem emblema, mais leves). Red Car no trânsito.
+
+====================================================== PRA LANÇAR
+[ ] Deixar o GitHub privado antes de colocar modelo do CGTrader (a licença não deixa o arquivo ficar solto pra qualquer um baixar).
+[ ] Descobrir de onde vieram os 12 carros sem origem anotada (ver LICENCAS.txt).
+[ ] Trocar o Lexo NX (a licença dele não permite vender).
+
+====================================================== LINKS DO CGTRADER (RF = Royalty Free, pode no jogo)
+Endereço = https://www.cgtrader.com/free-3d-models + o final de cada linha
+Mercedes C63 AMG 2019            RF  4M polys, simplificar/renomear/tirar estrela  /car/sport-car/mercedes-c63-amg-sedan-2019
+Car roof rack cargo box          RF  3,9k tris, GLTF 150 KB, acessório             /industrial/industrial-machine/car-roof-rack-cargo-box-3d-model-vehicle-accessory-animated-pbr
+Volante esportivo carbono        RF  34k, glTF 8,9 MB                              /vehicle/vehicle-part/free-sport-carbon-flat-bottom-steering-wheel-low-poly-pbr
+Red Car (s-vesselov)             RF  5,1k polys, FBX, sem textura: trânsito        /car/sport-car/red-car-11b40984-56b4-4e60-b989-213c5b2fd552
+Generic Car Rims (RG3DModels)    RF  OBJ 6,2/FBX 9,6                               /car/car/generic-car-rims
+Rueda generica                   RF  3,7k polys, BLEND 167 KB                      /car/car/rueda-generica
+Mitsubishi Lancer Evolution      RF  678k polys, glTF 31 MB                        /car/sport-car/mitsubishi-lancer-evolution-b3a602bb-285a-4d15-8581-034a99e42944
+Aftermarket Tuner Wheels (9)     CUSTOM: regras não aparecem -> NÃO usar           /car/sport-car/aftermarket-tuner-wheels-free
+Enkie Arashi                     RF  17k, FBX/BLEND                                /car/car/enkie-arashi
+Honda Civic Modified             RF  615k polys, GLTF 50 MB                        /car/racing-car/honda-civic-modified
+Car trunk                        RF  BLEND 12 MB                                   /car/car/car-trunk
+Cars Store (nowingsflyer)        RF  DAE 4,75 MB com texturas                      /architectural/engineering/cars-store
+BBS Rims (speed-modeling)        RF  high poly FBX 23,5 MB, trocar nome            /vehicle/other/bbs-rims-3deff513-8922-4a3b-94cb-2f99073db6e7
+Wheel Hostile H116               RF  30k, OBJ 6,2 MB (roda de picape)              /vehicle/truck/wheel-hostile-h116
+Arden Wheel FREE (TruckArt)      RF  53k, FBX/BLEND + 7 texturas                   /vehicle/vehicle-part/arden-wheel-free
+Car interior with details        RF  FBX 689 KB, simples                           /car/concept-car/car-interior-with-details
+Sport Seats (pierr3louisbaril)   RF  10k polys, texturas de couro, FBX 2,6 MB      /vehicle/vehicle-part/sport-seats
+CarSeat (v-ujjwal-26)            RF  60k tris, texturas 4K (banco de Celerio)      /vehicle/vehicle-part/carseat
+Car seat (mahlatsemg)            RF  20k polys, FBX 6 MB                           /vehicle/vehicle-part/car-seat-d2b93324-2680-4f3c-8421-53e25826c307
+Twin turbo V8 engine             RF  BLEND 92 MB, com câmbio e intercooler, reduzir                                            /vehicle/other/twin-turbo-v8-engine
+Chevrolet 1957                   EDITORIAL -> NÃO PODE
+Woofer (fabriziosanto)           RF  FBX 3,5 MB, hi-fi: cones do paredão e tampão  /electronics/audio/woofer-b815b7c9-f54a-46ae-843d-7a18c1b3fcb0
+Speaker Six Woofer FREE (mateus)  RF  FBX 94 MB (9.999 polys declarado, duvidoso), texturas HD   /electronics/audio/speaker-six-woofer-free
+Box Woofer Tweeter Cornet (mateus) RF 143k polys, FBX 120 MB, 86x57 cm: carro FECHADO (caixa trio)  /electronics/audio/box-woofer-tweeter-cornet-blender-3d
+Caixa sub 12 pol (chris-b)       RF  FBX 136 KB, tirar marca Rockford Fosgate: carro FECHADO         /electronics/audio/rockford-fosgate-12-inch-subwoofer-enclosure
+PEDIDO DELE (23/12): caixas menores = carros fechados. Hoje todos usam a mesma caixa amarela (modelos/extras/caixa.glb) colada no vidro traseiro.
+Lumion Ruined City War 12        RF mas só cena do Lumion 11 (programa pago, não abre no Godot) -> NÃO SERVE  /architectural/architectural-street/lumion-scene-ruined-city-war-12
