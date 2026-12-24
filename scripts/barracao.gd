@@ -48,7 +48,6 @@ func _ready() -> void:
 	_carros()
 	_galera()
 	_som()
-	_aliviar()
 
 
 # ------------------------------------------------------------------ materiais
@@ -268,24 +267,28 @@ func _carros() -> void:
 		c["neon"] = mo[10]
 		CarroVisual.socar(d, c)   # (v37) no chão, pneu fininho e o maior aro que cabe
 		c["som"] = "deitado" if d.get("bed") != null else "off"
-		var cv := CarroVisual.new()
-		add_child(cv)
-		cv.montar(d, c, true)
-		cv.alcance(120.0)
-		_recheio.append(cv)
-		var v: Vector3 = vagas[k]
-		var lado := -1.0 if v.x < 0 else 1.0
-		cv.global_transform = xf * Transform3D(Basis(Vector3.UP, -lado * PI / 2.0), v)
-		if mo[11]:
-			cv.abrir("portas")
-		var corpo := StaticBody3D.new()
-		var col := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(float(d["W"]), 1.3, cv.comprimento)
-		col.shape = box
-		col.position = Vector3(0, 0.65, (cv.frente_z + cv.tras_z) / 2.0)
-		corpo.add_child(col)
-		cv.add_child(corpo)
+		m.longe.por(entrada, [Dados.modelo("res://modelos/carros/%s.glb" % d["id"]), Dados.modelo("res://modelos/rodas/%s.glb" % c["roda"])], _carro.bind(d, c, vagas[k], mo[11]), self)
+
+
+## (24/12) cada carro entra depois que o jogo já abriu, um por vez (AosPoucos); longe daqui sai da memória
+func _carro(d: Dictionary, c: Dictionary, v: Vector3, abre: bool) -> void:
+	var cv := CarroVisual.new()
+	add_child(cv)
+	cv.montar(d, c, true)
+	cv.alcance(120.0)
+	var lado := -1.0 if v.x < 0 else 1.0
+	cv.global_transform = xf * Transform3D(Basis(Vector3.UP, -lado * PI / 2.0), v)
+	if abre:
+		cv.abrir("portas")
+	var corpo := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(float(d["W"]), 1.3, cv.comprimento)
+	col.shape = box
+	col.position = Vector3(0, 0.65, (cv.frente_z + cv.tras_z) / 2.0)
+	corpo.add_child(col)
+	cv.add_child(corpo)
+	_rechear(cv)
 
 
 func _galera() -> void:
@@ -296,38 +299,41 @@ func _galera() -> void:
 		["jack", Vector3(0.8, 0.03, -20.4), 1.80], ["henry", Vector3(2.4, 0.03, -10.6), 1.80], ["steve", Vector3(-0.2, 0.03, -25.0), 1.78]]
 	for p in gente:
 		var arq := "res://modelos/personagens/%s.glb" % p[0]
-		if not ResourceLoader.exists(arq):
-			continue
-		if p[0] in ["jack", "steve", "henry"]:
-			var h := Node3D.new()
-			h.add_child(Pessoa.criar_dancando(arq, float(p[2])))
-			add_child(h)
-			h.global_transform = xf * Transform3D(Basis(Vector3.UP, randf_range(0, TAU)), p[1])
-			var apn := h.find_child("AnimationPlayer", true, false) as AnimationPlayer
-			if apn and apn.has_animation("drops/danca"):
-				apn.seek(randf_range(0, 5), true)
-			for gi in h.find_children("*", "GeometryInstance3D", true, false):
-				(gi as GeometryInstance3D).visibility_range_end = 90.0
-			_recheio.append(h)
-			continue
-		var g: Node3D = load(arq).instantiate()
-		add_child(g)
-		g.global_transform = xf * Transform3D(Basis(Vector3.UP, randf_range(0, TAU)), p[1])
-		var hi := 0.0
-		for s in g.find_children("*", "Skeleton3D", true, false):
-			var sk := s as Skeleton3D
-			for b in sk.get_bone_count():
-				hi = maxf(hi, (sk.global_transform * sk.get_bone_global_rest(b)).origin.y - g.global_position.y)
-		g.scale = Vector3.ONE * (float(p[2]) / (hi if hi > 0.05 else 1.0))
-		for gi in g.find_children("*", "GeometryInstance3D", true, false):
+		if ResourceLoader.exists(arq):
+			m.longe.por(entrada, [arq], _pessoa.bind(p, arq), self, Pessoa.preparar_danca.bind(arq) if p[0] in ["jack", "steve", "henry"] else Callable())
+
+
+func _pessoa(p: Array, arq: String) -> void:
+	if p[0] in ["jack", "steve", "henry"]:
+		var h := Node3D.new()
+		h.add_child(Pessoa.criar_dancando(arq, float(p[2])))
+		add_child(h)
+		h.global_transform = xf * Transform3D(Basis(Vector3.UP, randf_range(0, TAU)), p[1])
+		var apn := h.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if apn and apn.has_animation("drops/danca"):
+			apn.seek(randf_range(0, 5), true)
+		for gi in h.find_children("*", "GeometryInstance3D", true, false):
 			(gi as GeometryInstance3D).visibility_range_end = 90.0
-		_recheio.append(g)
-		var ap := g.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		if ap and not ap.get_animation_list().is_empty():
-			var n: String = ap.get_animation_list()[0]
-			ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
-			ap.play(n)
-			ap.seek(randf_range(0, 5), true)
+		_rechear(h)
+		return
+	var g: Node3D = load(arq).instantiate()
+	add_child(g)
+	g.global_transform = xf * Transform3D(Basis(Vector3.UP, randf_range(0, TAU)), p[1])
+	var hi := 0.0
+	for s in g.find_children("*", "Skeleton3D", true, false):
+		var sk := s as Skeleton3D
+		for b in sk.get_bone_count():
+			hi = maxf(hi, (sk.global_transform * sk.get_bone_global_rest(b)).origin.y - g.global_position.y)
+	g.scale = Vector3.ONE * (float(p[2]) / (hi if hi > 0.05 else 1.0))
+	for gi in g.find_children("*", "GeometryInstance3D", true, false):
+		(gi as GeometryInstance3D).visibility_range_end = 90.0
+	var ap := g.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap and not ap.get_animation_list().is_empty():
+		var n: String = ap.get_animation_list()[0]
+		ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+		ap.play(n)
+		ap.seek(randf_range(0, 5), true)
+	_rechear(g)
 
 
 func _som() -> void:
@@ -355,12 +361,15 @@ func dentro(p: Vector3) -> bool:
 
 ## (24/12) era o que mais pesava na oficina do lado: 8 carros e 11 pessoas entravam na sombra do sol (4,8 milhões de
 ## triângulos por quadro) sem aparecer. O sol bate por trás do barracão, não entra: o telhado já faz a sombra toda
-func _aliviar() -> void:
-	for r: Node in _recheio:
-		for gi in r.find_children("*", "GeometryInstance3D", true, false):
-			(gi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for a in r.find_children("*", "AnimationPlayer", true, false):
-			_anims.append(a)
+func _rechear(r: Node3D) -> void:
+	_recheio = _recheio.filter(func(x): return is_instance_valid(x))
+	_anims = _anims.filter(func(x): return is_instance_valid(x))
+	_recheio.append(r)
+	r.visible = _mostra
+	CarroVisual.tirar_sombra(r)
+	for a: AnimationPlayer in r.find_children("*", "AnimationPlayer", true, false):
+		a.active = _mostra
+		_anims.append(a)
 
 
 ## dá pra ver lá dentro? só pelo portão (câmera do lado da rua) ou de dentro
@@ -376,10 +385,12 @@ func _process(_dt: float) -> void:
 	if ve == _mostra:
 		return
 	_mostra = ve
-	for r: Node3D in _recheio:
-		r.visible = ve
-	for a: AnimationPlayer in _anims:            # ninguém dança sem plateia (volta do mesmo ponto)
-		a.active = ve
+	for r in _recheio:
+		if is_instance_valid(r):
+			(r as Node3D).visible = ve
+	for a in _anims:                             # ninguém dança sem plateia (volta do mesmo ponto)
+		if is_instance_valid(a):
+			(a as AnimationPlayer).active = ve
 
 
 func _physics_process(_dt: float) -> void:

@@ -101,7 +101,9 @@ func passo() -> void:
 			m._criar_carro(c.global_position + Vector3.UP * 0.8, c.rotation.y)
 			anota("troca carro " + str(Dados.carro()["id"]))
 	if m.pe and m.pessoa and t % 40 == 0 and r.randf() < 0.5:
-		m.pessoa.global_position = m.mapa.drops_ponto(Vector3(r.randf_range(0.5, 7.6), 0.2 if r.randf() < 0.5 else 4.9, r.randf_range(14.0, 27.8)))
+		var onde: Vector3 = m.mapa.drops_ponto(Vector3(r.randf_range(0.5, 7.6), 0.2 if r.randf() < 0.5 else 4.9, r.randf_range(14.0, 27.8)))
+		if onde.distance_to(c.global_position) > 3.5:       # não põe a pessoa dentro do carro (isso o jogo nunca faz, e o carro voa)
+			m.pessoa.global_position = onde
 
 
 func tecla(k: int) -> void:

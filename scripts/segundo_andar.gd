@@ -42,6 +42,7 @@ func _init(oficina: Oficina) -> void:
 	of = oficina
 	m = oficina.m
 	name = "SegundoAndar"
+	set_meta("parado", true)                          # os móveis não mexem (Leveza.juntar)
 
 
 func _ready() -> void:

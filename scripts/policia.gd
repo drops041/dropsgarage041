@@ -37,6 +37,7 @@ func policial(pos: Vector3, giro: float, patrulha_ate := Vector3.INF) -> Node3D:
 		ap.seek(randf() * 2.0, true)
 	for gi in n.find_children("*", "GeometryInstance3D", true, false):
 		(gi as GeometryInstance3D).visibility_range_end = 120.0
+	m.longe.gente(n, 125.0)
 	if patrulha_ate != Vector3.INF:
 		_andantes.append([n, n.global_position, _no_chao(patrulha_ate), 0.0, true, randf() * 3.0, ap])
 	return n

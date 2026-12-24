@@ -141,6 +141,8 @@ func _ready() -> void:
 	_cidade()
 	if OS.has_environment("DROPS_TEMPO"):
 		print("tempo cidade: ", Time.get_ticks_msec() - _t_ini, " ms")
+	longe = AosPoucos.new(self)
+	add_child(longe)
 	if not so:
 		_predios()
 		_lombadas()
@@ -232,6 +234,10 @@ func _aliviar() -> void:
 		var de_cima: Array = [oficina.cima, oficina.dina]
 		var raizes: Array = oficina.raiz.get_children().filter(func(n): return not (n in de_cima) and n != oficina.elev and n != oficina.laje)
 		Leveza.sombra_de_dentro(sol_luz, predio, raizes, de_cima)
+	Leveza.juntas.clear()
+	var r: Array = Leveza.juntar([oficina.raiz, mapa.drops] + ([concessionaria] if concessionaria else []) + ([barracao] if barracao else []) + find_children("Galpao", "Node3D", false, false), [self])
+	if _teste:
+		print("juntou ", r[0], " peças em ", r[1])
 
 
 # ---------------------------------------------------------------- (19/12) PRÉ-TESTE: SÓ A OFICINA
@@ -397,13 +403,14 @@ func _caixa_de(n: Node) -> AABB:
 
 
 # ---------------------------------------------------------------- posto, hangar, delegacia e o policial
+var longe: AosPoucos               # (24/12) o que está longe carrega aos poucos
 var policial: Node3D
 var balao: Label3D
 var balao_t := 0.0
 var piazada_t := -99.0
 
 
-func _predio(arq: String, pos: Vector3, giro: float, escala: float, esconder: Array = [], sem_colisao: Array = [], chao_colide := false, alcance := 0.0) -> Node3D:
+func _predio(arq: String, pos: Vector3, giro: float, escala: float, esconder: Array = [], sem_colisao: Array = [], chao_colide := false, alcance := 0.0, caixa_so := false) -> Node3D:
 	if not ResourceLoader.exists(Dados.modelo(arq)):
 		return null
 	var n: Node3D = load(Dados.modelo(arq)).instantiate()
@@ -415,6 +422,26 @@ func _predio(arq: String, pos: Vector3, giro: float, escala: float, esconder: Ar
 		for gi in n.find_children("*", "GeometryInstance3D", true, false):
 			(gi as GeometryInstance3D).visibility_range_end = alcance
 			(gi as GeometryInstance3D).visibility_range_end_margin = 15.0
+	# (24/12) colisão já pronta num arquivo (ferramentas/colisao_predios.gd): montar na hora travava o jogo
+	var pronta := arq.replace(".glb", "_colisao.res")
+	if caixa_so or ResourceLoader.exists(pronta):
+		var corpo := StaticBody3D.new()
+		var col := CollisionShape3D.new()
+		if caixa_so:
+			var cx := _caixa_de(n)
+			var bx := BoxShape3D.new()
+			bx.size = Vector3(1.8, 1.3, 4.5)
+			col.shape = bx
+			col.position = Vector3(0, 0.65, 0)
+			corpo.position = Vector3(cx.get_center().x, pos.y, cx.get_center().z)
+			corpo.rotation.y = giro
+		else:
+			col.shape = load(pronta)
+			corpo.position = pos
+			corpo.rotation.y = giro
+		corpo.add_child(col)
+		add_child(corpo)
+		return n
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		var nome := str(m.name) + " " + str(m.get_parent().name)
@@ -454,14 +481,15 @@ func _predios() -> void:
 	# posto (no lugar do posto de verdade do mapa)
 	if mapa.tem("posto"):
 		var px := mapa.xf("posto")
-		if _predio("res://modelos/cenario/posto.glb", px.origin + Vector3(0, 0.035, 0), px.basis.get_euler().y, 0.65, [], [], true, 260.0) != null:
-			for lx in [-3.5, 3.5]:   # luz da cobertura das bombas
-				var lp := OmniLight3D.new()
-				lp.light_color = Color("f4f7ff")
-				lp.light_energy = 2.4
-				lp.omni_range = 15.0
-				lp.position = px * Vector3(lx, 3.6, -0.7)
-				add_child(lp)
+		longe.por(px.origin, [Dados.modelo("res://modelos/cenario/posto.glb"), "res://modelos/cenario/posto_colisao.res"], func():
+			if _predio("res://modelos/cenario/posto.glb", px.origin + Vector3(0, 0.035, 0), px.basis.get_euler().y, 0.65, [], [], true, 260.0) != null:
+				for lx in [-3.5, 3.5]:   # luz da cobertura das bombas
+					var lp := OmniLight3D.new()
+					lp.light_color = Color("f4f7ff")
+					lp.light_energy = 2.4
+					lp.omni_range = 15.0
+					lp.position = px * Vector3(lx, 3.6, -0.7)
+					add_child(lp))
 	# encontro: galpão aberto num terrenão de verdade, de frente pra rua
 	if mapa.tem("hangar"):
 		_galpao(mapa.xf("hangar"))
@@ -476,9 +504,12 @@ func _predios() -> void:
 	del_xf = _xf_delegacia()
 	var esc := float(mapa.dados["delegacia"].get("escala", 1.0)) if mapa.tem("delegacia") else 1.0
 	var dl := del_xf * Vector3(-60, -1.2 * esc, -6.4)   # o pátio do prédio fica 1,2 m acima da base do modelo
-	if _predio("res://modelos/cenario/delegacia_frank.glb", dl, del_xf.basis.get_euler().y, esc, [], [], false, 300.0) != null:
-		_placa_delegacia(Transform3D(del_xf.basis.scaled(Vector3.ONE * esc), dl))
-	_predio("res://modelos/cenario/viatura.glb", del_xf * Vector3(-74.0, 0.02, -15.0), 0.25 + del_xf.basis.get_euler().y, 1.0, [], [], false, 120.0)
+	longe.por(dl, [Dados.modelo("res://modelos/cenario/delegacia_frank.glb")], func():
+		if _predio("res://modelos/cenario/delegacia_frank.glb", dl, del_xf.basis.get_euler().y, esc, [], [], false, 300.0) != null:
+			_placa_delegacia(Transform3D(del_xf.basis.scaled(Vector3.ONE * esc), dl))
+		_chao_do_policial.call_deferred())
+	longe.por(dl, [Dados.modelo("res://modelos/cenario/viatura.glb")], func():
+		_predio("res://modelos/cenario/viatura.glb", del_xf * Vector3(-74.0, 0.02, -15.0), 0.25 + del_xf.basis.get_euler().y, 1.0, [], [], false, 120.0, true))
 	# o policial
 	policial = Node3D.new()
 	add_child(policial)
@@ -489,6 +520,7 @@ func _predios() -> void:
 	var ap := mod.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if ap and ap.has_animation("drops/parado"):
 		ap.play("drops/parado")
+	longe.gente(policial, 200.0)
 	balao = Label3D.new()
 	balao.text = "PIAZADA DO DIABO!"
 	balao.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1193,6 +1225,8 @@ func _conferir_fisica(dt: float) -> bool:
 
 
 func _physics_process(dt: float) -> void:
+	if _teste and OS.has_environment("DROPS_VIGIA"):
+		Leveza.vigiar()
 	if carro == null:
 		return
 	if _prender:
@@ -1769,6 +1803,8 @@ func teletransportar(pos: Vector3, giro: float, ao_chao := true) -> void:
 	Input.action_release("acelerar")
 	Input.action_release("frear")
 	mapa.carregar_perto(pos)
+	if longe:
+		longe.ja(pos)
 	if ao_chao:
 		pos = mapa.no_chao(pos, 0.6)
 	_tem_xf = false
@@ -4834,7 +4870,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

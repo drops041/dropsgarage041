@@ -29,7 +29,10 @@ func passo() -> void:
 		return
 	if OS.has_environment("DROPS_CONTA"):
 		if t == 900:
-			conta()
+			if OS.get_environment("DROPS_CONTA") == "junta":
+				junta()
+			else:
+				conta()
 			m.get_tree().quit()
 		return
 	m.get_viewport().disable_3d = t < 895 # deixa a cidade carregar sem desenhar (aqui o desenho é no processador: lento)
@@ -199,7 +202,7 @@ func conta() -> void:
 	var gi: Array = []
 	for n in m.get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
-		if not g.is_visible_in_tree() or g is Label3D or g is Sprite3D:
+		if not g.is_visible_in_tree() or g.layers == 0 or g is Label3D or g is Sprite3D:
 			continue
 		var mesh: Mesh = g.mesh if g is MeshInstance3D else (g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null)
 		if mesh == null:
@@ -290,3 +293,32 @@ func conta() -> void:
 		ch.sort_custom(func(a, b): return tot[a][1] > tot[b][1])
 		for c in ch.slice(0, 14):
 			print("ct      %-70s obj %4d sup %4d tri %.3f M" % [c, tot[c][0], tot[c][1], tot[c][2] / 1e6])
+
+
+## quanto cairia juntando as peças paradas que têm o mesmo material (DROPS_CONTA=junta)
+func junta() -> void:
+	var g := {}
+	for n in m.get_tree().root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree() or mi.skin != null or m.carro.is_ancestor_of(mi):
+			continue
+		var dono: Node = mi
+		while dono != m and dono.get_script() == null and dono.get_parent() != m:
+			dono = dono.get_parent()
+		var nd: String = String(dono.name).rstrip("0123456789") + " " + (str(dono.get_script().resource_path).get_file() if dono.get_script() else "")
+		if dono is CarroVisual:
+			nd = "carro_visual (todos)"
+		if not g.has(nd):
+			g[nd] = [0, 0, {}, 0, {}]
+		var e: Array = g[nd]
+		e[0] += 1
+		e[4][dono] = true
+		for i in mi.mesh.get_surface_count():
+			e[1] += 1
+			var mt := mi.get_active_material(i)
+			e[2][[dono, mt, mi.cast_shadow, mi.layers, mi.visibility_range_end]] = true
+			e[3] += (mi.mesh.surface_get_array_index_len(i) / 3) if mi.mesh is ArrayMesh else 12
+	var ch := g.keys()
+	ch.sort_custom(func(a, b): return g[a][1] - g[a][2].size() > g[b][1] - g[b][2].size())
+	for c in ch.slice(0, 26):
+		print("jt %-46s donos %3d  objetos %4d  superficies %4d -> %4d  tri %d" % [c, g[c][4].size(), g[c][0], g[c][1], g[c][2].size(), g[c][3]])

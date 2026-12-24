@@ -55,6 +55,7 @@ func montar(dados: Dictionary, cfg: Dictionary, rodas_paradas := true) -> void:
 	_medir()
 	_montar_partes()
 	_ajustar_detalhe()
+	_sombra_simples()
 	_registrar_repouso()
 	_carregar_camada(cfg)
 	_carregar_lixa()
@@ -90,6 +91,64 @@ func montar(dados: Dictionary, cfg: Dictionary, rodas_paradas := true) -> void:
 	sombra.set_meta("sombra", true)
 	add_child(sombra)
 	atualizar(cfg)
+
+
+## (24/12) SOMBRA SIMPLES: a sombra do carro sai de uma malha só por parte (ferramentas/sombra_carros.py), em vez de cada
+## pedacinho dele ser redesenhado em cada lâmpada. O que aparece na tela não muda; porta aberta leva a sombra dela junto
+static var _mat_sombra: ShaderMaterial
+func _sombra_simples() -> void:
+	var arq := "res://modelos/carros/sombra/%s.res" % d["id"]
+	if not Dados.grafico_alto() or OS.has_environment("DROPS_SEM_ALIVIO") or not ResourceLoader.exists(arq):
+		return
+	var sc := load(arq) as SombraCarro
+	if sc == null:
+		return
+	for n in modelo.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh is ArrayMesh and range(mi.mesh.get_surface_count()).all(func(s): return faz_sombra(mi.get_active_material(s))):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # vidro fica como estava
+	if _mat_sombra == null:
+		# mexer no VERTEX (sem mudar nada) é de propósito: sem isso o Godot troca pelo material padrão de sombra, que só
+		# desenha um lado da chapa, e a sombra sai furada
+		_mat_sombra = ShaderMaterial.new()
+		_mat_sombra.shader = Shader.new()
+		_mat_sombra.shader.code = "shader_type spatial;\nrender_mode cull_disabled, unshaded;\nvoid vertex() {\n\tVERTEX *= 1.0;\n}\n"
+	for k: String in sc.malhas:
+		var pai: Node3D = modelo if k == "corpo" else pecas.get(k)
+		if pai == null:
+			continue
+		# MultiMesh de um só: assim quem percorre as malhas do carro (tinta, amassado, espuma, kit) não encontra a sombra
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = sc.malhas[k]
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D.IDENTITY)
+		var s := MultiMeshInstance3D.new()
+		s.name = "SoSombra"
+		s.multimesh = mm
+		s.material_override = _mat_sombra
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		s.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		s.set_meta("so_sombra", true)
+		pai.add_child(s)
+
+
+## esse material segura a luz? (vidro e lente não)
+static func faz_sombra(mt: Material) -> bool:
+	if mt is BaseMaterial3D:
+		return (mt as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
+	if mt is ShaderMaterial and (mt as ShaderMaterial).shader:
+		return not (mt as ShaderMaterial).shader.code.contains("ALPHA")
+	return true
+
+
+## carro que não faz sombra nenhuma (loja, barracão)
+static func tirar_sombra(no: Node) -> void:
+	for g in no.find_children("*", "GeometryInstance3D", true, false):
+		if g.has_meta("so_sombra"):
+			(g as GeometryInstance3D).visible = false
+		else:
+			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## não desenha o carro quando ele está longe da câmera (deixa o jogo bem mais leve)

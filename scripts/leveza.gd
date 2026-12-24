@@ -113,3 +113,134 @@ static func _na_sombra(tm: TriangleMesh, x: Transform3D, cx: AABB, pro_sol: Vect
 				if tm.intersect_segment(p, p + pro_sol).is_empty():
 					return false
 	return true
+
+
+## 3. juntar(): a oficina tem quase mil caixinhas (prateleira, faixa, armário, elevador), e cada uma era um pedido separado
+##    pra placa de vídeo, repetido em cada lâmpada com sombra. Aqui as irmãs (filhas do mesmo nó) com o mesmo material viram
+##    uma malha só. Quem é guardado em variável de script fica de fora (pode mexer, sumir ou trocar de cor).
+##    A peça original continua no lugar, só que sem desenhar (layers = 0). DROPS_VIGIA=1 avisa se alguma delas mexer.
+const MAX_TRI := 1500                             # peça com mais que isso tem versão simples de longe: melhor deixar sozinha
+static var juntas: Array = []                     # [peça, lugar, visível, material] pro vigia
+
+
+## Nó com a meta "parado" = as peças dele podem ter nome e ser maiores: ninguém procura nem mexe nelas
+static func juntar(raizes: Array, donos: Array) -> Array:
+	var guardados := {}
+	for d: Node in donos:
+		_guardar(d, guardados)
+		for n in d.find_children("*", "", true, false):
+			if n.get_script() != null:
+				_guardar(n, guardados)
+	var antes := 0
+	var depois := 0
+	var cara := {}                                 # material -> o primeiro igualzinho a ele
+	var iguais := {}
+	for r: Node in raizes:
+		var pais: Array = [r]
+		pais.append_array(r.find_children("*", "Node3D", true, false))
+		for pai: Node in pais:
+			var grupos := {}
+			for mi in pai.get_children():
+				if mi is MeshInstance3D and _da_pra_juntar(mi, guardados, pai.has_meta("parado"), 12000 if pai.has_meta("parado") else MAX_TRI):
+					for s in (mi as MeshInstance3D).mesh.get_surface_count():
+						var mt: Material = mi.get_active_material(s)
+						if not cara.has(mt):
+							cara[mt] = mt if guardados.has(mt) else iguais.get_or_add(_assinatura(mt), mt)
+						mt = cara[mt]
+						var fmt: int = (mi.mesh as ArrayMesh).surface_get_format(s) if mi.mesh is ArrayMesh else 0
+						grupos.get_or_add([mt, mi.cast_shadow, mi.layers, mi.visibility_range_end, mi.visibility_range_end_margin, mi.gi_mode, fmt], []).append([mi, s])
+			var usadas := {}
+			for k in grupos:
+				for q in grupos[k]:
+					usadas[q[0]] = int(usadas.get(q[0], 0)) + 1
+			# só sai a peça que teve TODOS os materiais juntados com alguém (nas de vários materiais que se repetem, tudo junto)
+			for k in grupos:
+				if grupos[k].size() < 2 and not (pai.has_meta("parado") and grupos.size() * 2 < usadas.size() * 3):
+					for q in grupos[k]:
+						usadas.erase(q[0])
+			for k in grupos:
+				var lista: Array = grupos[k].filter(func(q): return usadas.has(q[0]))
+				if lista.is_empty():
+					continue
+				var st := SurfaceTool.new()
+				for q in lista:
+					st.append_from((q[0] as MeshInstance3D).mesh, q[1], (q[0] as MeshInstance3D).transform)
+				var novo := MeshInstance3D.new()
+				novo.name = "Juntas"
+				novo.mesh = st.commit()
+				novo.material_override = k[0]
+				novo.cast_shadow = k[1]
+				novo.layers = k[2]
+				novo.visibility_range_end = k[3]
+				novo.visibility_range_end_margin = k[4]
+				novo.gi_mode = k[5]
+				pai.add_child(novo)
+				antes += lista.size()
+				depois += 1
+			for mi in usadas:
+				juntas.append([mi, mi.transform, mi.visible, mi.material_override])
+				mi.layers = 0
+	return [antes, depois]
+
+
+static func _da_pra_juntar(mi: MeshInstance3D, guardados: Dictionary, nome_vale: bool, max_tri: int) -> bool:
+	if mi.mesh == null or not mi.visible or mi.layers == 0 or mi.skin != null or mi.get_script() != null or guardados.has(mi) or mi.material_overlay != null \
+			or mi.visibility_range_begin > 0.0 or mi.transparency > 0.0 or mi.name == "Juntas":
+		return false
+	if not nome_vale and not String(mi.name).begins_with("@"):      # com nome próprio: alguém pode procurar por ele
+		return false
+	if not (mi.mesh is PrimitiveMesh or mi.mesh is ArrayMesh) or (mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).get_blend_shape_count() > 0):
+		return false
+	var tri := 0
+	for s in mi.mesh.get_surface_count():
+		var b := mi.get_active_material(s) as BaseMaterial3D
+		if b == null or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or b.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or (b.uv1_triplanar and not b.uv1_world_triplanar):
+			return false
+		if mi.mesh is ArrayMesh:
+			if mi.mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+				return false
+			tri += maxi(mi.mesh.surface_get_array_index_len(s), mi.mesh.surface_get_array_len(s) if mi.mesh.surface_get_array_index_len(s) == 0 else 0) / 3
+	return tri <= max_tri
+
+
+## dois materiais com tudo igual contam como um só
+static func _assinatura(mt: Material) -> int:
+	var v: Array = [mt.get_class()]
+	for p in mt.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_STORAGE and not (p["name"] in ["resource_name", "resource_path", "resource_scene_unique_id", "resource_local_to_scene", "script"]):
+			v.append(mt.get(p["name"]))
+	return hash(v)
+
+
+## nós guardados nas variáveis de um script (também dentro de listas e dicionários)
+static func _guardar(n: Object, onde: Dictionary) -> void:
+	for p in n.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			_ver(n.get(p["name"]), onde, 0)
+
+
+static func _ver(v: Variant, onde: Dictionary, fundo: int) -> void:
+	if fundo > 4:
+		return
+	if v is Node or v is Material:
+		if is_instance_valid(v):
+			onde[v] = true
+	elif v is Array:
+		for e in v:
+			_ver(e, onde, fundo + 1)
+	elif v is Dictionary:
+		for k in v:
+			_ver(k, onde, fundo + 1)
+			_ver(v[k], onde, fundo + 1)
+
+
+## teste: peça juntada que mexeu, sumiu ou trocou de material (a malha junta não acompanha)
+static func vigiar() -> void:
+	for e in juntas.duplicate():
+		var mi = e[0]
+		if not is_instance_valid(mi):
+			print("VIGIA: peça juntada foi apagada")
+			juntas.erase(e)
+		elif not (mi as MeshInstance3D).transform.is_equal_approx(e[1]) or mi.visible != e[2] or mi.material_override != e[3]:
+			print("VIGIA: mexeu ", (mi as Node).get_path(), " visível ", mi.visible)
+			juntas.erase(e)

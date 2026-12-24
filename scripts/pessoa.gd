@@ -493,6 +493,23 @@ static func _tecido(m: StandardMaterial3D, n: String) -> void:
 
 ## personagem dançando (festinha/encontro): a dança do dançarino passada pro esqueleto dele, já tocando
 static var _cache_danca := {}
+## (24/12) adapta a dança pro esqueleto desse boneco (uns 100 ms) fora do quadro do jogo: pode rodar em segundo plano
+static func preparar_danca(arq: String) -> void:
+	if _cache_danca.has(arq):
+		return
+	var mod: Node3D = load(arq).instantiate()
+	var ap := mod.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap == null:
+		ap = AnimationPlayer.new()
+		ap.name = "AnimationPlayer"
+		mod.add_child(ap)
+	var esq := mod.find_child("Skeleton3D", true, false) as Skeleton3D
+	if esq:
+		var lib := _animacoes_para(esq, ap, DANCA, [["danca", ""]])
+		_cache_danca[arq] = lib
+	mod.free()
+
+
 static func criar_dancando(arq: String, altura := 1.75) -> Node3D:
 	var mod: Node3D = load(arq).instantiate()
 	var caixa := _caixa(mod)

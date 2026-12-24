@@ -38,7 +38,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-24e"
+const VERSAO_JOGO := "2026-12-24f"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -159,8 +159,42 @@ func _vigiar_fps(dt: float) -> void:
 		cena.aplicar_graficos()
 
 
+## (24/12) caderneta do desempenho: de 30 em 30 segundos anota no log do jogo como ele rodou e onde a câmera estava.
+## É o que mostra, no PC de verdade, qual lugar pesa (pasta logs do Godot; não manda nada pra internet)
+var _an := {"t": 0.0, "q": 0, "pior": 0.0, "eng": 0, "gpu": 0.0, "cpu": 0.0, "cena": ""}
+func _anotar_desempenho(dt: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var cena := get_tree().current_scene
+	var nome := cena.scene_file_path.get_file().get_basename() if cena else ""
+	var vp := get_viewport().get_viewport_rid()
+	if nome != _an.cena or not (DisplayServer.window_is_focused() or OS.has_environment("DROPS_TESTE")):       # tela nova ou jogo minimizado: começa a conta de novo
+		RenderingServer.viewport_set_measure_render_time(vp, true)
+		_an = {"t": -8.0, "q": 0, "pior": 0.0, "eng": 0, "gpu": 0.0, "cpu": 0.0, "cena": nome}
+		return
+	_an.t += dt
+	if _an.t < 0.0:
+		return
+	_an.q += 1
+	_an.pior = maxf(_an.pior, dt)
+	if dt > 0.05:
+		_an.eng += 1       # engasgo: quadro de mais de 50 ms
+	_an.gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+	_an.cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+	if _an.t < 30.0:
+		return
+	var q := float(_an.q)
+	var c := get_viewport().get_camera_3d()
+	print("desempenho: %s %s | fps %.0f, pior quadro %.0f ms, engasgos %d | placa %.1f ms, processador %.1f ms | desenhos %d, triângulos %.2f mi, vídeo %.0f MB | %s nível %d" % [
+		nome, c.global_position.round() if c else "", q / _an.t, _an.pior * 1000.0, _an.eng, _an.gpu / q, _an.cpu / q,
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6,
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6, graficos, nivel_ultra])
+	_an = {"t": 0.0, "q": 0, "pior": 0.0, "eng": 0, "gpu": 0.0, "cpu": 0.0, "cena": nome}
+
+
 func _process(dt: float) -> void:
 	_vigiar_fps(dt)
+	_anotar_desempenho(dt)
 	var g := 0.0
 	if musica and musica.playing and _espectro:
 		var e := _espectro.get_magnitude_for_frequency_range(30.0, 140.0).length()

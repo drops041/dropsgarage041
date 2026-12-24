@@ -489,8 +489,8 @@ func _expor(v: Dictionary) -> void:
 	cv.montar(d, cfg, true)
 	# (17/12) DESEMPENHO: 31 carros parados na loja: sem sombra do sol e com menos detalhe (o LOD baixa antes)
 	for g in cv.find_children("*", "GeometryInstance3D", true, false):
-		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(g as GeometryInstance3D).lod_bias = minf((g as GeometryInstance3D).lod_bias, 0.6)
+	CarroVisual.tirar_sombra(cv)
 	cv.alcance(90.0)
 	var centro := (cv.frente_z + cv.tras_z) / 2.0
 	var p: Vector3 = v["pos"]

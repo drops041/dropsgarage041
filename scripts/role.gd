@@ -93,25 +93,35 @@ func _encontro() -> void:
 		c["neon"] = ["roxo", "azul", "ciano", "rosa", "verde", "vermelho"].pick_random()
 		var d: Dictionary = Dados.carros[i]
 		c["som"] = ["deitado", "on"].pick_random() if d.get("bed") != null else "on"
-		var cv := CarroVisual.new()
-		m.add_child(cv)
-		cv.montar(d, c, true)
-		if Dados.leve():
-			Dados.juntar(cv.corpo)
-		cv.alcance(130.0)
-		var vg := vaga(v)
-		cv.position = vg[0]
-		cv.rotation.y = float(vg[1]) + randf_range(-0.04, 0.04)
-		parados.append(cv)
-		# parede invisível pra não atravessar o carro parado
-		var corpo := StaticBody3D.new()
-		var col := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(float(d["W"]), 1.3, cv.comprimento)
-		col.shape = box
-		col.position = Vector3(0, 0.65, (cv.frente_z + cv.tras_z) / 2.0)
-		corpo.add_child(col)
-		cv.add_child(corpo)
+		m.longe.por(hx.origin, [Dados.modelo("res://modelos/carros/%s.glb" % d["id"]), Dados.modelo("res://modelos/rodas/%s.glb" % c["roda"])], _carro_do_encontro.bind(v, d, c))
+	_galera()
+
+
+## (24/12) monta só quando você vem chegando no galpão (AosPoucos)
+func _carro_do_encontro(v: int, d: Dictionary, c: Dictionary) -> void:
+	var cv := CarroVisual.new()
+	m.add_child(cv)
+	cv.montar(d, c, true)
+	if Dados.leve():
+		Dados.juntar(cv.corpo)
+	cv.alcance(130.0)
+	var vg := vaga(v)
+	cv.position = vg[0]
+	cv.rotation.y = float(vg[1]) + randf_range(-0.04, 0.04)
+	parados = parados.filter(func(x): return is_instance_valid(x))
+	parados.append(cv)
+	# parede invisível pra não atravessar o carro parado
+	var corpo := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(float(d["W"]), 1.3, cv.comprimento)
+	col.shape = box
+	col.position = Vector3(0, 0.65, (cv.frente_z + cv.tras_z) / 2.0)
+	corpo.add_child(col)
+	cv.add_child(corpo)
+
+
+func _galera() -> void:
 	# galera dançando dentro do galpão: todo mundo na mesma escala (altura de gente de verdade), homens e mulheres
 	var dancas := [["dancarino", Vector3(-8, -0.008, 14), 1.78], ["mulher_a", Vector3(-6.6, -0.008, 15.6), 1.65],
 		["mulher_b", Vector3(9, -0.008, 15), 1.63], ["dancarino", Vector3(10.2, -0.008, 13.4), 1.75],
@@ -126,35 +136,41 @@ func _encontro() -> void:
 		var arq := "res://modelos/personagens/%s.glb" % dz[0]
 		if not ResourceLoader.exists(arq):
 			continue
-		var g: Node3D
-		if dz[0] in NOVOS:
-			# personagens com esqueleto próprio: a dança é adaptada pro corpo deles
-			g = Node3D.new()
-			g.add_child(Pessoa.criar_dancando(arq, float(dz[2])))
-			m.add_child(g)
-			g.position = hx * (dz[1] as Vector3)
-			g.rotation.y = randf_range(0, TAU)
-			var apn := g.find_child("AnimationPlayer", true, false) as AnimationPlayer
-			if apn and apn.has_animation("drops/danca"):
-				apn.seek(randf_range(0, 5), true)
-				apn.speed_scale = randf_range(0.92, 1.08)
-			for gi in g.find_children("*", "GeometryInstance3D", true, false):
-				(gi as GeometryInstance3D).visibility_range_end = 110.0
-			continue
-		g = load(arq).instantiate()
+		m.longe.por(hx.origin, [arq], _gente_do_encontro.bind(dz, arq), null, Pessoa.preparar_danca.bind(arq) if dz[0] in NOVOS else Callable())
+
+
+func _gente_do_encontro(dz: Array, arq: String) -> void:
+	var g: Node3D
+	if dz[0] in NOVOS:
+		# personagens com esqueleto próprio: a dança é adaptada pro corpo deles
+		g = Node3D.new()
+		g.add_child(Pessoa.criar_dancando(arq, float(dz[2])))
 		m.add_child(g)
 		g.position = hx * (dz[1] as Vector3)
 		g.rotation.y = randf_range(0, TAU)
-		g.scale = Vector3.ONE * (float(dz[2]) / _altura_modelo(g))
+		var apn := g.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if apn and apn.has_animation("drops/danca"):
+			apn.seek(randf_range(0, 5), true)
+			apn.speed_scale = randf_range(0.92, 1.08)
 		for gi in g.find_children("*", "GeometryInstance3D", true, false):
 			(gi as GeometryInstance3D).visibility_range_end = 110.0
-		var ap := g.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		if ap and not ap.get_animation_list().is_empty():
-			var n: String = ap.get_animation_list()[0]
-			ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
-			ap.play(n)
-			ap.seek(randf_range(0, 5), true)
-			ap.speed_scale = randf_range(0.92, 1.08)
+		m.longe.gente(g, 115.0)
+		return
+	g = load(arq).instantiate()
+	m.add_child(g)
+	g.position = hx * (dz[1] as Vector3)
+	g.rotation.y = randf_range(0, TAU)
+	g.scale = Vector3.ONE * (float(dz[2]) / _altura_modelo(g))
+	for gi in g.find_children("*", "GeometryInstance3D", true, false):
+		(gi as GeometryInstance3D).visibility_range_end = 110.0
+	var ap := g.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap and not ap.get_animation_list().is_empty():
+		var n: String = ap.get_animation_list()[0]
+		ap.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+		ap.play(n)
+		ap.seek(randf_range(0, 5), true)
+		ap.speed_scale = randf_range(0.92, 1.08)
+	m.longe.gente(g, 115.0)
 
 
 ## altura do boneco (escala 1) pelo esqueleto em pose de descanso: cada modelo veio numa unidade diferente
@@ -670,4 +686,5 @@ func _physics_process(dt: float) -> void:
 	dinheiro_l.text = Dados.reais(Dados.dinheiro)
 	if Dados.musica.playing and m.carro.global_position.distance_to(PATIO) < 90.0:
 		for cv in parados:
-			cv.pulsar()
+			if is_instance_valid(cv):
+				cv.pulsar()

@@ -274,6 +274,7 @@ func _rack() -> void:
 
 
 ## um aro da loja (sem pneu), já com material de metal
+var _aro_mats: Array = []
 func _aro_modelo(id: String, raio: float, largura: float, cor := Color(0.93, 0.93, 0.94)) -> Node3D:
 	var arq := Dados.modelo("res://modelos/rodas/%s.glb" % id)
 	if not ResourceLoader.exists(arq):
@@ -283,9 +284,12 @@ func _aro_modelo(id: String, raio: float, largura: float, cor := Color(0.93, 0.9
 	aro.scale = Vector3(largura, raio, raio)
 	cont.add_child(aro)
 	# (19/12) raios pintados de branco (antes tudo cromado: na parede virava um borrão espelhado) e borda polida
-	var raios := _cromo(Color(0.95, 0.95, 0.97), 0.05) if cor.r < 0.0 else _tinta_roda(cor)   # cor.r < 0: cromada
-	var borda := _cromo(Color(0.96, 0.96, 0.98), 0.04)
-	var tambor := _mat(Color(0.35, 0.35, 0.37), 0.8, 0.4)
+	# (24/12) mesmo material pra todas: a placa desenha as rodas iguais da parede de uma vez só
+	if _aro_mats.is_empty():
+		_aro_mats = [_cromo(Color(0.95, 0.95, 0.97), 0.05), _cromo(Color(0.96, 0.96, 0.98), 0.04), _mat(Color(0.35, 0.35, 0.37), 0.8, 0.4)]
+	var raios: Material = _aro_mats[0] if cor.r < 0.0 else _tinta_roda(cor)   # cor.r < 0: cromada
+	var borda: Material = _aro_mats[1]
+	var tambor: Material = _aro_mats[2]
 	for n in aro.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -301,8 +305,12 @@ func _aro_modelo(id: String, raio: float, largura: float, cor := Color(0.93, 0.9
 
 
 ## raios desenhados em textura (BBS trançada): tinta prata com recorte e relevo
+var _aro_tramado := {}
 func _raios_textura(orig: BaseMaterial3D) -> Material:
+	if _aro_tramado.has(orig):
+		return _aro_tramado[orig]
 	var s := ShaderMaterial.new()
+	_aro_tramado[orig] = s
 	s.shader = load("res://scripts/shaders/roda.gdshader")
 	s.set_shader_parameter("reflexo", CarroVisual.reflexo)
 	s.set_shader_parameter("forca_reflexo", CarroVisual.forca_reflexo)
@@ -379,6 +387,7 @@ func _enfeitar() -> void:
 				no.remove_child(filho)
 				filho.free()
 		no.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(e[2])), e[1])
+		no.set_meta("parado", true)      # (24/12) ninguém mexe nas peças dele: Leveza.juntar pode juntar
 		raiz.add_child(no)
 		# caixa de colisão do tamanho do móvel (pessoa e carro não atravessam)
 		var cx := AABB()

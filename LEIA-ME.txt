@@ -8,6 +8,20 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+O MAPA CARREGA AOS POUCOS E CADA COISA PESA MENOS (24/12, versão 2026-12-24f)
+- AOS POUCOS (scripts/aos_poucos.gd): posto, delegacia, viatura, carros e gente do encontro e do barracão não carregam mais na
+  abertura. Entram sozinhos quando você chega perto (450 m) e saem da memória quando fica longe
+  (700 m). O arquivo é lido em segundo plano, uma peça por vez. Lugar novo no mapa: longe.por(centro, arquivos, montar).
+- BONECO que ninguém vê (longe da câmera) fica com a animação parada.
+- PEÇAS JUNTAS (scripts/leveza.gd, juntar): caixa, prateleira e móvel do mesmo material viram uma peça só (1006 viraram 138).
+  A peça original continua lá, só não é desenhada. Peça que o jogo mexe não entra; DROPS_VIGIA=1 avisa se alguma juntada mexeu.
+- SOMBRA DO CARRO: sai de um molde simples (modelos/carros/sombra) em vez de cada pedacinho do carro em cada lâmpada. A porta
+  aberta leva a sombra dela. Trocou o modelo de um carro? Rode: python3 ferramentas/sombra_carros.py GODOT id_do_carro
+- POSTO: a colisão já vem pronta (ferramentas/colisao_predios.gd); fazia o jogo travar 1 segundo.
+- CADERNETA: de 30 em 30 segundos o jogo anota no log (pasta logs do Godot, linha "desempenho:") o fps, o pior quadro, o tempo
+  da placa e do processador e onde a câmera estava. Fica só no PC, serve pra achar qual lugar pesa.
+- Testes: DROPS_TESTE=perto (carrega e descarrega), cpu (custo por quadro), sombra; testes/teste_sombra_carro.tscn.
+
 MAIS LEVE SEM MUDAR O VISUAL + RODAS SEM DISCO (24/12, versão 2026-12-24e)
 - BARRACÃO: os 8 carros e as 11 pessoas de lá entravam na sombra do sol da oficina do lado (4,8 dos 6,1 milhões de triângulos
   da sombra) sem aparecer nada. Agora não fazem sombra de sol (ele bate por trás, não entra) e só são desenhados quando dá
