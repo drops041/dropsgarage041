@@ -1330,7 +1330,7 @@ func _atualizar_barra() -> void:
 	var bs: Button = m.botoes.get("servicos")
 	if bs:
 		bs.visible = pode
-		bs.text = "FECHAR (M)" if barra_aberta else "SERVIÇOS (M)"
+		bs.text = Dados.sem_tecla("FECHAR (M)" if barra_aberta else "SERVIÇOS (M)")
 	var ver := pode and barra_aberta
 	if ver != barra_elev.visible:
 		barra_elev.visible = ver

@@ -617,7 +617,7 @@ func _process(_dt: float) -> void:
 		and not m.congelado and not m.foto and not m.mapa_aberto and m.intro <= 0.0
 	_botao.visible = mostra
 	if mostra:
-		_botao.text = "DESCER (G)" if a == 2 else "SUBIR PRO 2º ANDAR (G)"
+		_botao.text = Dados.sem_tecla("DESCER (G)" if a == 2 else "SUBIR PRO 2º ANDAR (G)")
 		var t := get_viewport().get_visible_rect().size
 		_botao.reset_size()
 		_botao.position = Vector2(t.x / 2.0 + 8.0 if a == 2 else (t.x - _botao.size.x) / 2.0, t.y - _botao.size.y - 28.0)

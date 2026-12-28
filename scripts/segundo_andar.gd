@@ -80,7 +80,7 @@ static func montar_luz(pai: Node3D) -> Array:
 		l.light_color = Color(0.94, 0.97, 1.0)
 		l.light_specular = 0.0
 		l.omni_attenuation = 0.8
-		l.shadow_enabled = Dados.grafico_alto() and lz[3]
+		l.shadow_enabled = Dados.grafico_alto() and not Dados.celular() and lz[3]
 		l.shadow_blur = 1.5
 		pai.add_child(l)
 		lista.append([l, l.light_energy])

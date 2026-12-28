@@ -90,7 +90,8 @@ func _montar() -> void:
 func _mostrar(texto: String) -> void:
 	_vez += 1
 	_texto.text = texto + "..."
-	_dica.text = DICAS[randi() % DICAS.size()]
+	var ds := DICAS.filter(func(d: String): return not (Dados.celular() and (d.contains("F11") or d.contains("Dica: R "))))
+	_dica.text = Dados.sem_tecla(ds[randi() % ds.size()])
 	_mostrado = 0.0
 	_alvo = 0.05
 	_barra.value = 0.0

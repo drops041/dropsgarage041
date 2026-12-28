@@ -162,7 +162,7 @@ func perguntar(ferr: String) -> void:
 	hb.add_child(_opcao("1 · NA MÃO", "você faz" + ("  ·  ganha mais XP" if hist else ""), false, func(): _escolheu(false)))
 	hb.add_child(_opcao("2 · INSTANTÂNEO", "pronto em 5 segundos" + ("  ·  " + Dados.reais(custo) if hist and custo > 0 else ""), true, func(): _escolheu(true)))
 	var d := Label.new()
-	d.text = "Aperte 1 ou 2, ou clique  ·  ESC: agora não"
+	d.text = Dados.sem_tecla("Aperte 1 ou 2, ou clique  ·  ESC: agora não")
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d.add_theme_font_size_override("font_size", 14)
 	d.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8))
@@ -231,7 +231,7 @@ func _perguntar_cor() -> void:
 		g.add_child(b)
 	var mais := Button.new()
 	mais.focus_mode = Control.FOCUS_NONE
-	mais.text = "QUALQUER COR, PEROLIZADO, FOSCO...  (M)"
+	mais.text = Dados.sem_tecla("QUALQUER COR, PEROLIZADO, FOSCO...  (M)")
 	mais.custom_minimum_size = Vector2(0, 44)
 	mais.add_theme_font_size_override("font_size", 16)
 	mais.pressed.connect(_mais_cores)

@@ -15,6 +15,7 @@ config/description="Rolê de rebaixado da Drops Garage"
 run/main_scene="res://cenas/garagem.tscn"
 run/main_scene.oficina="res://cenas/oficina_demo.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
+run/flush_stdout_on_print.mobile=true
 boot_splash/bg_color=Color(0.05, 0.05, 0.055, 1)
 boot_splash/stretch_mode=0
 boot_splash/image="res://imagens/logo_drops_splash.png"
@@ -29,11 +30,16 @@ Carregando="*res://scripts/carregando.gd"
 
 theme/custom="res://tema/tema_jogo.tres"
 
+[debug]
+
+file_logging/enable_file_logging.mobile=true
+
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/size/mode=3
+window/handheld/orientation=4
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 

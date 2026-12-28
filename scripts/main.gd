@@ -223,13 +223,12 @@ func _aliviar() -> void:
 				solta = true
 		if not solta and (mi as MeshInstance3D).mesh is ArrayMesh:
 			predio.append(mi)
-	if not OS.has_feature("mobile"):
-		Leveza.oclusores(mapa.drops, predio)
-		if barracao and mapa.tem("barracao"):
-			Leveza.oclusores(barracao, barracao.paredes, 0.3)
-		if concessionaria:
-			Leveza.oclusores(concessionaria, concessionaria.paredes, 0.3)
-		get_viewport().use_occlusion_culling = true
+	Leveza.oclusores(mapa.drops, predio)      # (28/12) no celular também: a versão 4.8 já faz isso lá
+	if barracao and mapa.tem("barracao"):
+		Leveza.oclusores(barracao, barracao.paredes, 0.3)
+	if concessionaria:
+		Leveza.oclusores(concessionaria, concessionaria.paredes, 0.3)
+	get_viewport().use_occlusion_culling = true
 	if Dados.grafico_alto():
 		var de_cima: Array = [oficina.cima, oficina.dina]
 		var raizes: Array = oficina.raiz.get_children().filter(func(n): return not (n in de_cima) and n != oficina.elev and n != oficina.laje)
@@ -333,7 +332,14 @@ func _ambiente() -> void:
 func aplicar_graficos() -> void:
 	var vp := get_viewport()
 	var alto := Dados.grafico_alto()
-	if alto:
+	if alto and Dados.celular():
+		# (28/12) tela de celular tem ponto demais: desenha o 3D menor e estica (os botões continuam na resolução cheia).
+		# O vigia do FPS baixa um degrau se ficar abaixo de 27
+		var alvo: float = [800.0, 680.0, 560.0, 480.0][clampi(Dados.nivel_ultra, 0, 3)]
+		vp.scaling_3d_scale = clampf(alvo / maxf(float(DisplayServer.window_get_size().y), 1.0), 0.3, 1.0)
+		vp.msaa_3d = Viewport.MSAA_2X if Dados.nivel_ultra < 2 else Viewport.MSAA_DISABLED
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if Dados.nivel_ultra < 2 else Viewport.SCREEN_SPACE_AA_FXAA
+	elif alto:
 		vp.scaling_3d_scale = 1.0
 		vp.msaa_3d = Viewport.MSAA_4X
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED   # o FXAA borrava as texturas; o MSAA já tira o serrilhado
@@ -2100,7 +2106,7 @@ func _estilo_ar() -> void:
 
 func _com_toque() -> bool:
 	# (o is_touchscreen_available() responde "sim" no PC, porque o projeto finge toque com o mouse)
-	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	return Dados.celular() or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
 
 func _montar_partes_ui() -> void:
@@ -2361,7 +2367,7 @@ const ICONES_UI := {"garagem": "garagem", "carro": "carro", "musica": "musica", 
 	"entrar": "entrar", "descer": "ape", "dancar": "danca"}
 func _botao_ui(texto: String, nome: String) -> Button:
 	var b := Button.new()
-	b.text = texto.trim_prefix("♫ ").trim_prefix("◎ ")
+	b.text = Dados.sem_tecla(texto.trim_prefix("♫ ").trim_prefix("◎ "))
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 19)
 	if ICONES_UI.has(nome):
@@ -2375,6 +2381,8 @@ func _botao_ui(texto: String, nome: String) -> Button:
 func _hud() -> void:
 	hud = CanvasLayer.new()
 	add_child(hud)
+	if Dados.celular():
+		add_child(Dedos.new())        # (28/12) o segundo dedo também aperta botão
 	var escuro := Color(0.05, 0.05, 0.07, 0.55)
 	volante = TextureRect.new()
 	volante.texture = load("res://imagens/volante.svg")
@@ -2587,6 +2595,7 @@ func _hud() -> void:
 
 
 func toast(t: String, dur := 1.6) -> void:
+	t = Dados.sem_tecla(t)
 	toast_l.text = t
 	toast_l.add_theme_font_size_override("font_size", 34 if t.length() < 60 else 24)   # dica longa: letra menor
 	toast_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4870,7 +4879,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

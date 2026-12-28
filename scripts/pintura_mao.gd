@@ -182,7 +182,7 @@ func abrir(qual := "pistola") -> void:
 		_mostrar_cores(pedir_cor)           # primeiro escolhe a cor, depois pinta
 		pedir_cor = false
 	else:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_prender_mira(true)
 
 
 func fechar() -> void:
@@ -219,7 +219,9 @@ func fechar() -> void:
 	m.tela_trabalho(false)
 	if painel_cor:
 		painel_cor.visible = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_prender_mira(false)
+	if _toque:
+		_toque.soltar_tudo()
 	m.visual.mostrar_dentes(false)
 	if ferramenta != "pistola":
 		_terminar_ferramenta()
@@ -500,7 +502,7 @@ func _process(dt: float) -> void:
 		_processar_ferramenta(dt)
 		return
 	var cores_abertas := painel_cor != null and painel_cor.visible
-	var quer := (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or teste_spray) and not cores_abertas
+	var quer := (_apertando() or teste_spray) and not cores_abertas
 	_soltar_spray(quer)
 	if quer and _tem_alvo and _dist < ALCANCE:
 		if not _cobrou and Dados.modo == "historia" and m.historia:
@@ -950,15 +952,34 @@ func desfazer() -> void:
 	m.toast("DESFEITO (%d)" % _desfazer.size(), 0.9)
 
 
-# ---------------------------------------------------------------- mouse e teclas
+# ---------------------------------------------------------------- mouse e teclas (no celular: ToqueMao)
+var _toque: ToqueMao
+
+func _apertando() -> bool:
+	return _toque.gatilho if _toque else Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
+
+func _prender_mira(sim: bool) -> void:
+	if not Dados.celular():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if sim else Input.MOUSE_MODE_VISIBLE
+
+
+func mirar_por(r: Vector2) -> void:
+	m.ape_yaw = wrapf(m.ape_yaw - r.x, -PI, PI)
+	pitch = clampf(pitch - r.y, -1.35, 1.2)
+
+
+func trocar_leque() -> void:
+	leque_em_pe = not leque_em_pe
+	m.toast("LEQUE " + ("EM PÉ: passe de lado" if leque_em_pe else "DEITADO: passe de cima pra baixo"), 1.6)
+
+
 func _input(e: InputEvent) -> void:
 	if not ativo:
 		return
 	var cores_abertas := painel_cor != null and painel_cor.visible
 	if e is InputEventMouseMotion and not cores_abertas and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var r := (e as InputEventMouseMotion).relative
-		m.ape_yaw = wrapf(m.ape_yaw - r.x * 0.003, -PI, PI)
-		pitch = clampf(pitch - r.y * 0.003, -1.35, 1.2)
+		mirar_por((e as InputEventMouseMotion).relative * 0.003)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_SPACE \
 			and not cores_abertas:
@@ -1005,8 +1026,7 @@ func _input(e: InputEvent) -> void:
 				m.pessoa.agachado = not m.pessoa.agachado
 				get_viewport().set_input_as_handled()
 			KEY_R:
-				leque_em_pe = not leque_em_pe
-				m.toast("LEQUE " + ("EM PÉ: passe de lado" if leque_em_pe else "DEITADO: passe de cima pra baixo"), 1.6)
+				trocar_leque()
 				get_viewport().set_input_as_handled()
 			KEY_M:
 				fechar()
@@ -1072,6 +1092,10 @@ func _montar_tela() -> void:
 	ajuda.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 	vb.add_child(ajuda)
 	_ajuda = ajuda
+	if Dados.celular():
+		_toque = ToqueMao.new()
+		_toque.dono = self
+		hud.add_child(_toque)
 
 
 func _fundo() -> StyleBoxFlat:
@@ -1119,18 +1143,18 @@ func _texto_progresso(nome: String, v: float, pronto: String) -> void:
 	if not _medir:
 		info.text = "Medindo a lataria..."
 	elif v >= META:
-		info.text = pronto
+		info.text = Dados.sem_tecla(pronto)
 	else:
 		info.text = "%s %d%%" % [nome, floori(_pct(v))]
 		if v > 0.55 and _falta != "":
-			info.text += "  ·  falta " + _falta + "  (T mostra)"
+			info.text += Dados.sem_tecla("  ·  falta " + _falta + "  (T mostra)")
 
 
 func _mostrar_cores(sim: bool) -> void:
 	if painel_cor == null:
 		_montar_cores()
 	painel_cor.visible = sim
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if sim else Input.MOUSE_MODE_CAPTURED
+	_prender_mira(not sim)
 	if sim:
 		_sl[0].set_value_no_signal(cor.h)
 		_sl[1].set_value_no_signal(cor.s)
@@ -1295,7 +1319,7 @@ func _marcar_acab() -> void:
 
 func _botao(t: String) -> Button:
 	var b := Button.new()
-	b.text = t
+	b.text = Dados.sem_tecla(t)
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, 42)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1392,6 +1416,13 @@ const LIXA_RAIO := 0.135
 const LIXA_TAXA := 4.75
 
 func _textos_ferramenta() -> void:
+	_textos_da_ferramenta()
+	if _tit and Dados.celular():
+		_tit.text = Dados.sem_tecla(_tit.text)
+		_ajuda.text = "Dedo esquerdo: andar · Dedo direito: mirar\nSegura o botão amarelo pra trabalhar (dá pra mirar com ele também)"
+
+
+func _textos_da_ferramenta() -> void:
 	if _tit == null:
 		return
 	match ferramenta:
@@ -1488,7 +1519,7 @@ func _processar_ferramenta(dt: float) -> void:
 			info.text += "  ·  " + m.visual.lugar_do_dente(_mais_perto())
 		barra_cob.value = 100.0 * (1.0 - minf(n / 8.0, 1.0))
 	else:
-		var quer := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or teste_spray
+		var quer := _apertando() or teste_spray
 		var lixando := quer and perto
 		if lixando and ferramenta == "politriz" and not of.pagar_polimento():
 			lixando = false
@@ -1625,7 +1656,7 @@ func trocar_jato() -> void:
 
 func _processar_wap(dt: float) -> void:
 	var perto := _tem_alvo and _alvo.distance_to((m.cam as Camera3D).global_position) < WAP_ALCANCE + BRACO
-	var quer := (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or teste_spray) and _medir and not _lavou
+	var quer := (_apertando() or teste_spray) and _medir and not _lavou
 	_soltar_spray(quer)
 	if _arma:
 		_arma.position += Vector3(randf() - 0.5, randf() - 0.5, 0.6) * (0.004 if quer else 0.0)    # tranco da pressão
@@ -1684,13 +1715,13 @@ func _processar_wap(dt: float) -> void:
 		info.text = "Enchendo o reservatório..."
 		barra_cob.value = 0.0
 	elif _lavou:
-		info.text = "LIMPINHO! ESC pra terminar"
+		info.text = Dados.sem_tecla("LIMPINHO! ESC pra terminar")
 		barra_cob.value = 100.0
 	elif jato == "espuma":
 		info.text = "Espuma %d%%" % mini(100, int(pe / WAP_META * 100.0))
 		barra_cob.value = pe / WAP_META * 100.0
 	else:
-		info.text = "Enxágue %d%%" % mini(100, int(pa / WAP_META * 100.0)) + ("  ·  sem espuma a água limpa mal (R)" if pe < 0.2 else "")
+		info.text = "Enxágue %d%%" % mini(100, int(pa / WAP_META * 100.0)) + ("  ·  sem espuma a água limpa mal%s" % ("" if Dados.celular() else " (R)") if pe < 0.2 else "")
 		barra_cob.value = pa / WAP_META * 100.0
 	if pa >= WAP_META and not _lavou:
 		_lavou = true

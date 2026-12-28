@@ -8,6 +8,19 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+JOGO NO CELULAR, FORA DAS LOJAS (28/12, versão 2026-12-28a)
+- ANDROID: DropsGarageRacha.apk. IPHONE: DropsGarageRacha.ipa (sem assinatura; quem assina é o Sideloadly com o Apple ID de quem
+  instala e vale 7 dias). Os dois ficam em github.com/drops041/dropsgarage041/releases, na etiqueta teste-celular.
+- Pra montar de novo: copie o projeto pra outra pasta e rode python3 ferramentas/celular.py PASTA_DA_COPIA (nunca na pasta do
+  PC). Depois --import e --export-release "Android". O iPhone monta sozinho num Mac do GitHub quando sobe uma etiqueta
+  iphone-* (.github/workflows/iphone.yml). O APK tem que sair sempre com a MESMA chave, senão não atualiza por cima.
+- DEDO: trabalho na mão (pintar, lixar, polir, martelinho, WAP) em scripts/toque_mao.gd: esquerda anda, direita mira, botão
+  amarelo trabalha. scripts/dedos.gd deixa o segundo dedo apertar botão enquanto o primeiro anda.
+- GRÁFICO: no celular o 3D sai em 800 linhas e estica, sem sombra de lâmpada, sol com uma sombra só até 35 m. O vigia do FPS
+  baixa um degrau se ficar abaixo de 27. ULTRA é só no PC (Dados.celular() e Dados.forward() separam os dois).
+- MÚSICA > COPIAR RELATÓRIO: copia o fps, a memória e o fim do log da vez anterior, pra colar na conversa.
+- Conferir no PC: DROPS_CELULAR=1 DROPS_TESTE=celular (dedo de mentira em todas as telas).
+
 O MAPA CARREGA AOS POUCOS E CADA COISA PESA MENOS (24/12, versão 2026-12-24f)
 - AOS POUCOS (scripts/aos_poucos.gd): posto, delegacia, viatura, carros e gente do encontro e do barracão não carregam mais na
   abertura. Entram sozinhos quando você chega perto (450 m) e saem da memória quando fica longe

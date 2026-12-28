@@ -678,7 +678,9 @@ func _atualizar_luzes() -> void:
 			_luzes[i].visible = true
 			# (19/12) poste perto da Drops: a luz da rua atravessava a parede (luz sem sombra) e fazia um "sol"
 			# no chão de dentro da oficina. Esses fazem sombra (a parede segura a luz); os outros continuam sem
-			_luzes[i].shadow_enabled = Vector3(perto[i][1]).distance_to(centro_drops) < 26.0
+			_luzes[i].shadow_enabled = Vector3(perto[i][1]).distance_to(centro_drops) < 26.0 and not Dados.celular()
+			if Dados.celular() and Vector3(perto[i][1]).distance_to(centro_drops) < 26.0:
+				_luzes[i].visible = false          # celular: sem sombra ela vazaria pra dentro da oficina
 		else:
 			_luzes[i].visible = false
 
@@ -749,7 +751,7 @@ func _criar_drops() -> void:
 		l.omni_range = lz[2]
 		l.light_color = lz[3]
 		# (19/12) PC: as luzes principais do salão e a da cabine fazem sombra (macia no ULTRA)
-		l.shadow_enabled = Dados.grafico_alto() and lz[0] in [Vector3(1.6, 3.9, 16.8), Vector3(0.5, 3.9, 25.8), Vector3(-3.4, 2.5, 18.0), Vector3(6.4, 3.9, 18.0)]
+		l.shadow_enabled = Dados.grafico_alto() and not Dados.celular() and lz[0] in [Vector3(1.6, 3.9, 16.8), Vector3(0.5, 3.9, 25.8), Vector3(-3.4, 2.5, 18.0), Vector3(6.4, 3.9, 18.0)]
 		l.shadow_blur = 1.4
 		l.light_size = 0.25 if Dados.grafico_ultra() else 0.0
 		drops.add_child(l)

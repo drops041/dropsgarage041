@@ -38,7 +38,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-24f"
+const VERSAO_JOGO := "2026-12-28a"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -130,7 +130,7 @@ var _t := 0.0
 
 ## (22/12) vigia do FPS no ULTRA: 6 segundos seguidos abaixo de 42 baixa um degrau (e guarda, pra próxima vez já abrir liso)
 func _vigiar_fps(dt: float) -> void:
-	if not grafico_ultra() or OS.has_environment("DROPS_TESTE") or DisplayServer.get_name() == "headless":
+	if not (grafico_ultra() or (celular() and grafico_alto())) or OS.has_environment("DROPS_TESTE") or DisplayServer.get_name() == "headless":
 		return
 	if get_tree().current_scene != _cena_fps:   # tela nova: espera carregar antes de medir
 		_cena_fps = get_tree().current_scene
@@ -143,7 +143,7 @@ func _vigiar_fps(dt: float) -> void:
 	if not DisplayServer.window_is_focused():
 		_fps_ruim = 0
 		return
-	_fps_ruim = _fps_ruim + 1 if Engine.get_frames_per_second() < 42.0 else 0
+	_fps_ruim = _fps_ruim + 1 if Engine.get_frames_per_second() < (27.0 if celular() else 42.0) else 0   # celular: a meta é 30
 	if _fps_ruim < 6:
 		return
 	_fps_ruim = 0
@@ -151,7 +151,7 @@ func _vigiar_fps(dt: float) -> void:
 	if nivel_ultra < 3:
 		nivel_ultra += 1
 	else:
-		graficos = "alto"
+		graficos = "leve" if celular() else "alto"
 	print("vigia do FPS: ", Engine.get_frames_per_second(), " -> ", graficos, " nível ", nivel_ultra)
 	salvar()
 	var cena := get_tree().current_scene
@@ -185,11 +185,32 @@ func _anotar_desempenho(dt: float) -> void:
 		return
 	var q := float(_an.q)
 	var c := get_viewport().get_camera_3d()
-	print("desempenho: %s %s | fps %.0f, pior quadro %.0f ms, engasgos %d | placa %.1f ms, processador %.1f ms | desenhos %d, triângulos %.2f mi, vídeo %.0f MB | %s nível %d" % [
+	var linha := "desempenho: %s %s | fps %.0f, pior quadro %.0f ms, engasgos %d | placa %.1f ms, processador %.1f ms | desenhos %d, triângulos %.2f mi, vídeo %.0f MB | %s nível %d" % [
 		nome, c.global_position.round() if c else "", q / _an.t, _an.pior * 1000.0, _an.eng, _an.gpu / q, _an.cpu / q,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6,
-		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6, graficos, nivel_ultra])
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6, graficos, nivel_ultra]
+	print(linha)
+	_an_linhas.append(linha)
+	if _an_linhas.size() > 40:
+		_an_linhas.remove_at(0)
 	_an = {"t": 0.0, "q": 0, "pior": 0.0, "eng": 0, "gpu": 0.0, "cpu": 0.0, "cena": nome}
+
+
+## (28/12) CELULAR: o que mandar pro Claude depois do teste (botão COPIAR RELATÓRIO no painel da música). Só sai do
+## aparelho se a pessoa colar em algum lugar
+var _an_linhas: Array[String] = []
+func relatorio() -> String:
+	var mem := OS.get_memory_info()
+	var t := "DROPS GARAGE RACHA %s\n%s · %s %s · %s\ntela %s · memória %.1f GB, livre %.1f GB · gráfico %s nível %d\n" % [VERSAO_JOGO, OS.get_model_name(), OS.get_name(), OS.get_version(),
+		RenderingServer.get_video_adapter_name(), DisplayServer.window_get_size(), float(mem.get("physical", 0)) / 1e9, float(mem.get("available", 0)) / 1e9, graficos, nivel_ultra]
+	t += "\n".join(_an_linhas)
+	# se da última vez fechou sozinho, o fim do log de lá mostra onde
+	var logs := Array(DirAccess.get_files_at("user://logs")).filter(func(a: String): return a != "godot.log")
+	logs.sort()
+	if not logs.is_empty():
+		var ult := FileAccess.get_file_as_string("user://logs/" + str(logs[-1]))
+		t += "\n\nVEZ ANTERIOR:\n" + ult.right(1800)
+	return t
 
 
 func _process(dt: float) -> void:
@@ -450,7 +471,28 @@ static func _por(raiz: Node3D, malha: ArrayMesh) -> void:
 
 ## celular/navegador: versão leve (sem sombra, malhas juntas, menos trânsito)
 static func leve() -> bool:
-	return OS.has_feature("web") or OS.has_feature("mobile") or OS.has_environment("DROPS_LEVE")
+	return OS.has_feature("web") or celular() or OS.has_environment("DROPS_LEVE")
+
+
+## (28/12) iPhone ou Android. DROPS_CELULAR=1 finge no PC, pra conferir os botões de dedo e o gráfico de lá
+static func celular() -> bool:
+	return OS.has_feature("mobile") or OS.has_environment("DROPS_CELULAR")
+
+
+## luz global, luz rebatida e reflexo na tela só existem no Forward+ (o do PC); no celular é o Mobile
+static func forward() -> bool:
+	return RenderingServer.get_current_rendering_method() == "forward_plus"
+
+
+## no celular não tem tecla: tira o "(E)", "(M)"... dos botões e dos avisos
+static func sem_tecla(t: String) -> String:
+	if not celular():
+		return t
+	t = t.replace("ESC pra terminar", "toque em TERMINAR").replace("(T mostra)", "(ONDE FALTA mostra)").replace("  ·  H: teclas", "").replace(" (V volta)", "").replace(" (V troca)", "")
+	t = t.replace("Aperte 1 ou 2, ou clique  ·  ESC: agora não", "Toque num dos dois")
+	t = t.replace("aperta B (ou E) pra colocar", "toca em COLOCAR").replace("aperta B", "toca em PEGAR BANCO").replace("aperta E", "toca no botão amarelo").replace("aperta G", "toca em SUBIR")
+	t = t.replace("A pé: E no botão amarelo do poste", "A pé: toca no botão amarelo perto do poste").replace(" (ou T dentro do carro)", "").replace("aperte Z pra desfazer", "toque em DESFAZ pra desfazer")
+	return RegEx.create_from_string("\\s*\\((E|F|G|T|M|B|N|V|Z|C|ESC)\\)").sub(t, "", true)
 
 
 ## gráfico caprichado (padrão a partir da v33, inclusive no celular): dá pra voltar pro leve no painel da música

@@ -50,7 +50,7 @@ static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) ->
 		return
 	var alto := Dados.grafico_alto()
 	var ultra := Dados.grafico_ultra()
-	var forward := (RenderingServer.call("get_rendering_device") if RenderingServer.has_method("get_rendering_device") else null) != null   # GI/SSR/SSIL só existem no Forward+
+	var forward := Dados.forward()   # GI/SSR/SSIL só existem no Forward+
 	# cor de câmera: AgX segura o estouro do sol e deixa a lataria com brilho mais real que o Filmic
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX if alto else Environment.TONE_MAPPER_FILMIC
 	# luz ambiente: do céu (muda com a direção) em vez de uma cor só igual em tudo
@@ -103,6 +103,9 @@ static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) ->
 			sol.directional_shadow_max_distance = 120.0
 			sol.shadow_blur = 1.2
 			sol.light_volumetric_fog_energy = 1.4
+		elif alto and Dados.celular():
+			sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL      # um desenho só da sombra, até 35 m
+			sol.directional_shadow_max_distance = 35.0
 		elif alto:
 			sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS   # (22/12) agora prédio e árvore fazem sombra
 			sol.directional_shadow_max_distance = 80.0

@@ -354,7 +354,7 @@ func _montar_tela() -> void:
 func _botao(t: String, amarelo: bool) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.text = t
+	b.text = Dados.sem_tecla(t)
 	b.custom_minimum_size = Vector2(0, 52)
 	b.add_theme_font_size_override("font_size", 19)
 	for est in ["normal", "hover", "pressed", "disabled"]:

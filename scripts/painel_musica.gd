@@ -54,6 +54,11 @@ func _init() -> void:
 	graf.pressed.connect(_graficos)
 	sala_b = _botao(col, "", 260)
 	sala_b.pressed.connect(_sala)
+	if Dados.celular():               # (28/12) no celular não dá pra abrir a pasta do log: copia e cola na conversa
+		var rel := _botao(col, "COPIAR RELATÓRIO", 260)
+		rel.pressed.connect(func():
+			DisplayServer.clipboard_set(Dados.relatorio())
+			rel.text = "COPIADO! COLA NA CONVERSA")
 	ant.pressed.connect(_anterior)
 	play.pressed.connect(_tocar)
 	prox.pressed.connect(_proxima)
@@ -82,7 +87,7 @@ func _botao(pai: Node, t: String, largura: int) -> Button:
 func _graficos() -> void:
 	# leve -> alto -> ultra -> leve
 	Dados.nivel_ultra = 0   # escolheu na mão: começa cheio de novo
-	Dados.graficos = {"leve": "alto", "alto": "ultra"}.get(Dados.graficos, "leve")
+	Dados.graficos = ({"leve": "alto"} if Dados.celular() else {"leve": "alto", "alto": "ultra"}).get(Dados.graficos, "leve")   # o ULTRA é só de PC
 	Dados.salvar()
 	atualiza()
 	var cena := get_tree().current_scene

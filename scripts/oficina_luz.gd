@@ -204,7 +204,7 @@ static func _cabine(drops: Node3D) -> void:
 		s.light_energy = 1.1
 		s.light_color = Color(0.97, 0.99, 1.0)
 		s.light_specular = 0.1        # o brilho na lataria vem do reflexo dos painéis (sonda), não de um ponto
-		s.shadow_enabled = true
+		s.shadow_enabled = not Dados.celular()     # (28/12) sombra de lâmpada pesa demais no celular
 		s.shadow_blur = 1.6
 		s.light_size = 0.35 if Dados.grafico_ultra() else 0.0
 		cab.add_child(s)
@@ -302,7 +302,7 @@ static func _marcas(drops: Node3D) -> void:
 
 
 static func _luz_global(drops: Node3D) -> void:
-	if (RenderingServer.call("get_rendering_device") if RenderingServer.has_method("get_rendering_device") else null) == null or not ResourceLoader.exists(GI_ARQ) or OS.has_environment("DROPS_SEM_GI"):
+	if not Dados.forward() or not ResourceLoader.exists(GI_ARQ) or OS.has_environment("DROPS_SEM_GI"):
 		return
 	var vg := VoxelGI.new()
 	vg.name = "LuzGlobal"
