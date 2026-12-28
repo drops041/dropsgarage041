@@ -62,7 +62,7 @@ func _ready() -> void:
 		hb.add_child(b)
 		_botoes.append(b)
 	var ajuda := Label.new()
-	ajuda.text = "WASD: andar  ·  Mouse: olhar  ·  E: usar / falar  ·  M: serviços da oficina  ·  ESC: voltar"
+	ajuda.text = "Dedo esquerdo: andar  ·  Dedo direito: olhar  ·  Botão amarelo: usar" if Dados.celular() else "WASD: andar  ·  Mouse: olhar  ·  E: usar / falar  ·  M: serviços da oficina  ·  ESC: voltar"
 	ajuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ajuda.add_theme_font_size_override("font_size", 15)
 	ajuda.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))

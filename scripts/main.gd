@@ -1632,11 +1632,15 @@ func _tempos(dt: float) -> void:
 ## (22/12) o "olho" se acostuma: dentro da oficina/barracão a imagem fecha um pouco, na rua abre (leva ~1,5 s)
 var _ceu_real := false
 func _adaptar_olho(dt: float) -> void:
-	if not _ceu_real or ambiente == null or cam == null:
+	if ambiente == null or cam == null or (not _ceu_real and (not Dados.leve() or Dados.grafico_alto())):
 		return
 	var p := cam.global_position
 	var dentro: bool = (oficina != null and oficina.dentro(p, 6.0)) or (barracao != null and barracao.dentro(p))
 	var alvo := Graficos.EXPO_DENTRO if dentro else Graficos.EXPO_RUA
+	if not _ceu_real:   # (28/12) navegador e celular no gráfico LEVE: sem sombra, o sol atravessava o telhado e estourava a cabine
+		alvo = 0.62 if dentro else 0.88
+		if sol_luz != null:
+			sol_luz.light_energy = lerpf(sol_luz.light_energy, 0.12 if dentro else 1.15, 1.0 - exp(-dt * 1.8))
 	ambiente.tonemap_exposure = lerpf(ambiente.tonemap_exposure, alvo, 1.0 - exp(-dt * 1.8))
 
 
