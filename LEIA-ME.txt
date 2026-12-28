@@ -10,10 +10,12 @@ Como abrir
 
 JOGO NO CELULAR, FORA DAS LOJAS (28/12, versão 2026-12-28a)
 - ANDROID: DropsGarageRacha.apk. IPHONE: DropsGarageRacha.ipa (sem assinatura; quem assina é o Sideloadly com o Apple ID de quem
-  instala e vale 7 dias). Os dois ficam em github.com/drops041/dropsgarage041/releases, na etiqueta teste-celular.
-- Pra montar de novo: copie o projeto pra outra pasta e rode python3 ferramentas/celular.py PASTA_DA_COPIA (nunca na pasta do
-  PC). Depois --import e --export-release "Android". O iPhone monta sozinho num Mac do GitHub quando sobe uma etiqueta
-  iphone-* (.github/workflows/iphone.yml). O APK tem que sair sempre com a MESMA chave, senão não atualiza por cima.
+  instala e vale 7 dias).
+- Pra montar de novo: copie o projeto pra outra pasta e rode ferramentas/celular.py nela (nunca na pasta do PC; o passo a passo
+  está no começo desse arquivo). O APK passa por ferramentas/celular_apk.py e cai de 1,1 GB pra uns 400 MB, com todos os carros e
+  o mapa inteiro: foto menor, modelo com menos triângulo onde não aparece (11 pra 5,6 milhões) e arquivo mais bem guardado.
+- O iPhone monta sozinho num Mac do GitHub quando sobe uma etiqueta iphone-* (.github/workflows/iphone.yml); o IPA fica na aba
+  Actions, na página da execução. O APK tem que sair sempre com a MESMA chave de assinatura, senão não atualiza por cima.
 - DEDO: trabalho na mão (pintar, lixar, polir, martelinho, WAP) em scripts/toque_mao.gd: esquerda anda, direita mira, botão
   amarelo trabalha. scripts/dedos.gd deixa o segundo dedo apertar botão enquanto o primeiro anda.
 - GRÁFICO: no celular o 3D sai em 800 linhas e estica, sem sombra de lâmpada, sol com uma sombra só até 35 m. O vigia do FPS

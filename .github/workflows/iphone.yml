@@ -1,20 +1,23 @@
 # (28/12) Monta o IPA do iPhone num Mac do GitHub (de graça, porque o projeto é público).
 # Sai SEM assinatura: quem assina é o Sideloadly, com o Apple ID de quem vai instalar.
+# O arquivo fica na página da execução (aba Actions > iPhone), em "Artifacts", por 30 dias; precisa estar logado no GitHub.
 name: iPhone
 on:
   push:
     tags: ["iphone-*"]
 permissions:
-  contents: write
+  contents: read
 jobs:
   ipa:
     runs-on: macos-latest
     timeout-minutes: 120
     env:
       VERSAO: 4.8-stable
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
       - name: Godot e modelos de exportação
         run: |
           B=https://github.com/godotengine/godot-builds/releases/download/$VERSAO
@@ -30,10 +33,13 @@ jobs:
           xcodebuild -version
       - name: Preparar pro celular e importar
         run: |
+          pip install numpy zstandard
+          pip install meshoptimizer==0.2.30a0 || echo "sem meshoptimizer: modelos ficam com o peso do PC"
           python3 ferramentas/celular.py "$PWD"
           "$GODOT" --headless --path "$PWD" --import > import1.txt 2>&1 || true
           "$GODOT" --headless --path "$PWD" --import > import2.txt 2>&1 || true
           tail -3 import1.txt import2.txt
+          python3 ferramentas/celular.py "$PWD" --apertar
       - name: Exportar o projeto do Xcode
         run: |
           mkdir -p "$RUNNER_TEMP/ios"
@@ -50,5 +56,16 @@ jobs:
           mkdir Payload && cp -R "$APP" Payload/
           zip -qry DropsGarageRacha.ipa Payload
           ls -la DropsGarageRacha.ipa
-      - name: Guardar junto do APK
-        run: gh release upload teste-celular "$RUNNER_TEMP/ios/DropsGarageRacha.ipa" --clobber --repo "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DropsGarageRacha-iPhone
+          path: ${{ runner.temp }}/ios/DropsGarageRacha.ipa
+          compression-level: 0
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: erros
+          path: |
+            ${{ runner.temp }}/ios/xcode.txt
+            import2.txt
