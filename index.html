@@ -93,8 +93,15 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
-	</head>
+	<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Drops Garage"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icone_app.png"><link rel="manifest" href="app.webmanifest">
+<style>#vire{display:none;position:fixed;inset:0;z-index:99;background:#111113;color:#fff;font:600 22px/1.4 system-ui,sans-serif;
+align-items:center;justify-content:center;text-align:center;padding:24px}#vire b{color:#ffd400}
+@media (orientation:portrait) and (pointer:coarse){#vire{display:flex}}body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}</style>
+</head>
 	<body>
+<div id="vire"><div>Vire o celular de lado<br><b>pra jogar</b></div></div>
 		<canvas id="canvas">
 			Your browser does not support the canvas tag.
 		</canvas>
@@ -110,7 +117,7 @@ body {
 		</div>
 
 		<script>
-(function(){var P={"index.wasm": 1, "index.pck": 3},S={"index.wasm": 32012415, "index.pck": 250396428},EXT='',f0=window.fetch.bind(window);
+(function(){var P={"index.wasm": 1, "index.pck": 2},S={"index.wasm": 32012415, "index.pck": 160161116},EXT='',f0=window.fetch.bind(window);
 var T=new Uint8Array(256);for(var k=0;k<64;k++)T['ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.charCodeAt(k)]=k;
 function b64(u){var n=u.length,pad=(u[n-1]==61)+(u[n-2]==61),o=new Uint8Array(n/4*3-pad),j=0;
  for(var i=0;i<n;i+=4){var x=T[u[i]]<<18|T[u[i+1]]<<12|T[u[i+2]]<<6|T[u[i+3]];o[j++]=x>>16;if(j<o.length)o[j++]=x>>8&255;if(j<o.length)o[j++]=x&255}return o}
@@ -125,7 +132,7 @@ window.fetch=function(u,o){var s=String(u&&u.url||u),m=s.match(/(index\.(wasm|pc
 </script>
 <script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"persistentPaths":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":250396428,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":160161116,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
