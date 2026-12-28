@@ -1,12 +1,12 @@
 # (28/12) Monta o IPA do iPhone num Mac do GitHub (de graça, porque o projeto é público).
 # Sai SEM assinatura: quem assina é o Sideloadly, com o Apple ID de quem vai instalar.
-# O arquivo fica na página da execução (aba Actions > iPhone), em "Artifacts", por 30 dias; precisa estar logado no GitHub.
+# Começa quando o dono publica uma versão (Releases > New release) com etiqueta iphone-1, iphone-2...; o IPA aparece nela.
 name: iPhone
 on:
   push:
     tags: ["iphone-*"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   ipa:
     runs-on: macos-latest
@@ -56,6 +56,11 @@ jobs:
           mkdir Payload && cp -R "$APP" Payload/
           zip -qry DropsGarageRacha.ipa Payload
           ls -la DropsGarageRacha.ipa
+      - name: Pôr o IPA na versão publicada
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/ios/DropsGarageRacha.ipa" --clobber --repo "$GITHUB_REPOSITORY"
       - uses: actions/upload-artifact@v4
         with:
           name: DropsGarageRacha-iPhone
