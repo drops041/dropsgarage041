@@ -1,4 +1,4 @@
-# (28/12) Monta o IPA do iPhone num Mac do GitHub (de graça, porque o projeto é público).
+# (28/12) Monta o IPA do iPhone de graça no GitHub (o projeto é público): um Linux prepara o jogo e um Mac compila.
 # Sai SEM assinatura: quem assina é o Sideloadly, com o Apple ID de quem vai instalar.
 # Começa quando o dono publica uma versão (Releases > New release) com etiqueta iphone-1, iphone-2...; o IPA aparece nela.
 name: iPhone
@@ -7,55 +7,39 @@ on:
     tags: ["iphone-*"]
 permissions:
   contents: write
+env:
+  VERSAO: 4.8-stable
 jobs:
-  ipa:
-    runs-on: macos-latest
-    timeout-minutes: 120
-    env:
-      VERSAO: 4.8-stable
+  preparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Godot e modelos de exportação
-        run: |
-          B=https://github.com/godotengine/godot-builds/releases/download/$VERSAO
-          mkdir -p "$RUNNER_TEMP/g" && cd "$RUNNER_TEMP/g"
-          curl -sSL -o godot.zip $B/Godot_v${VERSAO}_macos.universal.zip
-          unzip -q godot.zip
-          curl -sSL -o t.tpz $B/Godot_v${VERSAO}_export_templates.tpz
-          D="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
-          mkdir -p "$D"
-          unzip -qoj t.tpz templates/ios.zip templates/version.txt -d "$D"
-          rm t.tpz godot.zip
-          echo "GODOT=$RUNNER_TEMP/g/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
-          xcodebuild -version
-      - name: Preparar pro celular e importar
-        run: |
-          pip install numpy zstandard
-          pip install meshoptimizer==0.2.30a0 || echo "sem meshoptimizer: modelos ficam com o peso do PC"
-          python3 ferramentas/celular.py "$PWD"
-          "$GODOT" --headless --path "$PWD" --import > import1.txt 2>&1 || true
-          "$GODOT" --headless --path "$PWD" --import > import2.txt 2>&1 || true
-          tail -3 import1.txt import2.txt
-          python3 ferramentas/celular.py "$PWD" --apertar
-      - name: Exportar o projeto do Xcode
-        run: |
-          mkdir -p "$RUNNER_TEMP/ios"
-          "$GODOT" --headless --path "$PWD" --export-release "iPhone" "$RUNNER_TEMP/ios/DropsGarageRacha.ipa" 2>&1 | tail -40
-          ls -la "$RUNNER_TEMP/ios"
+      - name: Preparar e exportar
+        run: bash ferramentas/iphone_preparar.sh "$RUNNER_TEMP/saida"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: projeto-xcode
+          path: ${{ runner.temp }}/saida/xcode.tar
+          compression-level: 1
+          retention-days: 3
+  ipa:
+    needs: preparar
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ferramentas
+      - uses: actions/download-artifact@v4
+        with:
+          name: projeto-xcode
+          path: ${{ runner.temp }}/ios
       - name: Compilar sem assinar
-        run: |
-          cd "$RUNNER_TEMP/ios"
-          xcodebuild -project DropsGarageRacha.xcodeproj -scheme DropsGarageRacha -configuration Release -sdk iphoneos \
-            -destination "generic/platform=iOS" SYMROOT="$PWD/saida" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build > xcode.txt 2>&1 || { grep -n "error" xcode.txt | head -30; tail -40 xcode.txt; exit 1; }
-          APP=$(find saida -maxdepth 3 -name "*.app" -type d | head -1)
-          du -sh "$APP"; ls "$APP" | head -30
-          mkdir Payload && cp -R "$APP" Payload/
-          zip -qry DropsGarageRacha.ipa Payload
-          ls -la DropsGarageRacha.ipa
+        run: bash ferramentas/iphone_compilar.sh "$RUNNER_TEMP/ios"
       - name: Pôr o IPA na versão publicada
         continue-on-error: true
         env:
@@ -67,10 +51,3 @@ jobs:
           path: ${{ runner.temp }}/ios/DropsGarageRacha.ipa
           compression-level: 0
           retention-days: 30
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: erros
-          path: |
-            ${{ runner.temp }}/ios/xcode.txt
-            import2.txt

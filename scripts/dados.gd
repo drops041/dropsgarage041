@@ -476,7 +476,7 @@ static func leve() -> bool:
 
 ## (28/12) iPhone ou Android. DROPS_CELULAR=1 finge no PC, pra conferir os botões de dedo e o gráfico de lá
 static func celular() -> bool:
-	return OS.has_feature("mobile") or OS.has_environment("DROPS_CELULAR")
+	return OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android") or OS.has_environment("DROPS_CELULAR")
 
 
 ## luz global, luz rebatida e reflexo na tela só existem no Forward+ (o do PC); no celular é o Mobile

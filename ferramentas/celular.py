@@ -94,7 +94,7 @@ def preparar(raiz):
     print(n, "fotos menores,", k, "modelos sem malha de sombra repetida")
     try:
         import celular_modelos
-    except ImportError as e:                                 # sem a biblioteca o jogo sai igual, só mais pesado
+    except Exception as e:                                 # sem a biblioteca o jogo sai igual, só mais pesado
         print("AVISO: modelos ficaram com o peso do PC:", e)
         return
     celular_modelos.main(raiz)

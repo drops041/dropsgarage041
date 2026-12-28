@@ -50,6 +50,20 @@ EXCLUIR_BASE = [
 ]
 GITHUB = "--github" in sys.argv   # site do GitHub Pages: pedaços binários (sem base64) e os 3 carros já no pacote
 
+# (28/12) página pra abrir no celular: fotos no formato de lá. Rodar numa cópia preparada com ferramentas/celular.py
+CELULAR = "--celular" in sys.argv
+# vira ícone na tela inicial do iPhone/Android (abre sem a barra do navegador) e avisa pra virar o celular de lado
+APP = """<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Drops Garage"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icone_app.png"><link rel="manifest" href="app.webmanifest">
+<style>#vire{display:none;position:fixed;inset:0;z-index:99;background:#111113;color:#fff;font:600 22px/1.4 system-ui,sans-serif;
+align-items:center;justify-content:center;text-align:center;padding:24px}#vire b{color:#ffd400}
+@media (orientation:portrait) and (pointer:coarse){#vire{display:flex}}body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}</style>
+"""
+VIRE = '<div id="vire"><div>Vire o celular de lado<br><b>pra jogar</b></div></div>'
+MANIFESTO = {"name": "Drops Garage Racha", "short_name": "Drops Garage", "start_url": "./index.html", "display": "fullscreen", "orientation": "landscape",
+             "background_color": "#111113", "theme_color": "#111113", "icons": [{"src": "icone_app.png", "sizes": "1024x1024", "type": "image/png"}]}
+
 OPCOES_WEB = """
 [preset.%d.options]
 
@@ -57,8 +71,8 @@ custom_template/debug=""
 custom_template/release=""
 variant/extensions_support=false
 variant/thread_support=false
-vram_texture_compression/for_desktop=true
-vram_texture_compression/for_mobile=false
+vram_texture_compression/for_desktop=%s
+vram_texture_compression/for_mobile=%s
 html/export_icon=true
 html/custom_html_shell=""
 html/head_include=""
@@ -73,7 +87,7 @@ def preset(n, nome, filtro, extra):
     return ("[preset.%d]\n\nname=\"%s\"\nplatform=\"Web\"\nrunnable=%s\nadvanced_options=false\ndedicated_server=false\n"
             "custom_features=\"demo,oficina\"\n%s\nexport_path=\"\"\npatches=PackedStringArray()\nencryption_include_filters=\"\"\n"
             "encryption_exclude_filters=\"\"\nseed=0\nencrypt_pck=false\nencrypt_directory=false\nscript_export_mode=2\n"
-            % (n, nome, "true" if n == 0 else "false", filtro)) + extra + (OPCOES_WEB % n)
+            % (n, nome, "true" if n == 0 else "false", filtro)) + extra + (OPCOES_WEB % (n, "false" if CELULAR else "true", "true" if CELULAR else "false"))
 
 
 def cortar(arq, destino_dir, nome):
@@ -124,6 +138,7 @@ def main():
     ap.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
     ap.add_argument("--carros", default="")
     ap.add_argument("--so-base", action="store_true", help="refaz só a página/base (mantém a pasta carros/)")
+    ap.add_argument("--celular", action="store_true", help="fotos no formato do celular (rodar na cópia do celular.py)")
     ap.add_argument("--github", action="store_true", help="site do GitHub Pages (pedaços binários, carros no pacote)")
     a = ap.parse_args()
     saida = os.path.abspath(a.saida)
@@ -197,7 +212,15 @@ def main():
     html = open(os.path.join(tmp, "index.html"), encoding="utf8").read()
     html = html.replace('GODOT_CONFIG = {"args":[],', 'GODOT_CONFIG = {"args":[],"persistentPaths":[],', 1)
     html = html.replace("<script src=\"index.js\"></script>", (JUNTAR % (json.dumps(partes), json.dumps(tam), "''" if GITHUB else "'.txt'")) + "\n<script src=\"index.js\"></script>")
-    if "persistentPaths\":[]" not in html or "window.fetch=function" not in html:
+    html = html.replace("</head>", APP + "</head>", 1).replace("<body>", "<body>\n" + VIRE, 1)
+    if GITHUB:                       # endereço próprio: aqui o jogo pode guardar o progresso no aparelho
+        html = html.replace('"persistentPaths":[],', "", 1)
+        open(os.path.join(saida, ".nojekyll"), "w").close()
+    shutil.copy(os.path.join(RAIZ, "imagens", "app", "icone_1024.png"), os.path.join(saida, "icone_app.png"))
+    json.dump(MANIFESTO, open(os.path.join(saida, "app.webmanifest"), "w"))
+    if "id=\"vire\"" not in html or "window.fetch=function" not in html:
+        print("  !! atenção: não achei onde mexer no index.html (vire/index.js)")
+    if not GITHUB and "persistentPaths\":[]" not in html or "window.fetch=function" not in html:
         print("  !! atenção: não achei onde mexer no index.html (persistentPaths/index.js)")
     open(os.path.join(saida, "index.html"), "w", encoding="utf8").write(html)
     shutil.rmtree(tmp)
