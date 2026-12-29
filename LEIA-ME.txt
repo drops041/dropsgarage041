@@ -9,6 +9,14 @@ Como abrir
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
 DEZ CARROS E ONZE RODAS NOVAS (29/12, versão 2026-12-29d)
+- DONO DIRIGINDO, ENTRANDO E SAINDO (29/12): scripts/motorista.gd. O boneco do carro é a mesma Pessoa de quando está a pé. Banco e
+  volante de cada carro: "motorista" no carros.json (v = meio do volante, g = inclinação, r = raio, b = canto do encosto com o
+  assento, no espaço do corpo). Carro novo: medir com testes/fotos_motorista.tscn (carro cortado) e conferir com DROPS_MOTORISTA=1.
+  Mãos e pés: scripts/membros_ik.gd. F de novo no meio da animação termina na hora. Lado do motorista bloqueado: sai pelo passageiro.
+  Carro de chapa única (Gol, Hilux, Fusca, XR... 14 deles) não abre porta: a câmera filma de trás. Testes: DROPS_TESTE=porta e testes/fotos_porta.tscn.
+- CARRO PARADO NA LADEIRA: main.gd _freio_de_mao() segura o carro no lugar com o dono a pé, no mapa ou na foto. Teste: DROPS_TESTE=ladeira.
+- TRAVAVA AO IR A PÉ: nunca ligar no meio do jogo coisa que muda o shader de tudo (subsurface scattering, TAA, MSAA diferente): a placa
+  refaz mais de mil shaders de uma vez. Por isso a borda lisa é sempre a mesma (Graficos.borda).
 - CARROS: Escolta XR, Tubarão, Escadinha, Cachacinha, B,emi 36, Cívico, G4, Viagem, Cadete e Canecão 6 (Sketchfab, CC BY; créditos no
   LICENCAS.txt). Receita de cada um em ferramentas/carros_novos_2912.py (emblemas fora, portas/capô/porta-malas separados, forro, assoalho,
   lentes, grelhas). Ordem importa: f147 antes do uno, civic98 antes do e36, voyage antes do xr3 (um empresta o interior pro outro).

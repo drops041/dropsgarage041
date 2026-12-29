@@ -99,6 +99,7 @@ var foto_aviso: Label
 var role: Node
 var policia: Policia
 var pessoa: Pessoa
+var motorista: Motorista       # (29/12) o dono sentado dirigindo e a animação de entrar e sair
 var oficina: Oficina
 var historia: Historia
 var concessionaria: Concessionaria   # Drafael Motors (loja com um de cada carro)
@@ -1181,6 +1182,10 @@ func _criar_carro(pos: Vector3, giro: float) -> void:
 		ronco.position = Vector3(0, 0.35, float(dados["axR"]) - 0.7)   # quem ronca é o escape, atrás
 	cam_pos = carro.global_position - carro.global_basis.z * 7.0 + Vector3.UP * 2.5
 	_ar_texto()
+	if motorista == null:
+		motorista = Motorista.new(self)
+		add_child(motorista)
+	motorista.carro_novo()
 
 
 # ---------------------------------------------------------------- física / direção
@@ -1769,10 +1774,12 @@ func _process(dt: float) -> void:
 			get_tree().quit()
 	if carro == null:
 		return
-	if Input.is_action_just_pressed("trocar_carro") and not (oficina and (oficina.dina.ativo or oficina.elev.ativo or oficina.elev.andando)) and not (oficina and oficina.mao and oficina.mao.ativo) and not Carregando.ativo():
+	if Input.is_action_just_pressed("trocar_carro") and not (motorista and motorista.ocupado()) and not (oficina and (oficina.dina.ativo or oficina.elev.ativo or oficina.elev.andando)) and not (oficina and oficina.mao and oficina.mao.ativo) and not Carregando.ativo():
 		Carregando.durante(_proximo_carro, "Trazendo o carro")
 		return
 	_interpolar_carro()
+	if motorista:
+		motorista.quadro(dt)
 	if usar_cam_teste:
 		cam.global_transform = cam_teste
 		return
@@ -1803,6 +1810,8 @@ func _process(dt: float) -> void:
 		_camera_foto()
 		return
 	if pe:
+		if motorista and motorista.camera(dt):
+			return
 		if oficina and oficina.camera(dt):
 			return
 		var quer_1p: bool = primeira_pessoa and pessoa != null
@@ -1920,9 +1929,13 @@ func teletransportar(pos: Vector3, giro: float, ao_chao := true) -> void:
 
 
 func entrar_carro_ja() -> void:
+	if motorista and motorista.ocupado():
+		motorista.pular()
+	if not pe:
+		return
 	if pessoa:
 		pessoa.global_position = carro.global_position
-	entrar_carro()
+	entrar_carro(true)
 
 
 # ---------------------------------------------------------------- modo foto
@@ -2057,7 +2070,8 @@ func tirar_foto() -> void:
 
 
 # ---------------------------------------------------------------- a pé
-func descer() -> void:
+## 'ja' = sem animação (testes e teleporte)
+func descer(ja := _teste and not animar_porta) -> void:
 	if pe or carro == null:
 		return
 	if carro.linear_velocity.length() > 1.5:
@@ -2066,31 +2080,30 @@ func descer() -> void:
 	pe = true
 	Input.action_release("acelerar")
 	_desligar_motor()
-	if pessoa == null:
-		pessoa = Pessoa.new()
-		add_child(pessoa)
-	pessoa.visible = true
-	pessoa.process_mode = Node.PROCESS_MODE_INHERIT
+	if not ja and motorista.sair(_desceu):
+		_modo_hud()
+		return
+	motorista.levantar_ja()
 	# desce do lado que tem espaço (dentro da oficina um lado é parede); sem espaço nos lados, desce atrás do carro
 	var meio := carro.global_position + Vector3.UP * 0.9
 	var ok := false
 	# (24/12) na plataforma do elevador, com guarda-corpo dos lados: tenta mais colado no carro, e por último na frente
 	var meia_l := float(dados["W"]) / 2.0
-	for op in [[-carro.global_basis.x, meia_l + 0.8], [carro.global_basis.x, meia_l + 0.8], [-carro.global_basis.z, 3.2],
-			[-carro.global_basis.x, meia_l + 0.38], [carro.global_basis.x, meia_l + 0.38], [carro.global_basis.z, 3.4]]:
+	for op in [[carro.global_basis.x, meia_l + 0.8], [-carro.global_basis.x, meia_l + 0.8], [-carro.global_basis.z, 3.2],
+			[carro.global_basis.x, meia_l + 0.38], [-carro.global_basis.x, meia_l + 0.38], [carro.global_basis.z, 3.4]]:
 		var dir: Vector3 = op[0]
 		var dist: float = op[1]
 		var alvo := meio + dir * dist
 		var q := PhysicsRayQueryParameters3D.create(meio, alvo + dir * (0.4 if dist > meia_l + 0.5 else 0.28))
-		q.exclude = [carro.get_rid()]
+		q.exclude = [carro.get_rid(), pessoa.get_rid()]
 		if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 			pessoa.global_position = alvo - Vector3.UP * 0.6
 			ok = true
 			break
 	if not ok:
-		pessoa.global_position = carro.global_position - carro.global_basis.x * (float(dados["W"]) / 2.0 + 0.8) + Vector3.UP * 0.3
+		pessoa.global_position = carro.global_position + carro.global_basis.x * (float(dados["W"]) / 2.0 + 0.8) + Vector3.UP * 0.3
 	pessoa.velocity = Vector3.ZERO
-	ape_yaw = atan2(-carro.global_basis.z.x, -carro.global_basis.z.z) + PI
+	ape_yaw = atan2(-carro.global_basis.z.x, -carro.global_basis.z.z)
 	if visual.partes.has("portas"):
 		visual.abrir("portas")
 		get_tree().create_timer(1.1).timeout.connect(func(): if visual and visual.aberto("portas"): visual.abrir("portas"))
@@ -2098,33 +2111,60 @@ func descer() -> void:
 	_montar_partes_ui()
 
 
-func entrar_carro() -> void:
+var animar_porta := false      # (teste) DROPS_TESTE=porta mostra a animação; os outros testes descem e entram na hora
+
+## acabou de sair do carro: a câmera continua de onde estava filmando
+func _desceu() -> void:
+	var c := cam.global_position - pessoa.global_position
+	if Vector2(c.x, c.z).length() > 0.3:
+		ape_yaw = atan2(c.x, c.z)
+	_modo_hud()
+	_montar_partes_ui()
+
+
+func entrar_carro(ja := _teste and not animar_porta) -> void:
 	if not pe:
 		return
+	if motorista.ocupado():
+		motorista.pular()
+		if not ja or not pe:
+			return
 	if oficina and not oficina.pode_entrar_no_carro():
 		return
 	if oficina and oficina.pintando:
 		oficina.fechar_pintura()
 	if oficina and oficina.mao and oficina.mao.ativo:
 		oficina.mao.fechar()
+	var trocou := false
 	if historia and historia.perto_do_parado():   # (23/12) o seu carro parado: passa a usar ele
 		if oficina and oficina.carro_alto:
 			toast("DESCE O ELEVADOR ANTES DE TROCAR DE CARRO")
 			return
 		historia.trocar_pro_parado()
-		pessoa.global_position = carro.global_position
-	if pessoa.global_position.distance_to(carro.global_position) > 4.0:
+		trocou = true
+	if not trocou and pessoa.global_position.distance_to(carro.global_position) > 4.0:
 		toast("CHEGA PERTO DO CARRO")
 		return
 	if oficina and oficina.desm:
 		oficina.desm.guardar_ja()   # peça na mão vai pro cavalete
+	pessoa.dancar(false)
+	if _em_1p:                      # em primeira pessoa o corpo estava escondido
+		_em_1p = false
+		pessoa.olhar_fixo = false
+		pessoa.corpo_visivel(true)
+	if not ja and motorista.entrar(_entrou):
+		_modo_hud()
+		return
+	motorista.sentar()
+	cam_pos = carro.global_position - carro.global_basis.z * 7.0 + Vector3.UP * 2.5
+	_entrou()
+
+
+## sentou e fechou a porta: liga o motor e devolve o volante
+func _entrou() -> void:
 	pe = false
 	_ligar_motor()
-	pessoa.dancar(false)
-	pessoa.visible = false
-	pessoa.process_mode = Node.PROCESS_MODE_DISABLED
 	visual.fechar_tudo()
-	cam_pos = carro.global_position - carro.global_basis.z * 7.0 + Vector3.UP * 2.5
 	cam_yaw = 0.0
 	_modo_hud()
 
@@ -2253,7 +2293,10 @@ func _a_pe(_dt: float) -> void:
 	var direita := Vector3(-frente.z, 0, frente.x)
 	pessoa.olha = true                              # (23/12) a cabeça acompanha a câmera
 	pessoa.olha_yaw = atan2(frente.x, frente.z)
-	if not pessoa.ocupado():   # trabalhando na oficina: o boneco anda sozinho até a peça
+	if motorista and motorista.ocupado():      # entrando ou saindo do carro: mexeu no direcional na hora de fechar a porta, já anda
+		if v.length() > 0.3 and motorista.fase == "afasta" and motorista.t > 0.35:
+			motorista.pular()
+	elif not pessoa.ocupado():   # trabalhando na oficina: o boneco anda sozinho até a peça
 		pessoa.desejo = frente * -v.y + direita * v.x
 		pessoa.correndo = stick_v.length() > 0.92 or Input.is_physical_key_pressed(KEY_SHIFT)
 	var perto := pessoa.global_position.distance_to(carro.global_position) < 4.0
@@ -2263,6 +2306,7 @@ func _a_pe(_dt: float) -> void:
 	# (23/12) tela limpa: ENTRAR NO CARRO e ABRIR PORTAS só perto do carro e de mão vazia
 	var maos: bool = oficina != null and oficina.posto != null and (oficina.posto.na_mao != "" or oficina.banco.na_mao or oficina.mao.ativo)
 	maos = maos or (oficina != null and (oficina.pintando or oficina.rapido.ativo or oficina.rapido.aberto()))   # menu, escolha ou ceninha: tela limpa
+	maos = maos or (motorista != null and motorista.ocupado())
 	(botoes["entrar"] as Button).visible = (perto or no_meu) and not maos
 	partes_box.visible = perto and not maos and not visual.partes.is_empty() and not (oficina and oficina.barra_aberta)
 	(botoes["dancar"] as Button).button_pressed = pessoa.dancando
@@ -4973,7 +5017,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

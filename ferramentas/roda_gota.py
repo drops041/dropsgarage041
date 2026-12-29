@@ -5,6 +5,7 @@ a gota e o nome DROPS em relevo.
 Formato das rodas do jogo: eixo X, face de fora em +X, largura 1, raio 1, materiais RIM/LIP/BARREL/BOLT.
 uso: roda_gota.py saida.glb"""
 import json
+import os
 import struct
 import sys
 
@@ -216,8 +217,12 @@ def main():
 
     emblema(cupula)
 
+    grava(sys.argv[1])
+
+
+def grava(saida):
     # grava o .glb
-    bufs, j = b"", {"asset": {"version": "2.0", "generator": "roda_gota.py", "copyright": "Drops Garage - roda original"}, "scene": 0, "scenes": [{"nodes": [0]}],
+    bufs, j = b"", {"asset": {"version": "2.0", "generator": os.path.basename(sys.argv[0]), "copyright": "Drops Garage - roda original"}, "scene": 0, "scenes": [{"nodes": [0]}],
                     "nodes": [{"name": "roda", "mesh": 0}], "meshes": [{"name": "roda", "primitives": []}], "accessors": [], "bufferViews": [], "materials": []}
     COR = {"RIM": ([0.62, 0.63, 0.65, 1], 0.6, 0.32), "LIP": ([0.86, 0.87, 0.89, 1], 1.0, 0.08), "BARREL": ([0.45, 0.46, 0.48, 1], 0.7, 0.4), "BOLT": ([0.8, 0.8, 0.82, 1], 1.0, 0.2)}
     tot = 0
@@ -243,7 +248,7 @@ def main():
     j["buffers"] = [{"byteLength": len(bufs)}]
     js = json.dumps(j, separators=(",", ":")).encode()
     js += b" " * (-len(js) % 4)
-    with open(sys.argv[1], "wb") as f:
+    with open(saida, "wb") as f:
         f.write(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js) + 8 + len(bufs)) + struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(bufs), b"BIN\0") + bufs)
     print("total", tot)
 

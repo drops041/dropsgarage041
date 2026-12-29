@@ -969,8 +969,10 @@ func _tocar(qual: String) -> void:
 ## 'progresso' recebe 0..1 enquanto trabalha; 'ao_fim' roda no final. Enquanto isso o controle fica travado.
 var _trab := {}
 
+var travado := false          # (29/12) entrando/saindo do carro ou dirigindo: quem manda no boneco é o Motorista
+
 func ocupado() -> bool:
-	return not _trab.is_empty()
+	return travado or not _trab.is_empty()
 
 
 func trabalhar(ponto: Vector3, olhar: Vector3, animacao: String, dur: float, ao_fim: Callable = Callable(), progresso: Callable = Callable(), ferramenta := "", cor := Color.WHITE) -> void:
