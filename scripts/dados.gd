@@ -121,6 +121,7 @@ var dicas := {}                  # (v37) dicas da oficina já mostradas (elevado
 var sala_garagem := "nova"   # (v41) "nova": oficina com textura (pneus, bancada vermelha); "antiga": a sala escura de antes
 var graficos := "alto"          # (v33) "alto": resolução cheia, antiserrilhado, sombra dos carros; "leve": o modo antigo do celular
 var nivel_ultra := 0         # (22/12) o vigia do FPS sobe isso até o jogo rodar liso: 0 cheio, 1/2 imagem menor, 3 sem luz global
+var nivel_depois := -1       # (29/12) nível mais alto que cabe, mas que só entra quando a cidade carregar
 var _fps_ruim := 0
 var _cena_fps: Node
 var _t_fps := -12.0          # espera a cena carregar antes de medir
@@ -137,6 +138,14 @@ var graf_auto := true        # false = a pessoa escolheu o ALTO na mão: o vigia
 var _teto_vigia := -1        # menor nível que já se mostrou pesado (não sobe mais até ele)
 var _folga := 0
 var _ms_vigia := [0.0, 0.0, 0]
+## a cidade vai carregar: hora de usar o nível que estava anotado
+func usar_nivel_anotado() -> void:
+	if nivel_depois >= 0:
+		graficos = "ultra"
+		nivel_ultra = nivel_depois
+		nivel_depois = -1
+
+
 func _vigiar_fps(dt: float) -> void:
 	var pc_auto := not celular() and graficos == "alto" and graf_auto and forward() and Graficos.placa_forte()
 	if not (grafico_ultra() or pc_auto or (celular() and grafico_alto())) or OS.has_environment("DROPS_TESTE") or DisplayServer.get_name() == "headless":
@@ -168,6 +177,14 @@ func _vigiar_fps(dt: float) -> void:
 	if _folga >= 15 and agora > 0 and agora - 1 > _teto_vigia and _cena_fps and _cena_fps.scene_file_path.ends_with("main.tscn"):
 		_folga = 0
 		_t_fps = -8.0
+		if agora >= 3:
+			# (29/12) subir do 3 pro 2 liga a luz global, e a placa refaz o efeito de tudo que está na cena (1.258 de uma vez no PC
+			# do dono, andando na rua). Então fica anotado, e só vale na próxima vez que a cidade carregar
+			if nivel_depois != agora - 1:
+				nivel_depois = agora - 1
+				print("vigia do FPS: sobrando placa (%.1f ms, %d fps) -> ultra nível %d quando a cidade carregar de novo" % [placa, fps, nivel_depois])
+				salvar()
+			return
 		graficos = "ultra"
 		nivel_ultra = agora - 1
 		print("vigia do FPS: sobrando placa (%.1f ms, %d fps) -> ultra nível %d" % [placa, fps, nivel_ultra])
@@ -181,6 +198,7 @@ func _vigiar_fps(dt: float) -> void:
 	_fps_ruim = 0
 	_t_fps = -6.0
 	_teto_vigia = maxi(_teto_vigia, agora)
+	nivel_depois = -1
 	if nivel_ultra < 3:
 		nivel_ultra += 1
 	else:
@@ -630,7 +648,7 @@ func salvar() -> void:
 	var lv := _livre if modo == "historia" else {"idx": idx, "configs": configs, "dinheiro": dinheiro}
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "v50": true, "v51": true, "graf_auto": graf_auto, "nivel_ultra": nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
+		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "v50": true, "v51": true, "graf_auto": graf_auto, "nivel_ultra": nivel_depois if nivel_depois >= 0 else nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": "ultra" if nivel_depois >= 0 else graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
 	if modo == "historia":
 		var h := FileAccess.open(ARQUIVO_HISTORIA, FileAccess.WRITE)
 		if h:

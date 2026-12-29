@@ -90,6 +90,7 @@ func _graficos() -> void:
 	Dados.graficos = ({"leve": "alto"} if Dados.celular() else {"leve": "alto", "alto": "ultra"}).get(Dados.graficos, "leve")   # o ULTRA é só de PC
 	Dados.graf_auto = Dados.graficos == "ultra"      # escolheu o ALTO de propósito: o vigia não troca sozinho
 	Dados._teto_vigia = -1
+	Dados.nivel_depois = -1
 	Dados.salvar()
 	atualiza()
 	var cena := get_tree().current_scene

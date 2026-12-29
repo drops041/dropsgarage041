@@ -135,6 +135,7 @@ var _f := 0
 
 
 func _ready() -> void:
+	Dados.usar_nivel_anotado()
 	var _t_ini := Time.get_ticks_msec()
 	CarroVisual.detalhe_total = false
 	var so := Dados.so_oficina()   # (19/12) pré-teste: só a oficina, sem a cidade
