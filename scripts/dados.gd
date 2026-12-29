@@ -34,11 +34,13 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 	["hre522", "H-Raio 522"], ["tusk", "Presa"], ["dj76", "DJ 76"], ["sv67", "Savoia 67"],
 	["nc4", "Savoia NC4"], ["weds", "Kranz Bazar"], ["r557", "Rim 557"],
 	["jerez", "Jerez"], ["jettagli", "Jeta GLX"], ["tiguan", "Despacito R"], ["id4", "Volt Aero"],
-	["raptor", "Raptora Beadlock"], ["aco15", "Calota de Fábrica"], ["antera", "Antares 109"], ["vsxv", "Trampo VS"]]
+	["raptor", "Raptora Beadlock"], ["aco15", "Calota de Fábrica"], ["antera", "Antares 109"], ["vsxv", "Trampo VS"],
+	["gota", "Gota Drops"], ["pingo", "Pingo D'Água"], ["turbina", "Turbina Drops"], ["concava", "Côncava A"], ["campo", "Campo Longo"],
+	["tranca16", "Trança 16"], ["trancalm", "Trança LM"], ["rei", "Rei dos Raios"], ["vulcao", "Vulcão 37"], ["samurai", "Samurai M7"], ["mestre", "Mestre S1"]]
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-29c"
+const VERSAO_JOGO := "2026-12-29d"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre

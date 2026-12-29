@@ -78,7 +78,7 @@ def mover(g, prims, sufixo, criterio):
             novo = {"POSITION": add_acc(g, p["pw"][usados], "VEC3")}
             Wm = p["W"][:3, :3]
             if "NORMAL" in at:
-                Nn = g.accessor(at["NORMAL"]).astype(np.float64)[usados] @ np.linalg.inv(Wm).T
+                Nn = g.accessor(at["NORMAL"]).astype(np.float64)[usados] @ np.linalg.inv(Wm)
                 Nn /= np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-12
                 novo["NORMAL"] = add_acc(g, Nn, "VEC3")
             if "TEXCOORD_0" in at and j["accessors"][at["TEXCOORD_0"]].get("componentType") == 5126:

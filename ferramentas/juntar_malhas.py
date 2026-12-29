@@ -87,7 +87,7 @@ def main():
             W = p["W"]
             pos = p["pw"]
             if "NORMAL" in at:
-                n = g.accessor(at["NORMAL"]) @ np.linalg.inv(W[:3, :3]).T
+                n = g.accessor(at["NORMAL"]) @ np.linalg.inv(W[:3, :3])
                 n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
             else:
                 n = None

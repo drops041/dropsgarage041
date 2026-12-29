@@ -315,6 +315,8 @@ func caixa_lataria() -> AABB:
 ## bagageiro, e a câmera do interior saía por cima do teto
 var _teto := {}
 func teto_em(z: float) -> float:
+	if d.has("teto"):          # teto de vinil (não é lataria pintada): a altura vem medida no carros.json
+		return float(d["teto"])
 	var ch := snappedf(z, 0.05)
 	if _teto.has(ch):
 		return _teto[ch]

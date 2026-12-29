@@ -47,7 +47,8 @@ CHAVES = [
     ("ARO", ["rim", "wheel", "aro", "llanta", "felge"]),
     ("INTERIOR", ["interior", "seat", "banco", "dash", "painel", "carpet", "couro", "leather", "steering", "volante"]),
 ]
-TAGS = {"PAINT", "GLASS", "LENS", "TAIL", "TAILGLASS", "CROMO", "PNEU", "ARO", "INTERIOR"}
+TAGS = {"PAINT", "GLASS", "LENS", "TAIL", "TAILGLASS", "CROMO", "PNEU", "ARO", "INTERIOR",
+        "MASCARA", "REFLETOR", "LENTE", "PISCA", "RE"}   # (29/12) os do farol/lanterna já separados ficam como estão
 
 
 NAO_RODA = ("wheelhouse", "wheel_house", "wheelarch", "wheel_arch", "brake", "rotor", "caliper", "steer", "volante", "freio", "pinça")

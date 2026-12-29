@@ -40,6 +40,18 @@ Também não entraram: Civic Type R, Audi S5 e RS3 (Ddiaz Design, CC BY-NC-SA); 
   da PM-SP em 70 materiais; dá pra aproveitar a Duster depois tirando os adesivos).
 Não entraram: New Beetle e Cruze (Ddiaz Design, CC BY-NC-SA = proíbe venda), Astra H (modelo com
   linhas de arame grudadas), Equinox (arquivo com peças em escalas diferentes e sem textura).
+CARROS NOVOS DE 29/12/2026 — todos do Sketchfab, licença CC BY 4.0 (creativecommons.org/licenses/by/4.0), OK (crédito).
+  Mudanças feitas aqui: escala, materiais, emblemas e letreiros tirados, portas/capô/tampa separados, forros, assoalho e lentes.
+Escolta XR (xr3)          Ezo (EzoYEAHH) / CC BY 4.0 / sketchfab.com/3d-models/69eb711566834234b5dfbde3c6d4ee0a — interior do Viagem
+Tubarão (chevette)        Laerte.Hubaleque / CC BY 4.0 / sketchfab.com/3d-models/2322139894c545b6838000f08d853662
+Escadinha (uno)           B.M.A / CC BY 4.0 / sketchfab.com/3d-models/cf685e42e7b54f348f6d5c145f1175dc — interior do Cachacinha
+Cachacinha (f147)         lael.eugenio / CC BY 4.0 / sketchfab.com/3d-models/6c643d284d144dcb8db46ab11285ec0b
+B,emi 36 (e36)            Martin Trafas (TinoD2) / CC BY 4.0 / sketchfab.com/3d-models/762b90efd3dc413cb61c3e3c8097b8ac — interior do Cívico
+Cívico (civic98)          tiedtke, em cima do modelo de Louweee___ / CC BY 4.0 / sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a
+G4 (golg4)                Nickzin.X7 (Tr.Nicolas) / CC BY 4.0 / sketchfab.com/3d-models/cc47a6a1c2da485bba7c061ab0d5a5c7
+Viagem (voyage)           lael.eugenio / CC BY 4.0 / sketchfab.com/3d-models/d5527fb1aff24ba0bc785370ffb14fba
+Cadete (kadett)           denermahlke / CC BY 4.0 / sketchfab.com/3d-models/e551d92e5dd146cbb9a89a1237e88763
+Canecão 6 (opala)         ClrModels (Chamicall fire) / CC BY 4.0 / sketchfab.com/3d-models/94c57c65e64546f2ae5fd179e8580c11
 Lexo NX (lexusnx)         Ddiaz Design / CC BY-NC-SA 4.0                         NÃO PODE
 G5 (golg5)                ?                                                      PENDENTE
 Donas (corsa)             ?                                                      PENDENTE
@@ -64,6 +76,18 @@ EMBLEMAS (23/12/2026): nomes trocados; emblemas, letreiros, placas, telas e vola
 Tramada RS (BBS-Rims.obj), Antares 109 (Antera_Type_109.obj)                    PENDENTE
 As outras 32 rodas (pacotes que você mandou)                                    PENDENTE
 Trampo VS (vsxv)          gunis.david (sketchfab.com/gunis.david) / CC BY 4.0   OK (crédito)
+Gota Drops (gota)         desenho original da Drops, feito aqui (ferramentas/roda_gota.py)   OK
+RODAS NOVAS DE 29/12/2026 — Sketchfab, CC BY 4.0, OK (crédito). Mudanças: escala, pneu/freio e logotipo de marca tirados, tampa da Drops em algumas.
+Trança 16 (tranca16)      TinoD2 / CC BY 4.0 / sketchfab.com/3d-models/4e50d45e5ff04d00927a50c150e088c1
+Samurai M7 (samurai)      TinoD2 / CC BY 4.0 / sketchfab.com/3d-models/3efc6a0cb9cc44d9adf24e226991a261
+Trança LM (trancalm)      Lexyc16 / CC BY 4.0 / sketchfab.com/3d-models/93fbcf56ebab4be99f00b8b1246b6010
+Côncava A (concava)       st.angelo / CC BY 4.0 / sketchfab.com/3d-models/a1fda98175ab4f64a1fd6a98c4db78fa
+Rei dos Raios (rei)       st.angelo / CC BY 4.0 / sketchfab.com/3d-models/d69cbc60612b4ed39cc11e3d5e5c3075
+Vulcão 37 (vulcao)        AF1Q (afiqshahid) / CC BY 4.0 / sketchfab.com/3d-models/e82e2316fd3947f2a1726256a4fe89cb
+Pingo D'Água (pingo)      AleArts3D / CC BY 4.0 / sketchfab.com/3d-models/8238452116b14e4daee70462d40943fa
+Turbina Drops (turbina)   st.angelo / CC BY 4.0 / sketchfab.com/3d-models/05b60b26be0345dcb4bb7ceac4bf9b57
+Campo Longo (campo)       dermaks / CC BY 4.0 / sketchfab.com/3d-models/6b3cc8dc828b4e319d625ef3318a26ff
+Mestre S1 (mestre)        alexanderlyreo / CC BY 4.0 / sketchfab.com/3d-models/7205c04f3cb24a7dbdaf6a304fb31f21
 ATENÇÃO: os nomes das rodas também foram trocados (BBS, HRE, Work, Savini... são marcas registradas).
 
 ------------------------------------------------------------------ PEÇAS (Fase 2: trocar peças na oficina)

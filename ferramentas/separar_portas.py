@@ -64,7 +64,7 @@ def processar(cid, salvar, cortar=False):
             continue
         for L in np.unique(lab):
             m = lab == L
-            if m.sum() < 200:
+            if m.sum() < 90:
                 continue
             P = p["pw"][I[m]].reshape(-1, 3)
             a, b = P.min(0), P.max(0)
@@ -128,7 +128,7 @@ def processar(cid, salvar, cortar=False):
             novo = {"POSITION": add_acc(g, p["pw"][usados], "VEC3")}
             Wm = p["W"][:3, :3]
             if "NORMAL" in at:
-                Nn = g.accessor(at["NORMAL"]).astype(np.float64)[usados] @ np.linalg.inv(Wm).T
+                Nn = g.accessor(at["NORMAL"]).astype(np.float64)[usados] @ np.linalg.inv(Wm)
                 Nn /= np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-12
                 novo["NORMAL"] = add_acc(g, Nn, "VEC3")
             for chave, tipo in (("TEXCOORD_0", "VEC2"), ("TEXCOORD_1", "VEC2"), ("COLOR_0", None)):

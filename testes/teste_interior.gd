@@ -44,7 +44,7 @@ func _ready() -> void:
 		var cx := v.caixa_lataria()
 		var w := v.corpo.global_transform * p
 		var teto_w: Vector3 = v.corpo.global_transform * Vector3(0, t, p.z)
-		var ok := w.y < teto_w.y - 0.2 and t < cx.end.y + 0.01 and t > cx.position.y + cx.size.y * 0.7
+		var ok := w.y < teto_w.y - 0.2 and (d.has("teto") or t < cx.end.y + 0.01) and t > cx.position.y + cx.size.y * 0.7
 		if not ok:
 			ruins += 1
 		print("int %-14s teto %.2f caixa %.2f corpo %.2f olho %.2f -> %s" % [d["id"], t, cx.end.y, v.corpo.position.y, w.y, "ok" if ok else "RUIM"])

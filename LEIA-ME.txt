@@ -8,6 +8,18 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+DEZ CARROS E ONZE RODAS NOVAS (29/12, versão 2026-12-29d)
+- CARROS: Escolta XR, Tubarão, Escadinha, Cachacinha, B,emi 36, Cívico, G4, Viagem, Cadete e Canecão 6 (Sketchfab, CC BY; créditos no
+  LICENCAS.txt). Receita de cada um em ferramentas/carros_novos_2912.py (emblemas fora, portas/capô/porta-malas separados, forro, assoalho,
+  lentes, grelhas). Ordem importa: f147 antes do uno, civic98 antes do e36, voyage antes do xr3 (um empresta o interior pro outro).
+  Depois de mexer: reimportar no Godot, ferramentas/sombra_carros.py e ferramentas/medir_cofre.gd. XR e Cívico não abrem porta (chapa única).
+- RODAS: Gota Drops (desenho original nosso: ferramentas/roda_gota.py) e mais 10 (ferramentas/rodas_2912.py). Marca de fábrica não vai em
+  nenhuma; onde tinha, entrou tampa da Drops. Ícone: ferramentas/icones_rodas.gd. Foto de estúdio: ferramentas/foto_roda.gd.
+- PORTA COM TOM DIFERENTE da lataria (Sandeiro, Esse Dez e forros da G5, Astral, G3): a normal era girada pro lado errado quando a porta era
+  separada. Conserto e conferência: ferramentas/normais_portas.py.
+- LOJA: 42 carros, faixas até 20 mil / 20 a 80 mil / acima, e passagem livre no meio da fila de trás. Teste: testes/teste_loja.tscn
+- "teto" no carros.json: altura do teto quando ele não é lataria pintada (vinil do Canecão), pra câmera de dentro.
+
 CARRO NOVO OU PISEIRA (29/12, versão 2026-12-29c)
 - Garagem, modo livre, aba PINTURA: CARRO NOVO (inteiro) ou PISEIRA (batido, com tinta velha, pra reformar). O padrão agora é o
   CARRO NOVO; a última escolha vale pros próximos carros (Dados.reforma). No modo história nada mudou. Teste: testes/teste_estado.tscn

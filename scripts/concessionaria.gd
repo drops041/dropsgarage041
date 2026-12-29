@@ -261,7 +261,7 @@ func _letras(t: String, pos: Vector3, tam: int, px: float, cor: Color, fonte: Fo
 
 
 ## faixa de preço de cada andar: até [0] no térreo, até [1] no 2º, o resto no 3º
-const FAIXAS := [40000, 100000]
+const FAIXAS := [20000, 80000]      # (29/12) 42 carros: 11 no térreo, 15 no meio, 16 em cima
 
 func _placa_do_andar(k: int, fonte: Font) -> void:
 	var y0 := PE * k
@@ -370,12 +370,19 @@ func _carros() -> void:
 			for x in [-10.6, -6.4, 6.4, 10.6, 14.0]:
 				lugares.append(Vector3(x, 0.03, -10.4))
 		else:
-			for q in [[frente, -3.3], [lista.size() - frente, -10.4]]:
-				for n in int(q[0]):
-					var vao := minf(4.6, 25.6 / maxf(1.0, float(q[0]) - 1.0))
-					lugares.append(Vector3((n - (float(q[0]) - 1.0) / 2.0) * vao, PE * k + 0.03, float(q[1])))
+			var vf := minf(4.6, 25.6 / maxf(1.0, float(frente) - 1.0))
+			for n in frente:
+				lugares.append(Vector3((n - (float(frente) - 1.0) / 2.0) * vf, PE * k + 0.03, -3.3))
+			var fundo := lista.size() - frente       # fila de trás: passagem livre no meio, por onde se chega da escada
+			var esq := ceili(fundo / 2.0)
+			for n in fundo:
+				var lado := -1.0 if n < esq else 1.0
+				var nl := esq if n < esq else fundo - esq
+				var j := esq - 1 - n if n < esq else n - esq       # do meio pra ponta (o preço continua subindo da esquerda pra direita)
+				lugares.append(Vector3(lado * (2.75 + j * minf(4.6, 10.05 / maxf(1.0, nl - 1.0))), PE * k + 0.03, -10.4))
 		for n in mini(lista.size(), lugares.size()):
-			vagas.append({"id": str(Dados.carros[lista[n]]["id"]), "i": lista[n], "pos": lugares[n], "andar": k, "cv": null})
+			vagas.append({"id": str(Dados.carros[lista[n]]["id"]), "i": lista[n], "pos": lugares[n], "andar": k, "cv": null,
+				"vira": VIRADO if k == 0 or lista.size() <= 13 else 0.18})       # fila cheia: menos de lado, pra não encostar no vizinho
 
 
 func _process(dt: float) -> void:
@@ -513,7 +520,7 @@ func _expor(v: Dictionary) -> void:
 	cv.alcance(90.0)
 	var centro := (cv.frente_z + cv.tras_z) / 2.0
 	var p: Vector3 = v["pos"]
-	var gira := Basis(Vector3.UP, -VIRADO if p.x > 0.0 else VIRADO)      # os dois lados virados pro meio
+	var gira := Basis(Vector3.UP, -float(v["vira"]) if p.x > 0.0 else float(v["vira"]))      # os dois lados virados pro meio
 	cv.global_transform = xf * Transform3D(gira, p - gira * Vector3(0, 0, centro))
 	var corpo := StaticBody3D.new()
 	var col := CollisionShape3D.new()
