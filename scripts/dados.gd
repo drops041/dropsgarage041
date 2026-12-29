@@ -38,7 +38,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-28b"
+const VERSAO_JOGO := "2026-12-29a"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -128,10 +128,21 @@ var _sem_sinal := 0.0
 var _t := 0.0
 
 
-## (22/12) vigia do FPS no ULTRA: 6 segundos seguidos abaixo de 42 baixa um degrau (e guarda, pra próxima vez já abrir liso)
+## (22/12) vigia do FPS: 6 segundos seguidos abaixo da meta baixa um degrau (e guarda, pra próxima vez já abrir liso).
+## (29/12, "rodando a 60 fps tá ótimo") a meta no PC é 60: com folga grande (placa e processador abaixo de 9 ms por quadro
+## durante 15 s) ele SOBE um degrau, e não volta pro degrau que já pesou nesta sessão
+var graf_auto := true        # false = a pessoa escolheu o ALTO na mão: o vigia não mexe
+var _teto_vigia := -1        # menor nível que já se mostrou pesado (não sobe mais até ele)
+var _folga := 0
+var _ms_vigia := [0.0, 0.0, 0]
 func _vigiar_fps(dt: float) -> void:
-	if not (grafico_ultra() or (celular() and grafico_alto())) or OS.has_environment("DROPS_TESTE") or DisplayServer.get_name() == "headless":
+	var pc_auto := not celular() and graficos == "alto" and graf_auto and forward() and Graficos.placa_forte()
+	if not (grafico_ultra() or pc_auto or (celular() and grafico_alto())) or OS.has_environment("DROPS_TESTE") or DisplayServer.get_name() == "headless":
 		return
+	var vpr := get_viewport().get_viewport_rid()
+	_ms_vigia[0] += RenderingServer.viewport_get_measured_render_time_gpu(vpr)
+	_ms_vigia[1] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	_ms_vigia[2] += 1
 	if get_tree().current_scene != _cena_fps:   # tela nova: espera carregar antes de medir
 		_cena_fps = get_tree().current_scene
 		_t_fps = -12.0
@@ -140,14 +151,32 @@ func _vigiar_fps(dt: float) -> void:
 	if _t_fps < 1.0:
 		return
 	_t_fps = 0.0
+	var placa: float = _ms_vigia[0] / maxf(_ms_vigia[2], 1.0)
+	var fps := Engine.get_frames_per_second()
+	_ms_vigia = [0.0, 0.0, 0]
 	if not DisplayServer.window_is_focused():
 		_fps_ruim = 0
+		_folga = 0
 		return
-	_fps_ruim = _fps_ruim + 1 if Engine.get_frames_per_second() < (27.0 if celular() else 42.0) else 0   # celular: a meta é 30
-	if _fps_ruim < 6:
+	_fps_ruim = _fps_ruim + 1 if fps < (27.0 if celular() else 55.0) else 0   # celular: a meta é 30
+	_folga = _folga + 1 if not celular() and placa > 0.1 and placa < 9.0 and (fps > 85.0 or DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED and fps > 57.0) else 0
+	var agora := 4 if graficos == "alto" else nivel_ultra       # 0 = tudo ligado ... 3, e 4 = o ALTO
+	if _folga >= 15 and agora > 0 and agora - 1 > _teto_vigia:
+		_folga = 0
+		_t_fps = -8.0
+		graficos = "ultra"
+		nivel_ultra = agora - 1
+		print("vigia do FPS: sobrando placa (%.1f ms, %d fps) -> ultra nível %d" % [placa, fps, nivel_ultra])
+		salvar()
+		var c2 := get_tree().current_scene
+		if c2 and c2.has_method("aplicar_graficos"):
+			c2.aplicar_graficos()
+		return
+	if _fps_ruim < 6 or pc_auto:
 		return
 	_fps_ruim = 0
 	_t_fps = -6.0
+	_teto_vigia = maxi(_teto_vigia, agora)
 	if nivel_ultra < 3:
 		nivel_ultra += 1
 	else:
@@ -379,6 +408,11 @@ func _ready() -> void:
 			nivel_ultra = clampi(int(salvo.get("nivel_ultra", 0)), 0, 3)
 			if not salvo.has("v46") and Graficos.placa_forte():
 				graficos = "ultra"   # (22/12) v46: placa boa (GTX 1060 pra cima) passa pro ULTRA uma vez; dá pra trocar no painel
+			graf_auto = bool(salvo.get("graf_auto", true))
+			if not salvo.has("v49") and Graficos.placa_forte():
+				graficos = "ultra"   # (29/12) v49: o jogo ficou bem mais leve; recomeça do meio e o vigia acha o ponto dos 60 fps
+				nivel_ultra = 2
+				graf_auto = true
 			reforma = bool(salvo.get("reforma", true))
 			sala_garagem = str(salvo.get("sala_garagem", "nova"))
 			tutorial_feito = bool(salvo.get("tutorial", false))
@@ -583,7 +617,7 @@ func salvar() -> void:
 	var lv := _livre if modo == "historia" else {"idx": idx, "configs": configs, "dinheiro": dinheiro}
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "nivel_ultra": nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
+		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "graf_auto": graf_auto, "nivel_ultra": nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
 	if modo == "historia":
 		var h := FileAccess.open(ARQUIVO_HISTORIA, FileAccess.WRITE)
 		if h:

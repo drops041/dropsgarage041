@@ -11,7 +11,8 @@ var ymin := INF
 var ymax := -INF
 # [nome, x, z, graus do volante de frente (0 = pra +z/sul), quadros, a pé?]
 var CASOS := [["entra na Drops", 658.2, 570.5, 0.0, 150], ["sobe a guia do pergolado", 667.0, 569.5, 0.0, 70], ["desce da calçada pra rua", 646.0, 577.0, 180.0, 90],
-	["rua inteira (sentido oeste)", 703.0, 570.0, -90.9, 420], ["raspa na guia de lado", 690.0, 574.2, 75.0, 120]]
+	["rua inteira (sentido oeste)", 703.0, 570.0, -90.9, 420], ["raspa na guia de lado", 690.0, 574.2, 75.0, 120],
+	["Cid Campelo pro sul", 707.7, 395.0, 0.0, 520], ["Cid Campelo pro norte", 713.4, 618.0, 180.0, 520], ["entra no pátio do Drafael", 577.0, 470.5, 183.5, 60], ["sobe na calçada larga da Cid", 713.0, 556.0, 90.0, 60]]
 
 
 func _init(main: Node) -> void:

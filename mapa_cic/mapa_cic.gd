@@ -49,8 +49,6 @@ var _asf_grao: Texture2D
 var _detalhe: Texture2D        # asfalto (R), calçada de pedrinha (G) e grama (B) de perto
 var _grama: Texture2D          # (v41) foto de grama (Grass, textura que o usuário mandou)
 @export var distancia_sinalizacao := 170.0
-@export var distancia_arvore_real := 70.0     # até aqui a árvore é o modelo 3D de verdade; depois vira a árvore leve
-const ARVORES_REAIS := ["res://modelos/cenario/arvores/arvore_a.glb", "res://modelos/cenario/arvores/arvore_b.glb"]
 @export var distancia_nomes := 55.0
 # terreno real (curvas de nível do IPPUC): grade de alturas
 var _alt := PackedFloat32Array()
@@ -62,6 +60,7 @@ var _t_res := 2.0
 var ruas_reais := {}       # (28/12) trechos refeitos pelas fotos de rua (real.json) e o que já foi montado
 var _ruas_no := {}
 var _asf_grande: Texture2D
+var capim: Capim           # (29/12) capim 3D em volta da câmera
 
 
 func _ready() -> void:
@@ -71,6 +70,7 @@ func _ready() -> void:
 		return
 	dados = JSON.parse_string(f.get_as_text())
 	_carregar_terreno()
+	_ler_arvores()
 	_ler_ruas_reais()
 	_shader_chao = _criar_shader()
 	if ResourceLoader.exists(pasta + "blocos/tex/grao.png"):
@@ -85,6 +85,10 @@ func _ready() -> void:
 	if ResourceLoader.exists(pasta + "blocos/tex/grama.jpg"):
 		_grama = load(pasta + "blocos/tex/grama.jpg")
 	_criar_chao_e_bordas()
+	if Dados.grafico_alto() and not Dados.leve():
+		capim = Capim.criar(self, _alt, _t_nx, _t_nz, _t_x0, _t_z0)
+		if capim:
+			add_child(capim)
 	_criar_drops()
 	_variantes_arvore()   # monta as árvores 3D já no carregamento (antes travava na primeira vez)
 	if luzes_dos_postes:
@@ -154,6 +158,8 @@ func _ler_ruas_reais() -> void:
 		b["obst"] = (b.get("obst", []) as Array).filter(func(o): return not RuaReal.refeito(ruas_reais, float(o[0]), float(o[1])))
 		b["arvores"] = (b.get("arvores", []) as Array).filter(func(o): return not RuaReal.refeito(ruas_reais, float(o[0]), float(o[2])))
 		b["luzes"] = (b.get("luzes", []) as Array).filter(func(o): return not RuaReal.refeito(ruas_reais, float(o[0]), float(o[2])))
+		if ruas_reais.has("cid"):      # a Cid Campelo já tem as placas de esquina dela
+			b["nomes"] = (b.get("nomes", []) as Array).filter(func(o): return not RuaReal.refeito({"cid": ruas_reais["cid"]}, float(o[0]), float(o[2])))
 	for nome in ruas_reais:
 		for l in ruas_reais[nome]["luzes"]:
 			var q := "bloco_%d_%d" % [int((float(l[0]) - float(dados["origem"][0])) / 300.0), int((float(l[2]) - float(dados["origem"][1])) / 300.0)]
@@ -200,9 +206,28 @@ func xf(chave: String) -> Transform3D:
 
 
 # ------------------------------------------------------------------ streaming
+## (29/12) a luz global da oficina só fica ligada com a câmera lá dentro ou no pátio: ligada de longe ela apagava a luz do
+## céu de tudo que tem recorte e encosta nela (bloco inteiro de grade, faixa, folha), e custava placa à toa
+var _gi: VoxelGI
+var _gi_viu := false
+func _luz_da_oficina() -> void:
+	if not _gi_viu and drops:
+		_gi_viu = true
+		_gi = drops.find_child("LuzGlobal", true, false) as VoxelGI
+	if _gi == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var l := _gi.to_local(cam.global_position).abs()
+		var perto := l.x < _gi.size.x / 2.0 + 9.0 and l.z < _gi.size.z / 2.0 + 15.0 and l.y < 12.0
+		if _gi.visible != perto:
+			_gi.visible = perto
+
+
 func _process(delta: float) -> void:
 	if dados.is_empty():
 		return
+	_luz_da_oficina()
 	var feitos := 0
 	var t0 := Time.get_ticks_usec()
 	if _perf:
@@ -366,16 +391,10 @@ func _preparar(no: Node) -> void:
 		var n := String(mi.name)
 		if not sombras_cidade:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if n.begins_with("ArvoresC"):
-			# árvore leve (cards): só de longe — de perto quem aparece é a árvore 3D da mesma célula
-			mi.visibility_range_begin = distancia_arvore_real if not _variantes_arvore().is_empty() else 0.0
-			mi.visibility_range_begin_margin = 8.0
-			mi.visibility_range_end = distancia_arvores
-			mi.visibility_range_end_margin = 20.0
-		elif n.begins_with("Arvores"):
-			mi.visibility_range_end = distancia_arvores
-			mi.visibility_range_end_margin = 20.0
-		elif n.begins_with("Postes"):
+		if n.begins_with("Arvores"):      # (29/12) as árvores antigas do bloco (cartão e araucária) saíram: ver _arvores_reais
+			mi.free()
+			continue
+		if n.begins_with("Postes"):
 			mi.visibility_range_end = distancia_postes
 			mi.visibility_range_end_margin = 20.0
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -384,6 +403,7 @@ func _preparar(no: Node) -> void:
 		elif n.begins_with("Chao"):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif n.begins_with("Sinalizacao"):
+			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED   # (29/12) o que tem recorte pegava a luz global da oficina (VoxelGI) e ficava PRETO na sombra
 			mi.visibility_range_end = distancia_sinalizacao
 			mi.visibility_range_end_margin = 20.0
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -411,6 +431,8 @@ func _preparar(no: Node) -> void:
 					sm.set_shader_parameter("tem_grande", true)
 					sm.set_shader_parameter("asfalto_dif", load(RuaReal.PASTA + "asfalto_diff.jpg"))
 					sm.set_shader_parameter("asfalto_nor", load(RuaReal.PASTA + "asfalto_nor.jpg"))
+					sm.set_shader_parameter("calcada_dif", load(RuaReal.PASTA + "calcada_diff.jpg"))
+					sm.set_shader_parameter("calcada_nor", load(RuaReal.PASTA + "calcada_nor.jpg"))
 				if _grama:
 					sm.set_shader_parameter("grama", _grama)
 					sm.set_shader_parameter("tem_grama", true)
@@ -424,11 +446,14 @@ func _preparar(no: Node) -> void:
 				mi.set_surface_override_material(i, sm)
 			else:
 				m.vertex_color_use_as_albedo = true
-				var novo: Material = RuaReal.antigo(m.resource_name) if n.begins_with("Construcoes") and not Dados.leve() else null
+				var novo: Material = null
+				if not Dados.leve():
+					if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and not n.begins_with("Sinalizacao"):
+						novo = RuaReal.recorte(m)
+					else:
+						novo = RuaReal.antigo(m.resource_name) if n.begins_with("Construcoes") else (RuaReal.faixa(m) if n.begins_with("Sinalizacao") else null)
 				if novo:
 					mi.set_surface_override_material(i, novo)
-				if n.begins_with("Arvores") and m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-					m.albedo_color = Color(0.72, 0.8, 0.66)   # árvore leve de longe: menos verde-limão, igual às 3D
 
 
 func _obstaculos(no: Node, lista: Array) -> void:
@@ -450,83 +475,41 @@ func _obstaculos(no: Node, lista: Array) -> void:
 	no.add_child(corpo)
 
 
-## árvores 3D de verdade (do pacote "Realistic Trees"): cada arquivo tem 2 árvores lado a lado -> 4 variações
+## (29/12) ÁRVORES LEVES (pedido do dono: as antigas estavam bugadas): 4 espécies feitas de árvore escaneada (Poly Haven, CC0)
+## por ferramentas/arvores_leves.py, ~650 triângulos cada, o mesmo modelo de perto e de longe (não troca, não pisca)
+const ESPECIES := ["ficus", "sibipiruna", "extremosa", "araucaria"]
 static var _variantes: Array = []
 static var _variantes_feitas := false
 static func _variantes_arvore() -> Array:
 	if _variantes_feitas:
 		return _variantes
 	_variantes_feitas = true
-	for arq in ARVORES_REAIS:
-		if not ResourceLoader.exists(arq):
+	var pas := "res://modelos/cenario/plantas/arvores/"
+	if not ResourceLoader.exists(pas + "arvores.glb"):
+		return _variantes
+	var cena: Node = load(pas + "arvores.glb").instantiate()
+	for esp in ESPECIES:
+		var mi := cena.find_child(esp, true, false) as MeshInstance3D
+		if mi == null:
 			continue
-		var cena: Node3D = load(arq).instantiate()
-		var partes := [{}, {}]      # por lado: material -> [verts, normais, uvs, índices]
-		for mi in cena.find_children("*", "MeshInstance3D", true, false):
-			var t: Transform3D = Acessorios._ate(mi, cena)
-			for s in mi.mesh.get_surface_count():
-				var arr: Array = mi.mesh.surface_get_arrays(s)
-				var mat: Material = mi.mesh.surface_get_material(s)
-				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-				var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-				var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
-				var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-				for k in range(0, idx.size(), 3):
-					var a := t * vs[idx[k]]
-					var b := t * vs[idx[k + 1]]
-					var c := t * vs[idx[k + 2]]
-					var lado := 0 if (a.x + b.x + c.x) < 0.0 else 1
-					if not partes[lado].has(mat):
-						partes[lado][mat] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array()]
-					var dst: Array = partes[lado][mat]
-					for q in [idx[k], idx[k + 1], idx[k + 2]]:
-						dst[0].append(t * vs[q])
-						dst[1].append((t.basis * ns[q]).normalized() if ns.size() > q else Vector3.UP)
-						dst[2].append(uv[q] if uv.size() > q else Vector2.ZERO)
-		cena.free()
-		for lado in 2:
-			if partes[lado].is_empty():
-				continue
-			# centraliza no tronco (média dos vértices de baixo)
-			var cx := 0.0
-			var cz := 0.0
-			var nb := 0
-			var ymin := INF
-			for mat in partes[lado]:
-				for v in (partes[lado][mat][0] as PackedVector3Array):
-					ymin = minf(ymin, v.y)
-			for mat in partes[lado]:
-				for v in (partes[lado][mat][0] as PackedVector3Array):
-					if v.y < ymin + 0.6:
-						cx += v.x
-						cz += v.z
-						nb += 1
-			var centro := Vector3(cx / maxf(nb, 1), ymin, cz / maxf(nb, 1))
-			var am := ArrayMesh.new()
-			for mat in partes[lado]:
-				var d: Array = partes[lado][mat]
-				var vs2: PackedVector3Array = d[0]
-				for i in vs2.size():
-					vs2[i] -= centro
-				var arrs := []
-				arrs.resize(Mesh.ARRAY_MAX)
-				arrs[Mesh.ARRAY_VERTEX] = vs2
-				arrs[Mesh.ARRAY_NORMAL] = d[1]
-				arrs[Mesh.ARRAY_TEX_UV] = d[2]
-				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs)
-				var m2: Material = mat
-				if mat is BaseMaterial3D:
-					# sem normal map (a malha remontada não tem tangentes -> ficava preta) e sem brilho
-					var sm := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
-					sm.normal_enabled = false
-					sm.metallic_specular = 0.15
-					sm.roughness = 0.95
-					if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-						sm.albedo_color = Color(0.95, 0.97, 0.93)   # folhas (textura já corrigida pro verde)
-						sm.alpha_scissor_threshold = 0.32          # copa mais cheia de longe (o mipmap afina as folhas)
-					m2 = sm
-				am.surface_set_material(am.get_surface_count() - 1, m2)
-			_variantes.append(am)
+		var me: Mesh = mi.mesh.duplicate()
+		for i in me.get_surface_count():
+			if String(me.surface_get_material(i).resource_name).begins_with("folha"):
+				var f := ShaderMaterial.new()
+				f.shader = load("res://scripts/shaders/arvore.gdshader")
+				f.set_shader_parameter("tex", load(pas + "folha_%s.png" % esp))
+				f.set_shader_parameter("clara", {"ficus": 1.5, "sibipiruna": 1.45, "extremosa": 1.25, "araucaria": 1.25}[esp])
+				f.set_shader_parameter("vento", 0.05 if esp == "araucaria" else 0.07)
+				me.surface_set_material(i, f)
+			else:
+				var c := StandardMaterial3D.new()
+				c.albedo_texture = load(pas + "casca_%s.jpg" % esp)
+				c.albedo_color = Color(0.95, 0.9, 0.86) if esp != "araucaria" else Color(0.72, 0.6, 0.5)
+				c.roughness = 0.95
+				c.metallic_specular = 0.2
+				me.surface_set_material(i, c)
+		_variantes.append(me)
+	cena.free()
 	return _variantes
 
 
@@ -542,43 +525,78 @@ func _na_loja(x: float, z: float) -> bool:
 
 func _arvores_reais(no: Node, lista: Array) -> void:
 	var vars := _variantes_arvore()
-	if lista.is_empty() or vars.is_empty():
+	if lista.is_empty() or vars.size() < ESPECIES.size():
 		return
 	var grupos := {}
 	for q in lista:
-		if drops != null:   # nenhuma árvore dentro/encostada na Drops (a copa furava o telhado da oficina)
-			var dl := drops_local(Vector3(float(q[0]), float(q[1]), float(q[2])))
-			if dl.x > -7.5 and dl.x < 11.5 and dl.z > -3.0 and dl.z < 33.0:   # (18/12 noite) + anexo da esquerda
-				continue
 		if _na_loja(float(q[0]), float(q[2])):
 			continue
-		var v := int(absf(float(q[0]) * 7.31 + float(q[2]) * 3.17)) % vars.size()
-		var chave := "%d_%d_%d" % [int(q[4]), int(q[5]), v]
+		var chave := Vector3i(int(floorf(float(q[0]) / 40.0)), int(floorf(float(q[2]) / 40.0)), int(q[5]))
 		if not grupos.has(chave):
-			grupos[chave] = [v, []]
-		(grupos[chave][1] as Array).append(q)
+			grupos[chave] = []
+		(grupos[chave] as Array).append(q)
 	var raiz := Node3D.new()
 	raiz.name = "ArvoresReais"
 	no.add_child(raiz)
 	for chave in grupos:
-		var v: int = grupos[chave][0]
-		var itens: Array = grupos[chave][1]
+		var itens: Array = grupos[chave]
+		var c := Vector3(itens[0][0], itens[0][1], itens[0][2])
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = vars[v]
+		mm.mesh = vars[(chave as Vector3i).z]
 		mm.instance_count = itens.size()
 		for i in itens.size():
 			var q: Array = itens[i]
-			var s := float(q[3]) * (0.95 + fmod(absf(float(q[0]) * 13.7), 0.3))
-			var yaw := fmod(float(q[2]) * 1.91, TAU)
-			var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s)
-			mm.set_instance_transform(i, Transform3D(b, Vector3(float(q[0]), float(q[1]) - 0.05, float(q[2]))))
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(q[4])).scaled(Vector3.ONE * float(q[3])), Vector3(q[0], q[1], q[2]) - c))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.visibility_range_end = distancia_arvore_real
-		mmi.visibility_range_end_margin = 8.0
+		mmi.position = c
+		if drops and Vector2(c.x - drops_xf.origin.x, c.z - drops_xf.origin.z).length() < 90.0:      # perto da luz global da oficina: ver _copa_sem_alfa
+			mm.mesh = _copa_sem_alfa((chave as Vector3i).z)
+		mmi.visibility_range_end = distancia_arvores
+		mmi.visibility_range_end_margin = 15.0
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sombras_cidade else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		raiz.add_child(mmi)
+
+
+## (29/12) o que era o defeito das árvores perto da oficina: material com ALPHA que encosta na luz global (VoxelGI) da Drops
+## perde a luz do céu e fica PRETO. Essas aqui usam o mesmo desenho com discard, que não passa por isso
+static var _sem_alfa := {}
+static func _copa_sem_alfa(i: int) -> Mesh:
+	if not _sem_alfa.has(i):
+		var me: Mesh = (_variantes_arvore()[i] as Mesh).duplicate()
+		for s in me.get_surface_count():
+			var v := me.surface_get_material(s) as ShaderMaterial
+			if v:
+				var sh := Shader.new()
+				var cod: String = v.shader.code
+				cod = cod.replace(", alpha_to_coverage", "").replace("ALPHA = c.a * (1.0 + max(m, 0.0) * 0.28);", "if (c.a * (1.0 + max(m, 0.0) * 0.28) < 0.42) discard;")
+				for l in ["ALPHA_SCISSOR_THRESHOLD = 0.42;", "ALPHA_ANTIALIASING_EDGE = 0.25;", "ALPHA_TEXTURE_COORDINATE = px;"]:
+					cod = cod.replace(l, "")
+				sh.code = cod
+				var n := v.duplicate() as ShaderMaterial
+				n.shader = sh
+				me.surface_set_material(s, n)
+		_sem_alfa[i] = me
+	return _sem_alfa[i]
+
+
+## lê onde ficam as árvores (mapa_cic/gerador/arvores.py) e tira as antigas: posição, tronco invisível e malha do bloco
+func _ler_arvores() -> void:
+	var arq := pasta + "arvores.json"
+	var novas: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(arq)) as Dictionary)["blocos"] if FileAccess.file_exists(arq) else {}
+	for nome in dados["blocos"]:
+		var b: Dictionary = dados["blocos"][nome]
+		var velhas := {}
+		for a in b.get("arvores", []):
+			velhas[Vector2i(int(roundf(float(a[0]) * 20.0)), int(roundf(float(a[2]) * 20.0)))] = true
+		# tronco antigo: o que bate com uma árvore da lista ou é grosso demais pra poste (as araucárias)
+		var ob: Array = (b.get("obst", []) as Array).filter(func(o): return not velhas.has(Vector2i(int(roundf(float(o[0]) * 20.0)), int(roundf(float(o[1]) * 20.0)))) and float(o[2]) < 0.2)
+		var lista: Array = novas.get(nome, [])
+		for a in lista:
+			ob.append([a[0], a[2], [0.2, 0.14, 0.1, 0.28][int(a[5])] * float(a[3]), a[1]])
+		b["arvores"] = lista
+		b["obst"] = ob
 
 
 ## postes com placa azul de nome de rua (padrão de Curitiba), em cima da placa de PARE
@@ -658,6 +676,9 @@ uniform sampler2D asfalto_grande : source_color, filter_linear_mipmap_anisotropi
 uniform bool tem_grande = false;
 uniform sampler2D asfalto_dif : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asfalto_nor : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+// (29/12) calçada das ruas que ainda não foram refeitas: cimento com relevo no lugar do borrão
+uniform sampler2D calcada_dif : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D calcada_nor : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 // (v35) dentro da Drops e do barracão o chão do bloco some (o piso de lá fica 2-3 cm acima e brigava com ele)
 uniform mat4 furo_a = mat4(0.0);
 uniform vec4 lim_a = vec4(0.0);
@@ -703,6 +724,14 @@ void fragment() {
 		c = mix(c, c * clamp(mix(gt, gt2, 0.35), 0.4, 1.8), m_gra * medio);
 	}
 	float asp = mix(0.93, 0.8, m_asf);
+	if (tem_grande && m_cal > 0.01 && dist < 120.0) {
+		vec2 gc = mat2(vec2(0.6, 0.8), vec2(-0.8, 0.6)) * wpos.xz;
+		float s1 = dot(texture(calcada_dif, wpos.xz / 4.5).rgb, vec3(0.333)) / 0.0467;
+		float s2 = dot(texture(calcada_dif, gc / 7.9).rgb, vec3(0.333)) / 0.0467;
+		c *= mix(1.0, clamp(mix(s1, s2, 0.4), 0.35, 1.7), 0.55 * m_cal * medio) * mix(1.0, 0.82, m_cal);
+		vec2 rc = (texture(calcada_nor, wpos.xz / 4.5).rg * 2.0 - 1.0) * m_cal * (1.0 - smoothstep(20.0, 80.0, dist));
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(rc.x * 0.7, 0.0, -rc.y * 0.7, 0.0)).xyz);
+	}
 	if (tem_grande && m_asf > 0.01) {
 		float mg = dot(texture(asfalto_grande, wpos.xz / 27.0, 4.6).rgb, vec3(0.333)) / 0.128;
 		vec2 gi = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * wpos.xz;

@@ -18,6 +18,8 @@ uniform float escorre = 1.0;
 // casas do resto do mapa (não têm UV2): UV × uv_m = metros; a altura sai do próprio V da parede
 uniform bool antigo = false;
 uniform vec2 uv_m = vec2(1.0);
+uniform bool mundo = false;      // peça sem UV: usa a posição no mundo
+uniform float vivo = 0.84;       // quanto da cor viva sobra (tinta de fachada desbota)
 uniform bool tem_janela = false;
 uniform sampler2D janela : source_color, filter_linear_mipmap_anisotropic, repeat_enable;   // parede com janela desenhada
 varying vec3 wpos;
@@ -27,13 +29,13 @@ void vertex() {
 	wnor = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 void fragment() {
-	vec2 uv = UV * uv_m / metros;
+	// manchas grandes no espaço do mundo: nenhuma parede fica igual à outra
+	vec2 wp = abs(wnor.y) > 0.6 ? wpos.xz : vec2(dot(wpos.xz, vec2(-wnor.z, wnor.x)), wpos.y);
+	vec2 uv = (mundo ? wp : UV * uv_m) / metros;
 	vec3 t = texture(tex, uv).rgb / media;
 	t = max(mix(vec3(1.0), t, contraste), vec3(0.05));
 	vec3 a = texture(arm, uv).rgb;
-	vec3 c = COLOR.rgb * t;
-	// manchas grandes no espaço do mundo: nenhuma parede fica igual à outra
-	vec2 wp = abs(wnor.y) > 0.6 ? wpos.xz : vec2(dot(wpos.xz, vec2(-wnor.z, wnor.x)), wpos.y);
+	vec3 c = mix(vec3(dot(COLOR.rgb, vec3(0.32, 0.55, 0.13))), COLOR.rgb, vivo) * t;
 	float m1 = texture(sujo, wp * 0.09).r;
 	float m2 = texture(sujo, wp * 0.31 + vec2(0.37, 0.11)).b;
 	c *= mix(1.0, 0.8 + 0.4 * m1, 0.65 * sujeira);
@@ -42,7 +44,7 @@ void fragment() {
 	float h = UV2.x;
 	float topo = UV2.y;
 	if (antigo) {
-		h = mix(9.0, max((1.0 - UV.y) * uv_m.y, 0.0), parede);
+		h = mundo ? 9.0 : mix(9.0, max((1.0 - UV.y) * uv_m.y, 0.0), parede);
 		topo = 9.0;
 	}
 	// respingo e lodo no pé do muro
@@ -74,7 +76,7 @@ void fragment() {
 	}
 	ALBEDO = clamp(c, vec3(0.0), vec3(0.92));
 	NORMAL_MAP = texture(nor, uv).rgb;
-	NORMAL_MAP_DEPTH = relevo * (1.0 - max(vidro, moldura * 0.7));
+	NORMAL_MAP_DEPTH = mundo ? 0.0 : relevo * (1.0 - max(vidro, moldura * 0.7));
 	AO = mix(1.0, a.r, 0.8);
 	AO_LIGHT_AFFECT = 0.25;
 	ROUGHNESS = mix(clamp(a.g * rug + 0.12 * pe, 0.08, 1.0), 0.08, vidro);

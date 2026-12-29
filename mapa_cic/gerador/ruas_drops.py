@@ -20,11 +20,11 @@ def muro(F, mat, cor, s0, s1, y1, furos=(), esp=.16, capa=None, topo=None):
     F.colide_cx(s0, s1, -esp, 0, -.6, y1)
 
 
-def interior(F, s0, s1, v0, v1, h, cor=(120, 116, 106)):
+def interior(F, s0, s1, v0, v1, h, cor=(120, 116, 106), mat="cimento"):
     """comodo atras de um portao aberto: fundo, lados, teto e piso (escuro por dentro, nao aparece o ceu)"""
     c = lin(cor); P = F.pt; f = [(0, 0), (s1 - s0, 0), (s1 - s0, 3), (0, 3)]; q = [(3, 9)] * 4
-    F.M.quad("cimento", [P(s0, -v1, -.05), P(s1, -v1, -.05), P(s1, -v1, h), P(s0, -v1, h)], f, q, c, F.dir(0, 1, 0)); F.M.quad("cimento", [P(s0, -v0, h), P(s1, -v0, h), P(s1, -v1, h), P(s0, -v1, h)], f, q, c, (0, -1, 0))
-    for s, k in ((s0, 1), (s1, -1)): F.M.quad("cimento", [P(s, -v0, -.05), P(s, -v1, -.05), P(s, -v1, h), P(s, -v0, h)], f, q, c, F.dir(k, 0, 0))
+    F.M.quad(mat, [P(s0, -v1, -.05), P(s1, -v1, -.05), P(s1, -v1, h), P(s0, -v1, h)], f, q, c, F.dir(0, 1, 0)); F.M.quad(mat, [P(s0, -v0, h), P(s1, -v0, h), P(s1, -v1, h), P(s0, -v1, h)], f, q, c, (0, -1, 0))
+    for s, k in ((s0, 1), (s1, -1)): F.M.quad(mat, [P(s, -v0, -.05), P(s, -v1, -.05), P(s, -v1, h), P(s, -v0, h)], f, q, c, F.dir(k, 0, 0))
     F.M.quad("calcada", [P(s0, -v0, -.01), P(s1, -v0, -.01), P(s1, -v1, -.01), P(s0, -v1, -.01)], f, [(1, 9)] * 4, lin((128, 124, 116)), (0, 1, 0))
 
 
@@ -36,7 +36,7 @@ def fazer(R):
     r = R.Rua("drops", (449.5, 574.6), (711.1, 570.8)); r.x0, r.x1 = 600.0, 708.0
     r.tira = []
     k = r.rnd
-    sul(r, k); norte(r, k); fim(r, k); chao_e_fios(r, k)
+    sul(r, k); norte(r, k); chao_e_fios(r, k)
 
     # ---- tira as casas antigas do trecho (frente dos dois lados + o que ficava na calcada)
     def dentro(tipo, x, y, z, lx, ly, lz):
@@ -44,11 +44,10 @@ def fazer(R):
         if tipo in ("Arvores", "ArvoresC"): return 600 < x < 708 and -20 < v < 18
         if tipo == "Postes": return 601 < x < 699 and abs(v) < 8 or (lx > 8 and 560 < x < 700 and abs(v) < 8)
         if tipo == "Sinalizacao": return 600 < x < 697 and abs(v) < 3.4
-        if tipo == "Construcoes": return (600.5 < x < 708 and -18.5 < v < 19 and lx < 40) or (716.5 < x < 731 and 558.5 < z < 577.5)
+        if tipo == "Construcoes": return 600.5 < x < 708 and -18.5 < v < 19 and lx < 40
         return False
-    R.recorta(["bloco_6_7", "bloco_5_7"], dentro, R.os.path.join(R.RAIZ, "mapa_cic/blocos"))
     r.tira = [[600.0, 551.0, 708.0, 592.0]]        # arvores e postes (listas do mapa) dentro deste retangulo saem
-    return [r]
+    return [r], dentro
 
 
 # =============================================================== lado da Drops (sul), da Haroldo pra Cid Campelo
@@ -121,8 +120,8 @@ def sul(r, k):
     F.antena(L - .4, -.2, 6.45, 2.2, .2); F.cx("metal", lin((214, 176, 60)), 1.6, 1.95, -.17, -.155, 1.7, 1.9, "f")
     r.calcada(685.2, 693.4, "S", "calcada", (180, 172, 152), rebaixo=[(.45, 6.65)])
     # ---- S1a: predio mostarda da esquina, parede lisa comprida
-    F = r.lote(693.4, 706.4, "S", topo=6.6); L = F.L; W = (204, 172, 112)
-    fu = [(.7, 4.0, 0, 2.55, .25), (6.0, 6.75, 1.95, 2.42), (8.9, 9.65, 1.95, 2.42), (11.4, 12.0, 1.95, 2.42), (2.2, 4.1, 3.95, 5.5), (8.1, 9.5, 3.95, 5.35), (6.2, 6.8, 4.35, 5.2)]
+    F = r.lote(693.4, 704.4, "S", topo=6.6); L = F.L; W = (204, 172, 112)
+    fu = [(.7, 4.0, 0, 2.55, .25), (6.0, 6.75, 1.95, 2.42), (8.3, 9.05, 1.95, 2.42), (9.7, 10.3, 1.95, 2.42), (2.2, 4.1, 3.95, 5.5), (8.1, 9.5, 3.95, 5.35), (6.2, 6.8, 4.35, 5.2)]
     F.parede("grafiato", lin(W), 0, L, -.6, 6.6, fu, topo=6.6)
     interior(F, .4, 4.3, .28, 7, 2.9, (150, 140, 118)); F.portao_grade(.7, 4.0, 2.52, (168, 170, 168), d=-.16, esp=.12, b=.03, travessas=(.62,), folhas=2); soleira(F, .7, 4.0)
     for q in fu[1:4]: F.janela(*q, caix=(70, 66, 60), folhas=1, peitoril=False)
@@ -133,11 +132,11 @@ def sul(r, k):
     fp = [(1.0, 4.2, 0, 2.7, .3), (5.0, 6.0, 0, 2.2, .2), (7.0, 10.4, 0, 2.7, .3), (1.6, 3.4, 4.0, 5.4), (5.2, 7.0, 4.0, 5.4), (8.6, 10.4, 4.0, 5.4)]
     P.parede("grafiato", lin(W), 0, D, -.6, 6.6, fp, topo=6.6); P.enrolar(1.0, 4.2, 2.7, (128, 130, 128), d=-.25); P.enrolar(7.0, 10.4, 2.7, (150, 52, 44), d=-.25); P.portao_chapa(5.0, 6.0, 2.2, (110, 84, 60), d=-.1)
     for q in fp[3:]: P.janela(*q, cortina=(180, 176, 166), folhas=2)
-    placa(P, .8, 10.6, 2.85, 3.6, "MERCEARIA E BAZAR DA ESQUINA", (196, 40, 34), (248, 240, 214))
+    placa(P, .8, 10.6, 2.85, 3.6, "PET SHOP E BANHO & TOSA", (26, 110, 62), (248, 240, 214), sub="RAÇÕES • ACESSÓRIOS • MEDICAMENTOS", nome="passion-one", faixa=(222, 186, 40))
     F.lado(0, 0, -1).parede("cimento", lin((156, 150, 136)), 0, D, 3.0, 6.6, topo=6.6); F.cx("cimento", lin(CIM), 0, L, -D, 0, -.6, 6.6, "", col=True)
     F.agua("fibro", (150, 154, 156), -.12, L + .12, .14, 6.62, -D / 2, 7.5); F.agua("fibro", (150, 154, 156), -.12, L + .12, -D - .1, 6.62, -D / 2, 7.5)
     for l, vi in ((F.lado(0, 0, -1), -1), (P, 1)): F.M.tri("grafiato", (l.pt(0, 0, 6.6), l.pt(D, 0, 6.6), l.pt(D / 2, 0, 7.45)), ((0, -6.6), (D, -6.6), (D / 2, -7.4)), ((6, .8), (6, .8), (7, 0)), lin(W), l.dir(0, 1, 0))
-    r.calcada(693.4, 706.4, "S", "calcada", (186, 180, 162), rebaixo=[(.7, 4.0)])
+    r.calcada(693.4, 704.4, "S", "calcada", (186, 180, 162), rebaixo=[(.7, 4.0)])
 
 
 # =============================================================== lado de la (norte)
@@ -211,7 +210,7 @@ def norte(r, k):
     F.cx("cimento", lin((150, 140, 116)), 2.6, 2.95, 0, .02, .9, 1.02, "flrtb"); T = F.tras(0, -5.5); r.casa(F, .3, L - .3, 5.5, 14, 3.4, (232, 232, 230), (170, 170, 166), tipo="laje")
     r.calcada(676.2, 683.5, "N", "calcada2", (156, 152, 138))
     # ---- N1: sobrado grafite da esquina
-    F = r.lote(683.5, 704.8, "N", topo=6.7); L = F.L; G = (58, 68, 80); D = 9.0; MB = (236, 236, 234)
+    F = r.lote(683.5, 704.2, "N", topo=6.7); L = F.L; G = (58, 68, 80); D = 9.0; MB = (236, 236, 234)
     ja = [(1.6, 3.1, 3.95, 5.35), (5.0, 6.4, 3.95, 5.3), (8.6, 10.0, 3.95, 5.3), (11.6, 12.9, 3.95, 5.3), (14.6, 15.2, 4.35, 5.1), (17.0, 18.6, 3.95, 5.3)]
     pt = [(.9, 3.9, 0, 2.75, .25), (7.6, 8.55, 0, 2.15, .15), (12.6, 13.7, 1.75, 2.3), (15.6, 16.7, 1.75, 2.3)]
     F.parede("grafiato", lin(G), 0, L, -.6, 6.7, ja + pt, topo=6.7)
@@ -223,11 +222,11 @@ def norte(r, k):
     P = Face(M, F.o + F.a * L, -F.n, F.a, F.base, 6.7); fp = [(.8, 4.0, 0, 2.7, .25), (4.8, 8.2, 0, 2.7, .25), (1.6, 3.2, 3.95, 5.3), (5.4, 7.0, 3.95, 5.3)]
     P.parede("grafiato", lin(G), 0, D, -.6, 6.7, fp, topo=6.7); P.enrolar(.8, 4.0, 2.7, (196, 198, 196), d=-.2); P.enrolar(4.8, 8.2, 2.7, (196, 198, 196), d=-.2)
     for q in fp[2:]: P.janela(*q, moldura=MB, cortina=(170, 172, 178))
-    placa(P, .6, 8.4, 2.85, 3.65, "DISTRIBUIDORA DE BEBIDAS", (28, 58, 120), (250, 214, 60))
+    placa(P, .6, 8.4, 2.85, 3.65, "DISTRIBUIDORA DE BEBIDAS", (240, 236, 226), (186, 30, 28), sub="CERVEJA GELADA • GELO • CARVÃO", nome="alfa-slab-one", ic="copo", icor=(214, 150, 30), faixa=(186, 30, 28))
     F.cx("cimento", lin((140, 138, 132)), 0, L, -D, 0, -.6, 6.55, "t", col=True); F.cx("grafiato", lin(G), 0, L, -.15, .02, 6.65, 6.95, "aflrt"); F.tras(0, -D + .15).cx("tijolo", lin((255, 255, 255)), 0, L, -.15, 0, 6.5, 7.2, "aflrt")
     for x in (.4, 7.0, 14.0, L - .4): F.ferros(x, -.3, 6.95)
     F.cx("metal", lin((226, 228, 226)), 14.2, 15.7, .02, .75, -.4, 1.55, "flrt", col=True); F.cil("metal", lin((120, 120, 118)), 9.4, .22, 4.6, 4.75, .12, 10); F.medidor(.35, 1.2)
-    r.calcada(683.5, 704.8, "N", "calcada", (172, 168, 158), rebaixo=[(.9, 3.9)])
+    r.calcada(683.5, 704.2, "N", "calcada", (172, 168, 158), rebaixo=[(.9, 3.9)])
 
 
 def casa_azul(r, k):
@@ -317,43 +316,20 @@ def lona(F, s, d, a, b, h, k):
         for j in range(m): F.M.quad("lona", [H[i, j], H[i + 1, j], H[i + 1, j + 1], H[i, j + 1]], [(i * .1, j * .1), (i * .1 + .1, j * .1), (i * .1 + .1, j * .1 + .1), (i * .1, j * .1 + .1)], [(2, 9)] * 4, lin((26, 26, 28)), (0, 1, 0))
 
 
-PLACAS = []
-def placa(F, s0, s1, y0, y1, texto, fundo, letra):
-    """testeira de loja: a faixa vira uma linha do atlas de letreiros (nome inventado)"""
-    i = len(PLACAS); PLACAS.append((texto, fundo, letra, (s1 - s0) / (y1 - y0))); F.cx("metal", lin((60, 60, 62)), s0, s1, 0, .14, y0, y1, "lrtb"); P = F.pt; d = .145
-    p = [P(s0, d, y0), P(s1, d, y0), P(s1, d, y1), P(s0, d, y1)]; uv = [(0, (i + 1) / 8), (1, (i + 1) / 8), (1, i / 8), (0, i / 8)]
+def placa(F, s0, s1, y0, y1, texto, fundo=None, letra=None, d=0.0, esp=.14, linhas=1, caixa=(60, 60, 62), uv=None, **k):
+    """testeira de loja no atlas de letreiros (nome inventado). texto pode ser uma funcao de desenho; uv = casa ja reservada"""
+    import letreiros
+    r = uv or letreiros.nova((s1 - s0) / (y1 - y0), letreiros.loja(texto, fundo, letra, **k) if isinstance(texto, str) else texto, linhas)
+    if esp: F.cx("metal", lin(caixa), s0, s1, d, d + esp, y0, y1, "lrtb")
+    P = F.pt; d += esp + .005; p = [P(s0, d, y0), P(s1, d, y0), P(s1, d, y1), P(s0, d, y1)]; q = [(r[0], r[3]), (r[2], r[3]), (r[2], r[1]), (r[0], r[1])]
     # olhando de frente a direita da placa e -s quando a base (a, y, n) e canhota
-    if (F.a[0] * F.n[1] - F.a[1] * F.n[0]) < 0: uv = [(1 - u, v) for u, v in uv]
-    F.M.quad("letreiro", p, uv, [(9, 9)] * 4, (1, 1, 1, 1), F.dir(0, 1, 0))
-
-
-# =============================================================== comercios da Cid Campelo que fecham a vista da rua
-def fim(r, k):
-    y = lambda x, z: __import__("rua_real").chao(x, z) if False else r_chao(r, x, z)
-    a, n = (0.05, .99875), (-.99875, .05); M = r.M
-    # amarelo, com varanda envidracada em cima
-    o = (718.7, 559.6); F = Face(M, o, a, n, max(y(718.7, 560), y(718.7, 568)) + .09, 6.4); L = 8.8; Y = (228, 196, 116)
-    q = [(.8, 2.6, 0, 2.6, .3), (3.6, 4.6, 0, 2.3, .2), (5.6, 8.0, 0, 2.6, .3)]; F.parede("pintura", lin(Y), 0, L, -.6, 3.7, q, topo=3.7); F.enrolar(.8, 2.6, 2.6, (226, 226, 222), d=-.2); F.portao_grade(3.6, 4.6, 2.3, (80, 82, 84), d=-.1); F.q("vidro", (.02, .02, .02, 0), 5.6, 8.0, 0, 2.6, -.28); F.grade(5.6, 8.0, 0, 2.6, (200, 200, 198), d=-.18, esp=.2)
-    F.agua("fibro", (232, 230, 222), .5, 3.0, 1.1, 2.55, 0, 2.85); placa(F, .4, 5.0, 2.9, 3.55, "FARMÁCIA DO BAIRRO", (240, 240, 236), (22, 110, 70)); F.cx("cimento", lin((210, 204, 188)), -.1, L + .1, -.2, .45, 3.7, 3.9, "aflrtb")
-    F.cx("pintura", lin(Y), 0, L, -.12, .3, 3.9, 4.75, "aflrt"); G = F.tras(0, .22)
-    for i in range(9): G.cx("metal", lin((40, 42, 44)), i * L / 8 - .03, i * L / 8 + .03, 0, .06, 4.75, 6.2, "flr")
-    G.q("vidro", (.02, .022, .025, 0), 0, L, 4.75, 6.2, .02); G.cx("metal", lin((40, 42, 44)), 0, L, 0, .06, 5.4, 5.45, "ftb"); F.agua("fibro", (196, 198, 196), -.3, L + .3, .9, 6.25, -9, 7.2)
-    for s, v in ((0, -1), (L, 1)): F.lado(s, 0.2, v).parede("pintura", lin((206, 190, 150)), 0, 9, -.6, 6.3, topo=6.3)
-    F.cx("cimento", lin(CIM), 0, L, -9, 0, -.6, 6.2, "", col=True)
-    # rosa-antigo com marquise branca
-    o = (719.2, 568.6); F = Face(M, o, a, n, max(y(719.2, 569), y(719.2, 576)) + .09, 6.6); L = 8.2; C = (184, 108, 108)
-    q = [(.6, 3.0, 0, 2.6, .3), (4.0, 7.6, 0, 2.6, .3)]; F.parede("pedra", lin((190, 150, 130)), 0, L, -.6, 2.85, q, topo=2.85)
-    for a0, b0 in ((.6, 3.0), (4.0, 7.6)): F.q("vidro", (.02, .02, .02, 0), a0, b0, 0, 2.6, -.28); F.grade(a0, b0, 0, 2.6, (60, 62, 66), d=-.22, esp=.6, b=.04)
-    F.cx("pintura", lin((236, 236, 232)), -.1, L + .1, 0, 1.0, 2.85, 3.75, "flrtb"); placa(F.tras(0, .87), .3, 6.8, 2.92, 3.68, "PANIFICADORA E CONFEITARIA", (238, 238, 234), (150, 44, 40))
-    q = [(1.0, 2.6, 4.35, 5.4), (4.2, 5.8, 4.35, 5.4)]; F.parede("grafiato", lin(C), 0, L, 3.75, 6.6, q, topo=6.6)
-    for w in q: F.janela(*w, cortina=(190, 190, 184), grade=(230, 230, 226))
-    for s, v in ((0, -1), (L, 1)): F.lado(s, 0, v).parede("grafiato", lin((170, 104, 102)), 0, 9, -.6, 6.6, topo=6.6)
-    F.agua("fibro", (190, 190, 186), -.3, L + .3, .4, 6.62, -9, 7.6); F.cx("cimento", lin(CIM), 0, L, -9, 0, -.6, 6.6, "", col=True); F.caixa_dagua(6.6, -3, 6.9, (58, 96, 150))
+    if (F.a[0] * F.n[1] - F.a[1] * F.n[0]) < 0: q = [(r[2] + r[0] - u, v) for u, v in q]
+    F.M.quad("letreiro", p, q, [(9, 9)] * 4, (1, 1, 1, 1), F.dir(0, 1, 0)); return r
 
 
 def r_chao(r, x, z):
     import sys
-    return sys.modules["__main__"].chao(x, z)
+    return sys.modules[type(r).__module__].chao(x, z)
 
 
 # =============================================================== asfalto, postes e fios
@@ -372,11 +348,11 @@ def chao_e_fios(r, k):
     for a in (("corsa", 690.5, "N", (176, 178, 180)), ("golg2", 699.8, "N", (58, 60, 62)), ("bora", 668.6, "S", (24, 24, 26)), ("fusca", 617.0, "S", (222, 220, 212)), ("golg5", 627.6, "N", (150, 30, 32), 2.3)): r.carro(*a)
     # postes do lado da Drops (na foto sao escuros, de madeira/concreto velho)
     P0 = r.poste(0, existe=(542.0, 569.3), h=9.0); P0["n"] = r.nn
-    P = [r.poste(603.4), r.poste(632.6, trafo=True), r.poste(664.9), r.poste(684.9, luz=False), r.poste(707.6)]
+    P = [r.poste(603.4), r.poste(632.6, trafo=True), r.poste(664.9), r.poste(684.9, luz=False), r.poste(705.6)]
     ant = P0
     for q in P: r.fiacao(ant, q); ant = q
     # do ultimo poste cruza a Cid Campelo ate o outro lado
-    E = r.poste(0, existe=(717.6, 579.4), h=9.0); r.M_E = E; Fp = Face(r.M, E["p"], r.a, r.ns, E["y"]); Fp.cil("madeira", lin((96, 84, 72)), 0, 0, -.4, 9.0, .15, 10, .1); r.obst.append([717.6, 579.4, .2, round(E["y"], 2)]); r.fiacao(ant, E)
+    E = r.poste(0, existe=(716.4, 577.9), h=9.0); Fp = Face(r.M, E["p"], r.a, r.ns, E["y"]); Fp.cil("madeira", lin((96, 84, 72)), 0, 0, -.4, 9.0, .15, 10, .1); r.obst.append([716.4, 577.9, .2, round(E["y"], 2)]); r.fiacao(ant, E)
     # ramais pras casas
     for (x, l, d, h, i) in ((612, "S", -.3, 4.6, 0), (626, "S", -4.4, 5.6, 1), (665.0, "S", -.4, 6.2, 2), (689, "S", .4, 6.2, 3), (700, "S", 0, 6.0, 4), (606, "N", 0, 8.8, 0), (616, "N", -2.8, 4.6, 0), (628, "N", -4, 6.2, 1),
                           (636, "N", -.35, 6.1, 1), (648, "N", -3.4, 3.6, 2), (656.6, "N", -.45, 6.4, 2), (668.6, "N", .28, 6.4, 2), (680, "N", -5.4, 4.0, 3), (686, "N", 0, 6.3, 3), (702, "N", 0, 6.4, 4)):

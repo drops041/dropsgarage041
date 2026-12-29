@@ -15,6 +15,7 @@ class Malha:
     def __init__(self):
         self.m = {}
         self.col = []          # triangulos so de colisao
+        self.tapa = []         # predios inteiros [x, z de 4 cantos, y0, y1]: a placa nao desenha o que esta atras
 
     def tri(self, mat, p, uv, uv2, cor, n):
         P = [np.asarray(q, float) for q in p]
@@ -89,6 +90,7 @@ class Face:
 
     def colide_cx(self, s0, s1, d0, d1, y0, y1):
         P = self.pt
+        if s1 - s0 > 4 and d1 - d0 > 4 and y1 > 2.7: self.M.tapa.append([round(float(v), 2) for q in ((s0 + .3, d0 + .3), (s1 - .3, d0 + .3), (s1 - .3, d1 - .4), (s0 + .3, d1 - .4)) for v in P(q[0], q[1], 0)[[0, 2]]] + [round(float(self.base + max(y0, -.3)), 2), round(float(self.base + y1 - .15), 2)])
         for p in ([P(s0, d1, y0), P(s1, d1, y0), P(s1, d1, y1), P(s0, d1, y1)], [P(s1, d0, y0), P(s0, d0, y0), P(s0, d0, y1), P(s1, d0, y1)],
                   [P(s0, d0, y0), P(s0, d1, y0), P(s0, d1, y1), P(s0, d0, y1)], [P(s1, d1, y0), P(s1, d0, y0), P(s1, d0, y1), P(s1, d1, y1)],
                   [P(s0, d1, y1), P(s1, d1, y1), P(s1, d0, y1), P(s0, d0, y1)]):

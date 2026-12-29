@@ -25,10 +25,35 @@ def le(j, b, i):
     return np.frombuffer(b, CT[a["componentType"]], a["count"] * c, v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, c)
 
 
+# (29/12) terreno aterrado: [x0, z0, x1, z1, altura, sobra pros lados, sobra pro lado da rua (z1)]. Loja do Drafael na Rua Ilhabela
+ATERROS = [[557.5, 438.5, 596.5, 463.0, 4.9, 7.0, 2.6]]
+
+
+def aterro(x, z, y):
+    """altura nova do chao (x, z, y podem ser vetores do numpy)"""
+    x, z, y = np.asarray(x, float), np.asarray(z, float), np.asarray(y, float).copy()
+    for x0, z0, x1, z1, h, b, bz in ATERROS:
+        d = np.hypot(np.maximum(np.maximum(x0 - x, x - x1), 0) / b, np.maximum(np.maximum((z0 - z) / b, (z - z1) / bz), 0)); t = np.clip(1 - d, 0, 1); t = t * t * (3 - 2 * t); y = y + (h - y) * t
+    return y
+
+
 BLOCOS = {}
 def bloco(n):
-    if n not in BLOCOS: BLOCOS[n] = abre(original(f"blocos/{n}.glb"))
+    if n not in BLOCOS:
+        j, b = abre(original(f"blocos/{n}.glb")); BLOCOS[n] = (j, b)
+        nd = next(q for q in j["nodes"] if q["name"].startswith("Chao")); at = j["meshes"][nd["mesh"]]["primitives"][0]["attributes"]; V = le(j, b, at["POSITION"]).copy(); Y = aterro(V[:, 0], V[:, 2], V[:, 1]).astype(np.float32)
+        if np.abs(Y - V[:, 1]).max() > .01:
+            V[:, 1] = Y; a = j["accessors"][at["POSITION"]]; o = j["bufferViews"][a["bufferView"]].get("byteOffset", 0) + a.get("byteOffset", 0); b[o:o + V.nbytes] = V.tobytes(); a["min"], a["max"] = V.min(0).tolist(), V.max(0).tolist()
+            i = np.lexsort((V[:, 0], V[:, 2])); G = Y[i].reshape(76, 76); gz, gx = np.gradient(G, 4.0); N = np.stack([-gx, np.ones_like(G), -gz], -1).reshape(-1, 3); N /= np.linalg.norm(N, axis=1)[:, None]; NN = np.empty_like(V); NN[i] = N
+            a = j["accessors"][at["NORMAL"]]; o = j["bufferViews"][a["bufferView"]].get("byteOffset", 0) + a.get("byteOffset", 0); b[o:o + NN.nbytes] = NN.astype(np.float32).tobytes(); print(n, "chao aterrado")
     return BLOCOS[n]
+
+
+def terreno():
+    """terreno.bin (grade de 2 m) com os aterros"""
+    t = json.loads(original("mapa_cic.json"))["terreno"]; A = np.frombuffer(original("terreno.bin"), np.float32).reshape(t["nz"], t["nx"]).copy()
+    X, Z = np.meshgrid(t["x0"] + np.arange(t["nx"]) * t["res"], t["z0"] + np.arange(t["nz"]) * t["res"]); N = aterro(X, Z, A).astype(np.float32); print("terreno: pontos mudados", int((np.abs(N - A) > .005).sum()))
+    N.tofile(os.path.join(RAIZ, "mapa_cic/terreno.bin"))
 
 
 CHAO = {}
@@ -44,45 +69,55 @@ def chao(x, z):
 
 
 class Rua:
-    def __init__(self, nome, A, B, meia=3.5, frente_s=5.74, frente_n=5.9, sem=11):
-        self.nome, self.M, self.rnd = nome, Malha(), random.Random(sem)
-        self.A, self.B = np.array(A, float), np.array(B, float); d = self.B - self.A; self.a = d / np.linalg.norm(d)
+    """x = posicao na rua: o x do mapa numa rua leste-oeste (A no oeste) ou o z do mapa numa rua norte-sul (A no norte).
+    lado: "S"/"N" na leste-oeste; "O"/"L" (oeste/leste) na norte-sul. pai = rua que recebe a malha (travessa so de calcada)"""
+    def __init__(self, nome, A, B, meia=3.5, frente_s=5.74, frente_n=5.9, sem=11, pai=None):
+        self.nome, self.M, self.rnd = nome, Malha() if pai is None else pai.M, random.Random(sem); self.pai = pai
+        self.A, self.B = np.array(A, float), np.array(B, float); d = self.B - self.A; self.a = d / np.linalg.norm(d); self.k = 0 if abs(self.a[0]) > abs(self.a[1]) else 1
         self.ns = np.array([self.a[1], -self.a[0]])      # normal das casas do sul (olham pro norte)
         self.nn = -self.ns; self.meia, self.fs, self.fn = meia, frente_s, frente_n
         self.obst, self.luzes, self.zonas, self.postes, self.entradas = [], [], [], [], []
         self.carros = []           # estacionados: [id, x, y, z, giro, tombo, subida, cor]
         self.plantas = {}          # tipo -> [[x, y, z, giro, escala]]
+        self.x0 = self.x1 = 0.0; self.tira = []
+        if pai is not None: self.plantas, self.obst = pai.plantas, pai.obst
 
     def eixo(self, x):
-        return self.A + self.a * (x - self.A[0]) / self.a[0]
+        return self.A + self.a * (x - self.A[self.k]) / self.a[self.k]
 
-    def lote(self, x0, x1, lado, topo=None, sobe=0.0):
-        n, f = (self.ns, self.fs) if lado == "S" else (self.nn, self.fn)
-        o = self.eixo(x0) - n * f; L = (x1 - x0) / self.a[0]
+    def lote(self, x0, x1, lado, topo=None, sobe=0.0, recuo=0.0):
+        n, f = (self.ns, self.fs) if lado in "SO" else (self.nn, self.fn); f += recuo
+        o = self.eixo(x0) - n * f; L = (x1 - x0) / self.a[self.k]
         b = max(chao(*(o + self.a * s)) for s in np.linspace(0, L, 5)) + 0.085 + sobe
         F = Face(self.M, o, self.a, n, b, topo); F.L = L; F.lado_rua = lado; F.x0 = x0; return F
 
     # ------------------------------------------------------------ calcada e guia
-    def calcada(self, x0, x1, lado, mat="calcada", cor=(176, 172, 162), rebaixo=(), junta=1.6, ate=None):
-        n, f = (self.ns, self.fs) if lado == "S" else (self.nn, self.fn); r = self.rnd; f = ate or f
-        larg = f - self.meia; o = self.eixo(x0) - n * f; L = (x1 - x0) / self.a[0]; g = 0.14
+    def calcada(self, x0, x1, lado, mat="calcada", cor=(176, 172, 162), rebaixo=(), junta=1.6, ate=None, pontas="", some=""):
+        """pontas: "a"/"b" = a calcada acaba ali na travessa (guia tambem na ponta). some: "a"/"b" = desce ate o chao naquela ponta"""
+        n, f = (self.ns, self.fs) if lado in "SO" else (self.nn, self.fn); r = self.rnd; f = ate or f
+        larg = f - self.meia; o = self.eixo(x0) - n * f; L = (x1 - x0) / self.a[self.k]; g = 0.14
         def baixa(s):
             v = 0.0
             for a, b in rebaixo: v = max(v, min(1, max(0, min(s - a + .45, b - s + .45) / .45)))
             return v
-        ns = max(2, int(round(L / 0.4))); tilt = {}
+        def acaba(s):
+            v = 1.0
+            if "a" in some: v = min(v, s / 1.2)
+            if "b" in some: v = min(v, (L - s) / 1.2)
+            return max(0, min(1, v))
+        ns = max(2, int(round(L / 0.4))); tilt = {}; s_a, s_b = (g if "a" in pontas else 0), (L - g if "b" in pontas else L)
         def H(s, t):
             """t: 0 na guia, 1 no muro"""
             k = int(s / junta); 
             if k not in tilt: tilt[k] = (r.gauss(0, .006), r.gauss(0, .007))
             alto = 0.085 + tilt[k][0] + tilt[k][1] * (t - .5); b = baixa(s)
-            return alto * (1 - b) + b * (0.02 + (alto - 0.02) * min(1, t / 0.5))
+            return (alto * (1 - b) + b * (0.02 + (alto - 0.02) * min(1, t / 0.5)) + .02) * acaba(s) - .02
         T = [0, .12, .3, .55, .8, 1.0]
         def P(s, t):
             q = o + self.a * s + n * (larg - g) * (1 - t); return np.array([q[0], chao(*q) + H(s, t), q[1]])
         c = lin(cor)
         for i in range(ns):
-            s0, s1 = L * i / ns, L * (i + 1) / ns
+            s0, s1 = s_a + (s_b - s_a) * i / ns, s_a + (s_b - s_a) * (i + 1) / ns
             for k in range(len(T) - 1):
                 t0, t1 = T[k], T[k + 1]; p = [P(s0 + 1e-4, t0), P(s1 - 1e-4, t0), P(s1 - 1e-4, t1), P(s0 + 1e-4, t1)]; w = larg - g
                 h = lambda t: (0.05 + min(t * w * .8, (1 - t) * w), 9.0)
@@ -90,20 +125,39 @@ class Rua:
         if mat in ("calcada", "calcada2"):      # junta de dilatacao com terra
             s = junta
             while s < L - .3:
-                w = 0.008; p = [P(s - w, 0), P(s + w, 0), P(s + w, 1), P(s - w, 1)]
-                for q in p: q[1] += 0.004
-                m = [P(s - w, .3), P(s + w, .3)]
+                w = 0.008
                 for t0, t1 in zip(T[:-1], T[1:]):
                     p = [P(s - w, t0), P(s + w, t0), P(s + w, t1), P(s - w, t1)]
                     for q in p: q[1] += 0.0035
                     self.M.quad("terra", p, [(0, 0), (.03, 0), (.03, .5), (0, .5)], [(3, 9)] * 4, lin((116, 108, 92)), (0, 1, 0))
                 s += junta
         # guia de concreto, pedra por pedra, e a sarjeta
-        s = 0.0; oc = self.eixo(x0) - n * (self.meia + g)
+        self.guia(self.eixo(x0) - n * (self.meia + g), self.a, n, L, baixa, acaba, g)
+        for (q, s) in (("a", 0), ("b", L)):
+            if q in pontas: self.guia(o + self.a * (g if q == "a" else L - g), n, -self.a if q == "a" else self.a, larg, lambda v: 0.0, lambda v: 1.0, g)
+        self.zonas.append([round(float(v), 2) for v in (x0, x1)] + ["S" if lado in "SO" else "N", round(float(f), 2)])
+        # mato: na quina da guia com o asfalto, no pe do muro e, na calcada de terra, por tudo
+        def poe(s, t, tipos, e0, e1):
+            q = P(min(max(s, 0), L), min(max(t, 0), 1)); d = .0
+            self.planta(r.choice(tipos), q[0], q[1] - .005, q[2], r.uniform(e0, e1))
+        bruto = {"calcada": .35, "calcada2": 1.0, "terra": 1.3, "paver": .15, "ladrilho": .08}.get(mat, .3); s = 0
+        while s < L:
+            if baixa(s) < .5:
+                if r.random() < bruto * .8:
+                    q = o + self.a * s + n * (larg + .03); 
+                    for _ in range(r.randint(1, 3)): self.planta(r.choice(["capim_a", "capim_b", "capim_c", "capim_c"]), q[0] + r.uniform(-.25, .25) * self.a[0] + r.uniform(-.03, .05) * n[0], chao(*q) - .005, q[1] + r.uniform(-.25, .25) * self.a[1] + r.uniform(-.03, .05) * n[1], r.uniform(.6, 1.25))
+                if r.random() < bruto * .7: poe(s + r.uniform(-.3, .3), .985, ["capim_a", "capim_c", "capim_e", "capim_b"] + (["lingua_d"] if mat != "calcada" else []), .6, 1.3)
+            s += .55
+        if mat in ("terra", "calcada2"):
+            for _ in range(int(L * larg * (2.6 if mat == "terra" else 1.1))): poe(r.uniform(0, L), r.random() ** .8, ["capim_a", "capim_a", "capim_b", "capim_c", "capim_d", "lingua_c", "lingua_e", "capim_e"], .6, 1.35)
+
+    def guia(self, oc, dr, n, L, baixa, acaba, g):
+        """guia de concreto: comeca em oc, anda em dr, o asfalto fica pra n"""
+        r = self.rnd; s = 0.0
         while s < L - 0.02:
             e = min(s + 0.98 + r.uniform(-.02, .02), L); b0, b1 = baixa(s), baixa(e); k = r.uniform(.82, 1.06); cg = lin([v * k for v in (168, 165, 156)])
-            q0, q1 = oc + self.a * (s + .006), oc + self.a * (e - .006); y0, y1 = chao(*(q0 + n * g)), chao(*(q1 + n * g)); t = r.gauss(0, .004)
-            h0, h1 = .1 * (1 - b0) + .03 * b0 + t, .1 * (1 - b1) + .03 * b1 + t
+            q0, q1 = oc + dr * (s + .006), oc + dr * (e - .006); y0, y1 = chao(*(q0 + n * g)), chao(*(q1 + n * g)); t = r.gauss(0, .004)
+            h0, h1 = (.12 * (1 - b0) + .05 * b0 + t) * acaba(s) - .02, (.12 * (1 - b1) + .05 * b1 + t) * acaba(e) - .02
             V = lambda q, d, y: np.array([q[0] + n[0] * d, y, q[1] + n[1] * d]); ch = .02
             topo = [V(q0, 0, y0 + h0), V(q1, 0, y1 + h1), V(q1, g - ch, y1 + h1), V(q0, g - ch, y0 + h0)]
             bis = [V(q0, g - ch, y0 + h0), V(q1, g - ch, y1 + h1), V(q1, g, y1 + h1 - ch), V(q0, g, y0 + h0 - ch)]
@@ -115,26 +169,15 @@ class Rua:
             sj = [V(q0, g + .01, y0 + .012), V(q1, g + .01, y1 + .012), V(q1, g + .34, chao(*(q1 + n * (g + .34))) + .008), V(q0, g + .34, chao(*(q0 + n * (g + .34))) + .008)]
             self.M.quad("calcada", sj, [(s, 0), (e, 0), (e, .33), (s, .33)], [(.03, 9), (.03, 9), (.32, 9), (.32, 9)], lin([v * k for v in (138, 134, 124)]), (0, 1, 0))
             s = e
-        self.zonas.append([round(float(v), 2) for v in (x0, x1)] + [lado])
-        # mato: na quina da guia com o asfalto, no pe do muro e, na calcada de terra, por tudo
-        def poe(s, t, tipos, e0, e1):
-            q = P(min(max(s, 0), L), min(max(t, 0), 1)); d = .0
-            self.planta(r.choice(tipos), q[0], q[1] - .005, q[2], r.uniform(e0, e1))
-        bruto = {"calcada": .35, "calcada2": 1.0, "terra": 1.3, "paver": .15, "ladrilho": .08}.get(mat, .3); s = 0
-        while s < L:
-            if baixa(s) < .5:
-                if r.random() < bruto * .8:
-                    q = o + self.a * s + n * (larg + .03); 
-                    for _ in range(r.randint(1, 3)): self.planta(r.choice(["capim_a", "capim_b", "capim_c", "capim_c"]), q[0] + r.uniform(-.25, .25), chao(*q) - .005, q[1] + r.uniform(-.03, .05) * n[1], r.uniform(.6, 1.25))
-                if r.random() < bruto * .7: poe(s + r.uniform(-.3, .3), .985, ["capim_a", "capim_c", "capim_e", "capim_b"] + (["lingua_d"] if mat != "calcada" else []), .6, 1.3)
-            s += .55
-        if mat in ("terra", "calcada2"):
-            for _ in range(int(L * larg * (2.6 if mat == "terra" else 1.1))): poe(r.uniform(0, L), r.random() ** .8, ["capim_a", "capim_a", "capim_b", "capim_c", "capim_d", "lingua_c", "lingua_e", "capim_e"], .6, 1.35)
 
-    def carro(self, ident, x, lado, cor, desl=3.4):
-        """estacionado como na rua de verdade: duas rodas em cima da calcada"""
-        n = self.nn if lado == "S" else self.ns; c = self.eixo(x) + n * desl; f = self.a if lado == "S" else -self.a
-        y = chao(*(c - n * .7)), chao(*(c + n * .7)) + (.085 if desl > 3.0 else 0); g = math.atan2(f[0], f[1]); s = math.asin((chao(*(c + f * 1.2)) - chao(*(c - f * 1.2))) / 2.4)
+    def carro(self, ident, x, lado, cor, desl=None, torto=None):
+        """estacionado como na rua de verdade: duas rodas em cima da calcada. torto = angulo (graus) de quem para em cima
+        da calcada larga, de bico pra loja (0 = de frente pra loja)"""
+        n = self.nn if lado in "SO" else self.ns; desl = self.meia - .1 if desl is None else desl; c = self.eixo(x) + n * desl; f = self.a if lado in "SO" else -self.a
+        if torto is not None:
+            t = math.radians(torto); f = n * math.cos(t) + self.a * math.sin(t); w = np.array([f[1], -f[0]]); y = chao(*(c - w * .7)) + .085, chao(*(c + w * .7)) + .085
+            s = math.asin((chao(*(c + f * 1.2)) - chao(*(c - f * 1.2))) / 2.4); self.carros.append([ident] + [round(float(v), 4) for v in (c[0], (y[0] + y[1]) / 2, c[1], math.atan2(f[0], f[1]), 0.0, s)] + ["#%02x%02x%02x" % tuple(cor)]); return
+        y = chao(*(c - n * .7)), chao(*(c + n * .7)) + (.085 if desl > self.meia - .5 else 0); g = math.atan2(f[0], f[1]); s = math.asin((chao(*(c + f * 1.2)) - chao(*(c - f * 1.2))) / 2.4)
         self.carros.append([ident] + [round(float(v), 4) for v in (c[0], (y[0] + y[1]) / 2, c[1], g + self.rnd.uniform(-.02, .02), math.atan2(y[1] - y[0], 1.4), s)] + ["#%02x%02x%02x" % tuple(cor)])
 
     def planta(self, tipo, x, y, z, e=1.0):
@@ -149,7 +192,7 @@ class Rua:
                 H[i, j] = np.array([q[0], chao(*q) - .03 + max(0, h * (1 - d ** 1.35)) * r.uniform(.86, 1.1) + (.1 if d < 1.05 else -.05), q[1]])
         for i in range(n):
             for j in range(n):
-                p = [H[i, j], H[i + 1, j], H[i + 1, j + 1], H[i, j + 1]]; k = r.uniform(.72, 1.15)
+                p = [H[i, j], H[i + 1, j], H[i + 1, j + 1], H[i, j + 1]]; k = r.uniform(.9, 1.07)
                 self.M.quad(mat, p, [(i * .12, j * .12), (i * .12 + .12, j * .12), (i * .12 + .12, j * .12 + .12), (i * .12, j * .12 + .12)], [(2, 9)] * 4, lin([min(255, v * k) for v in cor]), (0, 1, 0))
     def mancha(self, x, desl, L, W, cor, mat="asfalto", giro=0.0, y=0.007, n=1):
         """remendo/mancha no asfalto, colado no chao (divide pra acompanhar a malha de 4 m)"""
@@ -176,7 +219,7 @@ class Rua:
 
     # ------------------------------------------------------------ poste e fio
     def poste(self, x, lado="S", h=9.6, trafo=False, luz=True, desl=None, existe=None):
-        n = self.ns if lado == "S" else self.nn; p = self.eixo(x) - n * (self.meia + .42 if desl is None else desl) if existe is None else np.array(existe[:2], float)
+        n = self.ns if lado in "SO" else self.nn; p = self.eixo(x) - n * (self.meia + .42 if desl is None else desl) if existe is None else np.array(existe[:2], float)
         y = chao(*p); D = dict(p=p, y=y, n=n, h=h); self.postes.append(D)
         if existe is not None: return D
         F = Face(self.M, p, self.a, n, y); k = self.rnd; cor = lin((92, 80, 68)); D["F"] = F
@@ -282,15 +325,26 @@ def termina(ruas):
     """grava os glb das ruas e o real.json"""
     out = {}
     for R in ruas:
+        q = R.eixo((R.x0 + R.x1) / 2); base = dict(centro=[float(q[0]), 0, float(q[1])], raio=(R.x1 - R.x0) / 2, eixo=[float(R.A[0]), float(R.A[1]), float(R.a[0]), float(R.a[1])], meia=R.meia, frente=[R.fs, R.fn], calcadas=R.zonas, luzes=R.luzes, tira=R.tira)
+        if R.pai is not None: out[R.nome] = base; continue          # travessa: a malha dela foi junto com a da rua principal
         fio = {k: v for k, v in R.M.m.items() if k == "fio"}; resto = {k: v for k, v in R.M.m.items() if k != "fio"}      # fio nao faz sombra (virava pinta na parede)
-        t = grava(os.path.join(RAIZ, "mapa_cic/blocos", f"real_{R.nome}.glb"), [("Real", resto), ("Fios", fio)], R.M.col); q = R.eixo((R.x0 + R.x1) / 2)
-        out[R.nome] = dict(centro=[float(q[0]), 0, float(q[1])], raio=(R.x1 - R.x0) / 2, eixo=[float(R.A[0]), float(R.A[1]), float(R.a[0]), float(R.a[1])], meia=R.meia, frente=[R.fs, R.fn], calcadas=R.zonas, obst=R.obst, luzes=R.luzes, tira=R.tira, plantas=R.plantas, carros=R.carros)
-        print(R.nome, "triangulos:", t, "colisao:", len(R.M.col) // 3, {k: len(v[0]) // 3 for k, v in R.M.m.items()}, "plantas:", {k: len(v) for k, v in R.plantas.items()})
+        nos = [("Fios", fio)]
+        for mat, d in resto.items():        # em pedacos de 40 m: o que esta fora da tela nem e desenhado
+            P = np.asarray(d[0])[:, 0 if R.k == 0 else 2].reshape(-1, 3).mean(1); I = ((P - R.x0) // 40).astype(int)
+            for i in np.unique(I):
+                s = np.repeat(I == i, 3).nonzero()[0]; no = next((q for q in nos if q[0] == f"Real{i}"), None)
+                if no is None: no = (f"Real{i}", {}); nos.append(no)
+                no[1][mat] = tuple([d[k][q] for q in s] for k in range(5))
+        t = grava(os.path.join(RAIZ, "mapa_cic/blocos", f"real_{R.nome}.glb"), nos, R.M.col)
+        out[R.nome] = dict(base, obst=R.obst, plantas=R.plantas, carros=R.carros, tapa=R.M.tapa)
+        print(R.nome, "pedacos:", len(nos) - 1, "triangulos:", t, "colisao:", len(R.M.col) // 3, {k: len(v[0]) // 3 for k, v in R.M.m.items()}, "plantas:", {k: len(v) for k, v in R.plantas.items()})
     json.dump(out, open(os.path.join(RAIZ, "mapa_cic/real.json"), "w"), ensure_ascii=False)
 
 
 if __name__ == "__main__":
-    import ruas_drops
-    termina(ruas_drops.fazer(sys.modules[__name__]))
-    import letreiros
-    letreiros.grava(ruas_drops.PLACAS)
+    import ruas_drops, ruas_cid, letreiros
+    eu = sys.modules[__name__]; terreno(); ruas, zonas = [], []
+    for m in (ruas_drops, ruas_cid):
+        r, z = m.fazer(eu); ruas += r; zonas.append(z)
+    recorta(["bloco_5_6", "bloco_5_7", "bloco_6_6", "bloco_6_7"], lambda *a: any(z(*a) for z in zonas), os.path.join(RAIZ, "mapa_cic/blocos"))
+    termina(ruas); letreiros.grava()

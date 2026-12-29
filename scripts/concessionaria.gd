@@ -90,6 +90,15 @@ func _predio() -> void:
 		add_child(e)
 		_expo.append(e)
 	var branco := _mat("branco", Color(0.93, 0.93, 0.92), 0.6)
+	if Dados.grafico_alto() and not Dados.leve() and ResourceLoader.exists(RuaReal.PASTA + "grafiato_nor.jpg"):      # (29/12) reboco com relevo, não um bloco liso
+		branco.albedo_color = Color(1.55, 1.66, 1.86)
+		branco.albedo_texture = load(RuaReal.PASTA + "grafiato_diff.jpg")
+		branco.normal_enabled = true
+		branco.normal_texture = load(RuaReal.PASTA + "grafiato_nor.jpg")
+		branco.roughness = 0.9
+		branco.uv1_triplanar = true
+		branco.uv1_world_triplanar = true
+		branco.uv1_scale = Vector3.ONE * 0.5
 	var grafite := _mat("grafite", Color(0.1, 0.1, 0.11), 0.45, 0.3)
 	var vidro := _mat("vidro", Color(0.55, 0.7, 0.8, 0.28), 0.05, 0.2)
 	var fume := _mat("fume", Color(0.035, 0.05, 0.065, 0.86), 0.04, 0.55)

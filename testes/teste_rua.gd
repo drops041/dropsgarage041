@@ -27,6 +27,10 @@ func _ready() -> void:
 	Graficos.ajustar(env, sol, false)
 	sol.shadow_enabled = true
 	env.tonemap_exposure = Graficos.EXPO_RUA
+	if OS.has_environment("DROPS_SEM_SSIL"):
+		env.ssil_enabled = false
+	if OS.has_environment("DROPS_SEM_SSAO"):
+		env.ssao_enabled = false
 	if OS.has_environment("DROPS_SDFGI"):
 		env.sdfgi_enabled = true
 	mapa = MapaCIC.new()
@@ -42,6 +46,12 @@ func _ready() -> void:
 	mapa.alvo = cam
 	add_child(mapa)
 	cam.make_current()
+	if OS.has_environment("DROPS_LOJA"):      # o prédio do Drafael, sem os carros
+		var cc: Concessionaria = load("res://testes/loja_vazia.gd").new()
+		cc.m = self
+		add_child(cc)
+		for a in cc._andar:
+			a.visible = true
 	_fotos()
 
 func _fotos() -> void:
@@ -52,9 +62,15 @@ func _fotos() -> void:
 	if OS.has_environment("DROPS_CARROS"):
 		for nome in mapa.ruas_reais:
 			for q in mapa.ruas_reais[nome].get("carros", []):
-				RuaReal.carro(self, q)
+				var zz := OS.get_environment("DROPS_CARROS").split(",")      # "z0,z1": só os carros desse pedaço (memória)
+				if zz.size() < 2 or (nome == "cid" and float(q[3]) > float(zz[0]) and float(q[3]) < float(zz[1])):
+					RuaReal.carro(self, q)
 	for i in 12:
 		await get_tree().process_frame
+	for n in find_children("*", "VoxelGI", true, false) + find_children("*", "ReflectionProbe", true, false):
+		print("luz: ", n.get_class(), " ", n.global_position, " ", n.size)
+		if OS.has_environment("DROPS_SEM_" + n.get_class().to_upper()):
+			n.visible = false
 	for k in vistas:
 		var v: Array = vistas[k]
 		var h: float = v[4]

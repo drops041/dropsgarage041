@@ -84,7 +84,7 @@ static func material(nome: String) -> Material:
 const ANTIGO := {
 	"reboco": ["grafiato", Vector2(4, 4), ""], "parede": ["grafiato", Vector2(3.5, 2.9), "parede"], "parede2": ["grafiato", Vector2(3.5, 2.9), "parede2"],
 	"tijolo": ["tijolo", Vector2(2, 2), ""], "telha": ["telhado", Vector2(2, 2), ""], "fibro": ["fibro", Vector2(2, 2), ""],
-	"galpao": ["fibro", Vector2(4, 4), ""], "laje": ["cimento", Vector2(4, 4), ""], "bloco": ["cimento", Vector2(2, 2), "bloco"],
+	"galpao": ["fibro", Vector2(4, 4), ""], "cor": ["pintura", Vector2(1, 1), "mundo"], "laje": ["cimento", Vector2(4, 4), ""], "bloco": ["cimento", Vector2(2, 2), "bloco"],
 }
 static var _antigos := {}
 static func antigo(nome: String) -> Material:
@@ -98,7 +98,10 @@ static func antigo(nome: String) -> Material:
 	m.set_shader_parameter("antigo", true)
 	m.set_shader_parameter("uv_m", a[1])
 	m.set_shader_parameter("escorre", 0.0)
-	if nome == "bloco":        # bloco de concreto: o desenho das juntas vem da foto antiga
+	m.set_shader_parameter("vivo", 0.55)      # (29/12) cor de brinquedo -> tinta de casa tomando sol há anos
+	if a[2] == "mundo":
+		m.set_shader_parameter("mundo", true)
+	elif nome == "bloco":        # bloco de concreto: o desenho das juntas vem da foto antiga
 		m.set_shader_parameter("tex", load("res://mapa_cic/blocos/tex/bloco.png"))
 		m.set_shader_parameter("metros", 2.0)
 		m.set_shader_parameter("media", Vector3(0.62, 0.62, 0.62))
@@ -107,6 +110,33 @@ static func antigo(nome: String) -> Material:
 		m.set_shader_parameter("janela", load("res://mapa_cic/blocos/tex/%s.png" % a[2]))
 	if nome == "tijolo":
 		m.set_shader_parameter("media", Vector3(0.9, 0.9, 0.9))
+	_antigos[nome] = m
+	return m
+
+
+## (29/12) grade e plaquinha do bloco com recorte que não fica preto perto da oficina
+static func recorte(velho: StandardMaterial3D) -> Material:
+	var nome := "recorte_" + velho.resource_name
+	if not _antigos.has(nome):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://scripts/shaders/recorte.gdshader")
+		m.set_shader_parameter("tex", velho.albedo_texture)
+		_antigos[nome] = m
+	return _antigos[nome]
+
+
+## (29/12) pintura de rua gasta no mapa inteiro (faixa, PARE, linha amarela)
+static func faixa(velho: StandardMaterial3D) -> Material:
+	var nome := "faixa_" + velho.resource_name
+	if _antigos.has(nome):
+		return _antigos[nome]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/shaders/faixa_gasta.gdshader")
+	m.set_shader_parameter("sujo", load(PASTA + "sujeira.png"))
+	m.set_shader_parameter("asfalto", load(PASTA + "asfalto_diff.jpg"))
+	if velho.albedo_texture:
+		m.set_shader_parameter("foto", velho.albedo_texture)
+		m.set_shader_parameter("tem_foto", true)
 	_antigos[nome] = m
 	return m
 
@@ -127,6 +157,7 @@ static func montar(mapa: Node3D, nome: String, d: Dictionary) -> Node3D:
 		if String(m.name).begins_with("Fios"):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mapa.add_child(no)
+	_tapar(no, d.get("tapa", []))
 	var corpo := StaticBody3D.new()
 	corpo.name = "Postes"
 	for o in d.get("obst", []):
@@ -140,6 +171,28 @@ static func montar(mapa: Node3D, nome: String, d: Dictionary) -> Node3D:
 	no.add_child(corpo)
 	_plantar(no, d.get("plantas", {}))
 	return no
+
+
+## (29/12) os prédios refeitos avisam a placa do que eles tapam: o que está atrás nem é desenhado
+static func _tapar(no: Node3D, caixas: Array) -> void:
+	if caixas.is_empty():
+		return
+	var vs := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for c in caixas:
+		var b := vs.size()
+		for y in [c[8], c[9]]:
+			for k in 4:
+				vs.append(Vector3(c[k * 2], y, c[k * 2 + 1]))
+		for k in 4:
+			var n := (k + 1) % 4
+			idx.append_array(PackedInt32Array([b + k, b + n, b + 4 + n, b + k, b + 4 + n, b + 4 + k]))
+		idx.append_array(PackedInt32Array([b + 4, b + 5, b + 6, b + 4, b + 6, b + 7]))
+	var o := ArrayOccluder3D.new()
+	o.set_arrays(vs, idx)
+	var oi := OccluderInstance3D.new()
+	oi.occluder = o
+	no.add_child(oi)
 
 
 ## carro estacionado na rua (cor discreta, original, com duas rodas na calçada)
@@ -207,12 +260,12 @@ static func _malha_planta(tipo: String) -> Mesh:
 ## mato, moita e árvore: um MultiMesh por tipo e por pedaço de 25 m (o que está longe nem é desenhado)
 static func _plantar(no: Node3D, plantas: Dictionary) -> void:
 	for tipo in plantas:
-		var malhas: Array = MapaCIC._variantes_arvore() if tipo == "arvore" else [_malha_planta(tipo)]
+		var malhas: Array = MapaCIC._variantes_arvore().slice(0, 3) if tipo == "arvore" else [_malha_planta(tipo)]
 		if malhas.is_empty() or malhas[0] == null:
 			continue
 		var grupos := {}
 		for q in plantas[tipo]:
-			var k := Vector2i(int(floorf(float(q[0]) / 25.0)), int(fmod(absf(float(q[0]) * 7.3 + float(q[2])), malhas.size())))
+			var k := Vector3i(int(floorf(float(q[0]) / 25.0)), int(fmod(absf(float(q[0]) * 7.3 + float(q[2])), malhas.size())), int(floorf(float(q[2]) / 25.0)))
 			if not grupos.has(k):
 				grupos[k] = []
 			(grupos[k] as Array).append(q)
@@ -221,7 +274,7 @@ static func _plantar(no: Node3D, plantas: Dictionary) -> void:
 			var c := Vector3(g[0][0], g[0][1], g[0][2])
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = malhas[(k as Vector2i).y]
+			mm.mesh = malhas[(k as Vector3i).y]
 			mm.instance_count = g.size()
 			for i in g.size():
 				var q: Array = g[i]
@@ -229,6 +282,7 @@ static func _plantar(no: Node3D, plantas: Dictionary) -> void:
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm
 			mi.position = c
+			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			mi.visibility_range_end = 400.0 if tipo == "arvore" else (90.0 if tipo == "moita" else 42.0)
 			mi.visibility_range_end_margin = 5.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
@@ -242,13 +296,14 @@ static func degrau(ruas: Dictionary, x: float, z: float) -> float:
 	for nome in ruas:
 		var d: Dictionary = ruas[nome]
 		var e: Array = d["eixo"]
-		var v := (x - float(e[0])) * -float(e[3]) + (z - float(e[1])) * float(e[2])   # distância do eixo: + pro sul, - pro norte
+		var v := (x - float(e[0])) * -float(e[3]) + (z - float(e[1])) * float(e[2])   # distância do eixo: + pro sul (ou oeste), - pro norte (ou leste)
+		var u := x if absf(float(e[2])) > absf(float(e[3])) else z                   # posição ao longo da rua
 		var lado := "S" if v > 0.0 else "N"
 		var a := absf(v)
 		if a < float(d["meia"]) or a > float(d["frente"][0 if lado == "S" else 1]) + 0.3:
 			continue
 		for c in d["calcadas"]:
-			if c[2] == lado and x >= float(c[0]) and x <= float(c[1]):
+			if c[2] == lado and u >= float(c[0]) and u <= float(c[1]) and a < (float(c[3]) if c.size() > 3 else 99.0) + 0.1:
 				return 0.085 * smoothstep(float(d["meia"]), float(d["meia"]) + 0.2, a)
 	return 0.0
 

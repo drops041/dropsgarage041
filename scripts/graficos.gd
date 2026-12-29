@@ -96,6 +96,9 @@ static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) ->
 		env.volumetric_fog_ambient_inject = 0.15
 	env.glow_enabled = true
 	env.glow_bloom = 0.08 if alto else 0.05
+	if alto and forward:      # (29/12) sombra sem dente de serra
+		RenderingServer.directional_shadow_atlas_set_size(8192 if ultra and Dados.nivel_ultra < 2 else 4096, true)
+		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if ultra else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	if sol:
 		sol.shadow_enabled = alto
 		if ultra:
@@ -107,8 +110,9 @@ static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) ->
 			sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL      # um desenho só da sombra, até 35 m
 			sol.directional_shadow_max_distance = 35.0
 		elif alto:
-			sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS   # (22/12) agora prédio e árvore fazem sombra
-			sol.directional_shadow_max_distance = 80.0
+			sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS   # (22/12) agora prédio e árvore fazem sombra
+			sol.directional_shadow_max_distance = 100.0
+			sol.shadow_blur = 1.1
 	var vp := Engine.get_main_loop().root as Viewport if Engine.get_main_loop() else null
 	if vp and ultra and forward:
 		RenderingServer.gi_set_use_half_resolution(true)   # luz global calculada na metade: quase igual e bem mais leve

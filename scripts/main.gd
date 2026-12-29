@@ -374,12 +374,9 @@ func _cidade() -> void:
 		mapa.raio_descarregar = 640.0
 		if not Dados.grafico_alto():   # gráfico leve: árvores e postes somem mais perto
 			mapa.distancia_arvores = 260.0
-			mapa.distancia_arvore_real = 55.0
 			mapa.distancia_postes = 180.0
 			mapa.max_luzes = 5
 	aplicar_graficos()
-	if OS.has_environment("DROPS_SEMARV"):
-		mapa.distancia_arvore_real = 0.01
 	add_child(mapa)
 	rede.carregar("res://mapa_cic/ruas.json")
 	mapa.carregar_perto(mapa.posicao_spawn())

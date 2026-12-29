@@ -8,6 +8,22 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+CID CAMPELO, ÁRVORES E VISUAL (29/12, versão 2026-12-29a)
+- RUA DESEMBARGADOR CID CAMPELO, da Radialista até a Dom José (uns 230 m, 40 prédios dos dois lados), pelas fotos de rua. Nas
+  placas vai só o nome padrão do comércio (PANIFICADORA, AUTO ESCOLA, CASA DE CARNES...), sem o nome próprio da loja.
+  mapa_cic/gerador/lojas.py: o prédio de comércio andar por andar (Loja: terreo, andar, laje, telhado), toldo, mercadoria e coisas
+  de calçada. mapa_cic/gerador/ruas_cid.py: os lotes. letreiros.py: o desenho das placas (atlas de 2048 x 4096).
+- LOJA DO DRAFAEL mudou pro terreno vazio da Rua Ilhabela (mapa_cic.json > concessionaria). O terreno foi aterrado ali: ATERROS em
+  rua_real.py mexe no chão dos blocos e no terreno.bin. A quadra ficou vazia, como na vida real.
+- ÁRVORES NOVAS: 4 espécies leves (uns 650 triângulos) feitas de árvore escaneada: ferramentas/arvores_leves.py (precisa do bpy).
+  mapa_cic/gerador/arvores.py escolhe lugar, espécie e tamanho (não encosta em casa nem rua) e grava arvores.json.
+  O DEFEITO DAS ANTIGAS: material com ALPHA que encostava na luz global da oficina (VoxelGI) perdia a luz do céu e ficava preto.
+  Por isso a luz global agora só liga com a câmera na Drops, e grade, faixa e copa perto dela usam discard (sem ALPHA).
+- CAPIM 3D em volta da câmera (scripts/capim.gd, shaders/capim.gdshader); onde nasce: mapa_cic/capim.png (gerador/capim.py).
+- Cor das casas antigas desbotada (parecia brinquedo), tinta de rua gasta, calçada com cimento de verdade, sombra sem dente de serra.
+- VIGIA DO FPS: a meta no PC é 60. Sobrando placa ele sobe o gráfico sozinho; pesando, desce (Dados._vigiar_fps).
+- Ordem pra gerar tudo: rua_real.py, arvores.py, capim.py (os três em mapa_cic/gerador) e abrir o Godot.
+
 RUAS REAIS (28/12, versão 2026-12-28b)
 - A RUA DA DROPS (Eng. Luiz Gastão Mendes Lima, entre a Haroldo Maravalhas e a Cid Campelo) foi refeita casa por casa pelas
   fotos de rua: muro, portão, grade, telhado, calçada remendada, guia, poste escuro, fios, mato e carro estacionado.
