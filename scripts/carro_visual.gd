@@ -567,6 +567,12 @@ func descartar_polir() -> void:
 ## carro novo na sua mão: ainda não passou pela regra da reforma? Chega acabado (salva no carro).
 ## Só pro carro do jogador (carro da rua, do encontro e da loja continua bonito).
 func garantir_sucata() -> void:
+	if Dados.modo == "livre" and not Dados.reforma and not (Dados.configs.get(str(d["id"]), {}) as Dictionary).has("amassados") \
+			and not ((c.get("amassados", []) as Array).is_empty() and (c.get("desgaste", {}) as Dictionary).is_empty()):
+		restaurar()                                   # (29/12) carro que já vem batido de fábrica (Saveiro G3), com CARRO NOVO escolhido
+		Dados.mudar("amassados", [])
+		Dados.mudar("desgaste", {})
+		return
 	if not (c.get("amassados", []) as Array).is_empty() and not c.has("dentes_ok"):
 		# (23/12) carro salvo antes do conserto: tira os amassados que nasceram em lataria escondida
 		var bons := (c["amassados"] as Array).filter(func(a): return dente_a_vista(Vector3(float(a[0]), float(a[1]), float(a[2])), float(a[3])))
@@ -576,7 +582,7 @@ func garantir_sucata() -> void:
 		Dados.mudar("dentes_ok", true)
 		_usar_reforma()
 		return
-	if c.has("amassados") or not Dados.reforma or Dados.indice_de(str(d["id"])) < 0:
+	if c.has("amassados") or (Dados.modo == "livre" and not Dados.reforma) or Dados.indice_de(str(d["id"])) < 0:
 		return
 	var s := gerar_sucata()
 	if bool(c.get("so_tinta", false)):            # (23/12) serviço só de pintura: tinta velha, sem amassado
@@ -1689,6 +1695,31 @@ func frear(sim: bool) -> void:
 	_freando = sim
 	for m in _lanternas:
 		m.set_shader_parameter("freio", 1.0 if sim else 0.0)
+	for e in _lanternas_std:                      # (29/12) os outros carros também acendem a luz de freio
+		(e[0] as StandardMaterial3D).emission_energy_multiplier = float(e[1]) * (3.2 if sim else 1.0)
+
+
+var _lanternas_std: Array = []            # [material, brilho apagado]
+## (29/12) lente vermelha/laranja da lanterna: vinha como "vidro" e virava vidro fumê (RS6, Golf GTI, Fortuner, Ranger com a
+## lanterna branca ou cinza). null = é vidro de janela mesmo
+func _lente_vermelha(sm: BaseMaterial3D) -> StandardMaterial3D:
+	if sm == null:
+		return null
+	var c := sm.albedo_color
+	if c.r < 0.15 or c.b > c.r * 0.35 or c.g > c.r * 0.35:
+		return null
+	var laranja := c.g > c.r * 0.15
+	var l := StandardMaterial3D.new()
+	l.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	l.albedo_color = Color(0.85, 0.3, 0.02, 0.6) if laranja else Color(0.62, 0.01, 0.015, 0.72)
+	l.roughness = 0.06
+	l.metallic_specular = 0.6
+	l.emission_enabled = true
+	l.emission = Color(1.0, 0.4, 0.05) if laranja else Color(1.0, 0.05, 0.04)
+	l.emission_energy_multiplier = 0.06 if laranja else 0.4
+	if not laranja:
+		_lanternas_std.append([l, 0.4])
+	return l
 
 
 func _lente_cor(cor: Color, luz: Color, aceso: float, claro := 0.0) -> ShaderMaterial:
@@ -1730,6 +1761,9 @@ func _material_para(cls: String, orig: Material) -> Material:
 			_lanternas.append(tl)
 			return tl
 		"vidro":
+			var verm := _lente_vermelha(sm)
+			if verm:
+				return verm
 			var v := _shader("res://scripts/shaders/vidro.gdshader")
 			v.set_shader_parameter("pbr", usa_pbr(d))
 			if sm and sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and sm.albedo_color.a < 0.95:
@@ -1753,6 +1787,8 @@ func _material_para(cls: String, orig: Material) -> Material:
 			var cor := Color(1.0, 0.97, 0.9) if cls == "farol" else Color(1.0, 0.08, 0.1)
 			if sm == null or (sm.albedo_texture == null and cls == "lanterna"):
 				l.albedo_color = Color(0.5, 0.02, 0.03) if cls == "lanterna" else Color(0.95, 0.95, 1.0)
+			elif cls == "lanterna" and sm.resource_name.begins_with("TAIL__TRAS_"):      # foto de farol usada atrás: pinta de vermelho
+				l.albedo_color = Color(0.85, 0.1, 0.1, maxf(sm.albedo_color.a, 0.8))
 			l.emission_enabled = true
 			l.emission = cor
 			if l.albedo_texture:
@@ -1761,6 +1797,9 @@ func _material_para(cls: String, orig: Material) -> Material:
 			else:
 				l.emission_energy_multiplier = 1.2 if cls == "farol" else 1.4
 			l.roughness = minf(l.roughness, 0.15)
+			if cls == "lanterna":
+				l.emission_energy_multiplier *= 0.6
+				_lanternas_std.append([l, l.emission_energy_multiplier])
 			return l
 	return null
 

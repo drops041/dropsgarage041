@@ -533,6 +533,8 @@ func _trocar_carro(passo: int) -> void:
 	add_child(visual)
 	visual.position = Vector3(0, 0, 0.4)
 	visual.montar(Dados.carro(), Dados.cfg())
+	if Dados.modo == "livre":
+		visual.garantir_sucata()      # escolheu PISEIRA: já aparece batido aqui, do jeito que vai pra rua
 	nome_l.text = Dados.carro()["nome"]
 	for n in partes_box.get_children():
 		n.queue_free()
@@ -579,6 +581,45 @@ func _mudar(chave: String, valor) -> void:
 	visual.atualizar(Dados.cfg())
 	_montar_aba()
 	_atualizar_conta()
+
+
+# ---------------------------------------------------------------- (29/12, pedido do dono) carro novo ou piseira (modo livre)
+## Quem quer só dar um rolê pega o carro inteiro; quem quer reformar pega ele batido. A última escolha vale pros próximos carros
+func _estado_do_carro() -> void:
+	_titulo("Estado do carro")
+	var dg := visual.desgaste("carro")
+	var batido := not (Dados.cfg().get("amassados", []) as Array).is_empty() or float(dg["v"]) > 0.05 or float(dg["f"]) > 0.05
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	conteudo.add_child(h)
+	for e in [["CARRO NOVO", "inteiro, pronto pro rolê", not batido, deixar_novo], ["PISEIRA", "batido, pra você reformar", batido, deixar_piseira]]:
+		var b := _botao("%s\n%s" % [e[0], e[1]], e[2])
+		b.add_theme_font_size_override("font_size", 16)
+		b.custom_minimum_size = Vector2(0, 62)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_stretch_ratio = 1.0
+		b.pressed.connect(e[3])
+		h.add_child(b)
+
+
+func deixar_novo() -> void:
+	Dados.reforma = false
+	visual.restaurar()
+	Dados.mudar("lixado", 0.0)
+	Dados.mudar("desgaste", {})
+	_mudar("amassados", [])
+
+
+func deixar_piseira() -> void:
+	Dados.reforma = true
+	var id := str(Dados.carro()["id"])
+	for k in ["amassados", "desgaste", "dentes_ok", "lixado", "polido", "fosca"]:
+		(Dados.configs.get(id, {}) as Dictionary).erase(k)
+	visual.descartar_lixa()
+	visual.c = Dados.cfg()
+	visual.garantir_sucata()
+	visual.atualizar(Dados.cfg())
+	_montar_aba()
 
 
 ## o protagonista em pé do lado do carro (só na aba do guarda-roupa)
@@ -1172,6 +1213,8 @@ func _montar_aba() -> void:
 			_linha("Recuo dianteiro", "recuo", 0.5, -6.0, 8.0, c, "%.1f cm", "rodas da frente: + = pra dentro, − = pra fora")
 			_linha("Recuo traseiro", "recuo_tras", 0.5, -6.0, 8.0, c, "%.1f cm", "rodas de trás: + = pra dentro, − = pra fora")
 		"pintura":
+			if Dados.modo == "livre":
+				_estado_do_carro()
 			_titulo("Cor")
 			_cores(Dados.CORES_TINTA, "cor", str(c["cor"]))
 			_titulo("Acabamento")

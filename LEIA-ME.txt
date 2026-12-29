@@ -8,6 +8,12 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+CARRO NOVO OU PISEIRA (29/12, versão 2026-12-29c)
+- Garagem, modo livre, aba PINTURA: CARRO NOVO (inteiro) ou PISEIRA (batido, com tinta velha, pra reformar). O padrão agora é o
+  CARRO NOVO; a última escolha vale pros próximos carros (Dados.reforma). No modo história nada mudou. Teste: testes/teste_estado.tscn
+- LANTERNAS: lente vermelha que virava vidro fumê, e carros com lanterna traseira branca ou cinza (RS6, Golf GTI, Fortuner, Ranger,
+  Clio, Astra, Saveiro G3). ferramentas/lanterna_tras.py. A luz de freio agora acende mais forte em todos os carros.
+
 RODA NO CHÃO, ENGASGOS E PAREDE DAS RODAS (29/12, versão 2026-12-29b)
 - RODA ENTRANDO NO ASFALTO: o Godot informa a roda da física uns 4 cm mais baixa do que ela está. Agora main.gd mede o chão em 3
   pontos embaixo de cada pneu (_altura_das_rodas) e mostra roda e lataria entre um passo e outro da física (_por_suspensao).

@@ -38,7 +38,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-29b"
+const VERSAO_JOGO := "2026-12-29c"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -102,7 +102,7 @@ var configs := {}            # id do carro -> configuração
 var dinheiro := 1000000
 var recordes := {}
 var modo := "livre"          # "livre" (tudo liberado, como sempre foi) ou "historia"
-var reforma := true          # (19/12) carro novo na sua mão chega acabado pra reformar (amassado, tinta velha)
+var reforma := OS.has_environment("DROPS_TESTE") or so_oficina()   # modo livre: true = PISEIRA (carro chega batido pra reformar), false = CARRO NOVO. Escolhe na garagem, aba PINTURA
 var historia := {}           # (modo história) {"etapa", "garagem": [ids dos carros que você tem], "nivel", "xp"}
 var _livre := {}             # guarda o modo livre enquanto joga a história
 var _voltar_historia := false
@@ -421,7 +421,8 @@ func _ready() -> void:
 				graf_auto = true
 			if not salvo.has("v50") and graficos == "ultra":
 				nivel_ultra = 2      # (29/12) começar do cheio fazia o gráfico trocar de nível três vezes logo na saída (cada troca dá um engasgo)
-			reforma = bool(salvo.get("reforma", true))
+			if salvo.has("v51") and not OS.has_environment("DROPS_TESTE") and not so_oficina():      # (29/12) antes era sempre batido; agora o padrão é o carro novo
+				reforma = bool(salvo.get("reforma", false))
 			sala_garagem = str(salvo.get("sala_garagem", "nova"))
 			tutorial_feito = bool(salvo.get("tutorial", false))
 			dicas = salvo.get("dicas", {}) if salvo.get("dicas", {}) is Dictionary else {}
@@ -625,7 +626,7 @@ func salvar() -> void:
 	var lv := _livre if modo == "historia" else {"idx": idx, "configs": configs, "dinheiro": dinheiro}
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "v50": true, "graf_auto": graf_auto, "nivel_ultra": nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
+		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "v50": true, "v51": true, "graf_auto": graf_auto, "nivel_ultra": nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
 	if modo == "historia":
 		var h := FileAccess.open(ARQUIVO_HISTORIA, FileAccess.WRITE)
 		if h:
