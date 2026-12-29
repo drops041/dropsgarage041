@@ -45,6 +45,13 @@ static func placa_forte() -> bool:
 	return re.search(nome) != null
 
 
+## borda lisa no Forward+: MSAA 2x + SMAA (o SMAA é só um passo no fim da imagem, não mexe nos materiais)
+static func borda(vp: Viewport) -> void:
+	vp.use_taa = false
+	vp.msaa_3d = Viewport.MSAA_DISABLED if Dados.placa_sem_msaa() else Viewport.MSAA_2X
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
+
+
 static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) -> void:
 	if env == null:
 		return
@@ -118,13 +125,9 @@ static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) ->
 		RenderingServer.gi_set_use_half_resolution(true)   # luz global calculada na metade: quase igual e bem mais leve
 		var esc := escala_ultra(float(DisplayServer.window_get_size().y))
 		vp.scaling_3d_scale = esc
-		if esc > 1.15:
-			# imagem maior que a tela, reduzida: borda lisa sem o "fantasma" do antisserrilhado temporal
-			vp.use_taa = false
-			if not Dados.placa_sem_msaa():
-				vp.msaa_3d = Viewport.MSAA_2X
-		else:
-			vp.use_taa = true   # some o "chiado" das bordas finas (grade, fio, folha)
+		# (29/12) o antisserrilhado é o MESMO em todos os níveis. Antes os níveis 2 e 3 ligavam o temporal (TAA), e a troca
+		# fazia a placa refazer o efeito de tudo que estava na cena (1.378 de uma vez): cada degrau do vigia era um travamento
+		borda(vp)
 	elif vp:
 		vp.use_taa = false
 		if alto and vp.scaling_3d_scale > 1.0:

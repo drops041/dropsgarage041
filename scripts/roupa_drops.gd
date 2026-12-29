@@ -104,9 +104,10 @@ static func _fone(mi: MeshInstance3D) -> ShaderMaterial:
 ## pele: a luz entra um pouco e sai avermelhada (orelha, nariz, dedo) em vez de parecer plástico
 static func _pele(mi: MeshInstance3D) -> StandardMaterial3D:
 	var m := _padrao("pele", mi)
-	m.subsurf_scatter_enabled = true
-	m.subsurf_scatter_strength = 0.22
-	m.subsurf_scatter_skin_mode = true
+	# (29/12) era "subsurface scattering": bastava o boneco aparecer pra placa refazer o efeito de TUDO que estava na
+	# cena (1.863 de uma vez, medido no PC do dono: clicava em A PÉ e o jogo travava). A luz por trás dá quase o mesmo tom
+	m.backlight_enabled = true
+	m.backlight = Color(0.11, 0.03, 0.02)
 	m.metallic = 0.0
 	m.metallic_texture = null
 	m.metallic_specular = 0.38

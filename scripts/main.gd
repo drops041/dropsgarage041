@@ -341,8 +341,11 @@ func aplicar_graficos() -> void:
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if Dados.nivel_ultra < 2 else Viewport.SCREEN_SPACE_AA_FXAA
 	elif alto:
 		vp.scaling_3d_scale = 1.0
-		vp.msaa_3d = Viewport.MSAA_4X
-		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED   # o FXAA borrava as texturas; o MSAA já tira o serrilhado
+		if Dados.forward():
+			Graficos.borda(vp)
+		else:
+			vp.msaa_3d = Viewport.MSAA_4X
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED   # o FXAA borrava as texturas; o MSAA já tira o serrilhado
 	elif Dados.leve():
 		vp.scaling_3d_scale = 0.75
 		vp.msaa_3d = Viewport.MSAA_DISABLED
@@ -1251,11 +1254,14 @@ func _physics_process(dt: float) -> void:
 	tempo += dt
 	if _teste:
 		_roteiro_teste()
+	if not pe and not (congelado or foto or mapa_aberto):
+		_ancora_ok = false
 	if (congelado or foto or mapa_aberto) and not pe:
 		_vel_ant = carro.linear_velocity
 		carro.engine_force = 0.0
 		carro.brake = 60.0
 		carro.steering = 0.0
+		_freio_de_mao()
 		_suspensao(dt)
 		return
 	if oficina and oficina.elev:                             # (24/12) plataforma do segundo andar (com ou sem carro em cima)
@@ -1278,6 +1284,7 @@ func _physics_process(dt: float) -> void:
 		carro.engine_force = 0.0
 		carro.brake = 40.0
 		carro.steering = 0.0
+		_freio_de_mao()
 		for f in fumaca:
 			f.emitting = false
 		_suspensao(dt)
@@ -1347,6 +1354,32 @@ func _physics_process(dt: float) -> void:
 
 
 ## partida e depois o motor em marcha lenta
+## (29/12) "a gente sai pra olhar o carro e ele continua andando na descida": o freio da física só segura a RODA, e o carro
+## escorrega devagarinho na ladeira. Com o freio de mão puxado ele guarda o lugar onde parou e fica nele. Só no plano do
+## chão: a suspensão (o app do celular a pé, o elevador) continua subindo e descendo normal
+var _ancora := Vector3.ZERO
+var _ancora_giro := 0.0
+var _ancora_ok := false
+func _freio_de_mao() -> void:
+	if carro.freeze:
+		_ancora_ok = false
+		return
+	var p := carro.global_position
+	var giro := carro.global_basis.get_euler().y
+	var v := carro.linear_velocity
+	if not _ancora_ok or Vector2(p.x - _ancora.x, p.z - _ancora.z).length() > 0.5:   # acabou de parar, ou alguém levou o carro
+		_ancora_ok = Vector2(v.x, v.z).length() < 0.6 and carro.global_basis.y.y > 0.5 and rodas.any(func(w): return w.is_in_contact())
+		_ancora = p
+		_ancora_giro = giro
+		return
+	var falta := Vector2(_ancora.x - p.x, _ancora.z - p.z) * 6.0
+	falta = falta.limit_length(0.5)
+	carro.linear_velocity = Vector3(falta.x, v.y, falta.y)
+	var w := carro.angular_velocity
+	w.y = clampf(wrapf(_ancora_giro - giro, -PI, PI) * 6.0, -0.5, 0.5)
+	carro.angular_velocity = w
+
+
 func _ligar_motor() -> void:
 	_motor_ligado = true
 	if ronco:
@@ -4940,7 +4973,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

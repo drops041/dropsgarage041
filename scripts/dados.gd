@@ -40,7 +40,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-29d"
+const VERSAO_JOGO := "2026-12-29e"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -163,7 +163,9 @@ func _vigiar_fps(dt: float) -> void:
 	_fps_ruim = _fps_ruim + 1 if fps < (27.0 if celular() else 55.0) else 0   # celular: a meta é 30
 	_folga = _folga + 1 if not celular() and placa > 0.1 and placa < 9.0 and (fps > 85.0 or DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED and fps > 57.0) else 0
 	var agora := 4 if graficos == "alto" else nivel_ultra       # 0 = tudo ligado ... 3, e 4 = o ALTO
-	if _folga >= 15 and agora > 0 and agora - 1 > _teto_vigia:
+	# (29/12) só sobe NA RUA: na garagem (um carro numa sala) sempre sobra placa, ele subia pro máximo lá dentro e a rua
+	# abria pesada, caindo de degrau em degrau
+	if _folga >= 15 and agora > 0 and agora - 1 > _teto_vigia and _cena_fps and _cena_fps.scene_file_path.ends_with("main.tscn"):
 		_folga = 0
 		_t_fps = -8.0
 		graficos = "ultra"
