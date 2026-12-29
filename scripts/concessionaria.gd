@@ -261,7 +261,7 @@ func _letras(t: String, pos: Vector3, tam: int, px: float, cor: Color, fonte: Fo
 
 
 ## faixa de preço de cada andar: até [0] no térreo, até [1] no 2º, o resto no 3º
-const FAIXAS := [20000, 80000]      # (29/12) 42 carros: 11 no térreo, 15 no meio, 16 em cima
+const FAIXAS := [20000, 80000]      # (29/12) 43 carros: 11 no térreo, 16 no meio, 16 em cima
 
 func _placa_do_andar(k: int, fonte: Font) -> void:
 	var y0 := PE * k

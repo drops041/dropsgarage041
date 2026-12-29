@@ -49,6 +49,7 @@ Cachacinha (f147)         lael.eugenio / CC BY 4.0 / sketchfab.com/3d-models/6c6
 B,emi 36 (e36)            Martin Trafas (TinoD2) / CC BY 4.0 / sketchfab.com/3d-models/762b90efd3dc413cb61c3e3c8097b8ac — interior do Cívico
 Cívico (civic98)          tiedtke, em cima do modelo de Louweee___ / CC BY 4.0 / sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a
 G4 (golg4)                Nickzin.X7 (Tr.Nicolas) / CC BY 4.0 / sketchfab.com/3d-models/cc47a6a1c2da485bba7c061ab0d5a5c7
+G4 4 Portas (golg4p4)     o mesmo modelo do G4 (Nickzin.X7 / CC BY 4.0), transformado em 4 portas aqui (ferramentas/g4_4portas.py)
 Viagem (voyage)           lael.eugenio / CC BY 4.0 / sketchfab.com/3d-models/d5527fb1aff24ba0bc785370ffb14fba
 Cadete (kadett)           denermahlke / CC BY 4.0 / sketchfab.com/3d-models/e551d92e5dd146cbb9a89a1237e88763
 Canecão 6 (opala)         ClrModels (Chamicall fire) / CC BY 4.0 / sketchfab.com/3d-models/94c57c65e64546f2ae5fd179e8580c11

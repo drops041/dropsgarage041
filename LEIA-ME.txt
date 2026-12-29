@@ -29,6 +29,8 @@ DEZ CARROS E ONZE RODAS NOVAS (29/12, versão 2026-12-29d)
   LICENCAS.txt). Receita de cada um em ferramentas/carros_novos_2912.py (emblemas fora, portas/capô/porta-malas separados, forro, assoalho,
   lentes, grelhas). Ordem importa: f147 antes do uno, civic98 antes do e36, voyage antes do xr3 (um empresta o interior pro outro).
   Depois de mexer: reimportar no Godot, ferramentas/sombra_carros.py e ferramentas/medir_cofre.gd. XR e Cívico não abrem porta (chapa única).
+- G4 4 PORTAS (golg4p4): feito a partir do G4 por ferramentas/g4_4portas.py (coluna 14 cm pra frente, porta de trás recortada no batente que
+  já existia escondido, vidro dividido, forro e maçaneta). Mexeu no golg4.glb? Rode a ferramenta de novo e reimporte.
 - RODAS: Gota Drops (desenho original nosso: ferramentas/roda_gota.py) e mais 10 (ferramentas/rodas_2912.py). Marca de fábrica não vai em
   nenhuma; onde tinha, entrou tampa da Drops. Ícone: ferramentas/icones_rodas.gd. Foto de estúdio: ferramentas/foto_roda.gd.
 - PORTA COM TOM DIFERENTE da lataria (Sandeiro, Esse Dez e forros da G5, Astral, G3): a normal era girada pro lado errado quando a porta era

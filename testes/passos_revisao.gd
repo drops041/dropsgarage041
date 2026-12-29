@@ -1,5 +1,5 @@
 extends RefCounted
-## (29/12) REVISÃO: os 42 carros, um por um: sai e entra com animação e confere altura do carro (suspensão), rodas no chão, porta
+## (29/12) REVISÃO: os carros do jogo, um por um: sai e entra com animação e confere altura do carro (suspensão), rodas no chão, porta
 ## fechada no fim, boneco do lado de fora e em pé no chão, dirigindo de novo e andando. DROPS_TESTE=revisao [DROPS_SO=id,id]
 var m: Node
 var ids: Array = []
