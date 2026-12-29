@@ -92,6 +92,9 @@ func montar(dados: Dictionary, cfg: Dictionary, rodas_paradas := true) -> void:
 	sombra.set_meta("sombra", true)
 	add_child(sombra)
 	atualizar(cfg)
+	luz_do_farol(0.0)
+	if not enfeite:
+		luzes = LuzesCarro.montar(self)
 
 
 ## (24/12) SOMBRA SIMPLES: a sombra do carro sai de uma malha só por parte (ferramentas/sombra_carros.py), em vez de cada
@@ -1686,7 +1689,29 @@ func _plastico_na_frente(orig: Material) -> ShaderMaterial:
 	return m
 
 
+var luzes: LuzesCarro = null                 # (29/12) farol, milha, seta e barra limpa (só no carro que se dirige)
+var _farois: Array = []                      # [material, brilho de antes] do farol e do refletor que vieram no modelo
+var _luz_farol := -1.0
 var _lanternas: Array[ShaderMaterial] = []   # (visual 2) lentes vermelhas: acendem mais no freio
+
+
+## (29/12) o farol do modelo vinha aceso o tempo todo (branco chapado). Agora apagado ele é vidro com refletor, e só acende
+## quando liga. 0 = apagado, 1 = ligado
+func luz_do_farol(n: float) -> void:
+	if is_equal_approx(n, _luz_farol):
+		return
+	_luz_farol = n
+	for e in _farois:
+		(e[0] as StandardMaterial3D).emission_energy_multiplier = lerpf(0.05, float(e[1]), n)
+	_acender_lanternas()
+
+
+## lanterna traseira: apagada, posição (farol ligado) ou freio
+func _acender_lanternas() -> void:
+	for m in _lanternas:
+		m.set_shader_parameter("freio", 1.0 if _freando else 0.22 * maxf(_luz_farol, 0.0))
+	for e in _lanternas_std:                      # (29/12) os outros carros também acendem a luz de freio
+		(e[0] as StandardMaterial3D).emission_energy_multiplier = float(e[1]) * (3.2 if _freando else 1.0 + 0.6 * maxf(_luz_farol, 0.0))
 
 
 ## (visual 2) luz de freio: as lanternas vermelhas acendem forte
@@ -1695,10 +1720,7 @@ func frear(sim: bool) -> void:
 	if sim == _freando:
 		return
 	_freando = sim
-	for m in _lanternas:
-		m.set_shader_parameter("freio", 1.0 if sim else 0.0)
-	for e in _lanternas_std:                      # (29/12) os outros carros também acendem a luz de freio
-		(e[0] as StandardMaterial3D).emission_energy_multiplier = float(e[1]) * (3.2 if sim else 1.0)
+	_acender_lanternas()
 
 
 var _lanternas_std: Array = []            # [material, brilho apagado]
@@ -1751,6 +1773,7 @@ func _material_para(cls: String, orig: Material) -> Material:
 				rf.emission_enabled = true
 				rf.emission = Color(1.0, 0.97, 0.92)
 				rf.emission_energy_multiplier = 0.18
+				_farois.append([rf, 0.9])
 			return rf
 		"lente":
 			return _shader("res://scripts/shaders/lente.gdshader")
@@ -1799,6 +1822,14 @@ func _material_para(cls: String, orig: Material) -> Material:
 			else:
 				l.emission_energy_multiplier = 1.2 if cls == "farol" else 1.4
 			l.roughness = minf(l.roughness, 0.15)
+			if cls == "farol":
+				_farois.append([l, l.emission_energy_multiplier])
+				if sm and sm.resource_name in ["Gol_headlight", "Gol_cornerlight"]:
+					l.albedo_color = Color(1.0, 1.0, 0.60)      # a foto do farol do G2 é azulada
+				if l.albedo_texture == null:      # sem foto no farol: vidro com refletor atrás (era branco puro)
+					l.albedo_color = Color(0.70, 0.72, 0.75)
+					l.metallic = 0.75
+					l.roughness = 0.16
 			if cls == "lanterna":
 				l.emission_energy_multiplier *= 0.6
 				_lanternas_std.append([l, l.emission_energy_multiplier])

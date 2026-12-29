@@ -9,6 +9,14 @@ Como abrir
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
 DEZ CARROS E ONZE RODAS NOVAS (29/12, versão 2026-12-29d)
+- FAROL, MILHA E BARRA LIMPA (29/12): botãozinho do farol na esquerda da tela, ou tecla L. 1 clique liga farol e milha; 2 cliques ligam a
+  barra limpa (jogo de luz que alterna farol, milha e seta); com ela ligada, 1 clique troca o efeito. São 11 efeitos (scripts/luzes_carro.gd),
+  um deles no grave do som. Funciona a pé também, perto do carro. Onde fica cada lâmpada: ferramentas/luzes_carros.py grava "luzes" no
+  carros.json (carro novo: fotos retas em testes/fotos_luzes.tscn e distância em testes/profundidade.tscn). Conferir: DROPS_LUZ="tudo" em
+  testes/fotos_luzes.tscn e DROPS_TESTE=luz. O farol do modelo agora nasce apagado (vinha branco o tempo todo).
+- CARRO AFUNDAVA AO SAIR (29/12): o freio de mão escrevia a velocidade do carro a cada passo e apagava a força da suspensão. NUNCA escrever
+  linear_velocity num VehicleBody3D a cada passo: usar apply_central_impulse. DROPS_TESTE=revisao passa os 42 carros saindo e entrando e
+  confere altura, portas, boneco e se o carro anda.
 - DONO DIRIGINDO, ENTRANDO E SAINDO (29/12): scripts/motorista.gd. O boneco do carro é a mesma Pessoa de quando está a pé. Banco e
   volante de cada carro: "motorista" no carros.json (v = meio do volante, g = inclinação, r = raio, b = canto do encosto com o
   assento, no espaço do corpo). Carro novo: medir com testes/fotos_motorista.tscn (carro cortado) e conferir com DROPS_MOTORISTA=1.

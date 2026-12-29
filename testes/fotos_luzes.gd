@@ -8,12 +8,14 @@ func _ready() -> void:
 	e.sky = ceu; e.background_mode = Environment.BG_COLOR; e.background_color = Color(0.35, 0.4, 0.46)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; e.ambient_light_energy = 1.3
 	var cam := Camera3D.new(); add_child(cam); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 2.4 * 9.0 / 16.0; cam.near = 0.1; cam.far = 20.0
+	if OS.has_environment("DROPS_NOITE"):
+		e.ambient_light_energy = 0.35; e.glow_enabled = true; e.glow_bloom = 0.08; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.background_color = Color(0.05, 0.06, 0.08)
 	var so := OS.get_environment("DROPS_SO")
 	await get_tree().create_timer(2.5).timeout
 	for d in Dados.carros:
 		if so != "" and not (str(d["id"]) in so.split(",")):
 			continue
-		var cv := CarroVisual.new(); cv.enfeite = true; add_child(cv)
+		var cv := CarroVisual.new(); cv.enfeite = not OS.has_environment("DROPS_LUZ"); add_child(cv)
 		var cfg: Dictionary = (d["padrao"] as Dictionary).duplicate(true)
 		cfg["neon"] = "off"
 		cv.montar(d, cfg, false)

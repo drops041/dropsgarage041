@@ -540,6 +540,7 @@ func _transito() -> void:
 		m.add_child(cv)
 		cv.montar(Dados.carros[i], c, true)
 		cv.por_motorista()   # (v40) ninguém dirigindo era macabro
+		cv.luz_do_farol(1.0)      # (29/12) carro andando no fim de tarde: farol ligado
 		if pm and m.policia:
 			m.policia.vestir(cv)
 		if Dados.leve():

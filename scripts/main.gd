@@ -1186,6 +1186,7 @@ func _criar_carro(pos: Vector3, giro: float) -> void:
 		motorista = Motorista.new(self)
 		add_child(motorista)
 	motorista.carro_novo()
+	_cor_botao_luz()      # carro novo chega de luz apagada
 
 
 # ---------------------------------------------------------------- física / direção
@@ -1379,10 +1380,11 @@ func _freio_de_mao() -> void:
 		return
 	var falta := Vector2(_ancora.x - p.x, _ancora.z - p.z) * 6.0
 	falta = falta.limit_length(0.5)
-	carro.linear_velocity = Vector3(falta.x, v.y, falta.y)
-	var w := carro.angular_velocity
-	w.y = clampf(wrapf(_ancora_giro - giro, -PI, PI) * 6.0, -0.5, 0.5)
-	carro.angular_velocity = w
+	# SÓ EMPURRÃO de lado, nunca escrever a velocidade: escrever apaga o empurrão da suspensão daquele passo, e o carro
+	# caía até a barriga encostar no chão, com as rodas enterradas (foto do dono, 29/12)
+	carro.apply_central_impulse(Vector3(falta.x - v.x, 0.0, falta.y - v.z) * carro.mass * 0.6)
+	var quer_w := clampf(wrapf(_ancora_giro - giro, -PI, PI) * 6.0, -0.5, 0.5)
+	carro.apply_torque_impulse(Vector3.UP * (quer_w - carro.angular_velocity.y) * carro.mass * 0.9)
 
 
 func _ligar_motor() -> void:
@@ -2194,6 +2196,59 @@ func _modo_hud() -> void:
 	_estilo_ar()
 
 
+# ---------------------------------------------------------------- farol e barra limpa
+var _luz_t := -9.0             # hora do último clique
+var _luz_antes := false        # como o farol estava antes do primeiro clique
+var _luz_efeito := 0
+
+## um clique: farol e milha (na hora, sem esperar o segundo). Dois cliques seguidos: liga ou desliga a barra limpa.
+## Com a barra limpa ligada, um clique troca o efeito
+func clique_luz() -> void:
+	var l: LuzesCarro = visual.luzes if visual else null
+	if l == null or carro == null:
+		return
+	if pe and pessoa and pessoa.global_position.distance_to(carro.global_position) > 30.0:
+		toast("CHEGA MAIS PERTO DO CARRO")
+		return
+	var agora := Time.get_ticks_msec() / 1000.0
+	var dois := agora - _luz_t < 0.38
+	_luz_t = -9.0 if dois else agora
+	if dois:
+		l.farol = _luz_antes
+		l.efeito = _luz_efeito
+		l.alternar_barra()
+		toast(("BARRA LIMPA LIGADA · " + LuzesCarro.EFEITOS[l.efeito]) if l.barra else "BARRA LIMPA DESLIGADA", 1.8)
+	else:
+		_luz_antes = l.farol
+		_luz_efeito = l.efeito
+		if l.barra:
+			toast(l.proximo_efeito(), 1.4)
+		else:
+			l.alternar_farol()
+			toast((("FAROL E MILHA" if l.tem_milha else "FAROL") + (" LIGADO" if l.farol else " DESLIGADO")) + ("  ·  2 cliques: barra limpa" if l.farol else ""), 1.6)
+	_cor_botao_luz()
+
+
+func _cor_botao_luz() -> void:
+	if not botoes.has("luz"):
+		return
+	var b: Button = botoes["luz"]
+	var l: LuzesCarro = visual.luzes if visual else null
+	var fundo := Color(0.05, 0.05, 0.07, 0.6)
+	var borda := Color(1, 1, 1, 0.35)
+	if l and l.barra:
+		fundo = Color(0.45, 0.17, 0.02, 0.85)
+		borda = Color(1.0, 0.5, 0.1, 1.0)
+	elif l and l.farol:
+		fundo = Color(0.30, 0.25, 0.02, 0.85)
+		borda = AMARELO
+	var e := _estilo(fundo, borda, 14)
+	e.set_content_margin_all(8)
+	for n in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(n, e)
+	b.modulate = Color(1, 1, 1, 1.0 if l and l.acesa() else 0.8)
+
+
 ## suspensão a ar: no carro é o painel; a pé vira o app "DROPS AIR" no celular na mão do personagem
 func _abrir_ar() -> void:
 	if pe and pessoa and carro and pessoa.global_position.distance_to(carro.global_position) > 25.0:
@@ -2392,6 +2447,8 @@ func _input(e: InputEvent) -> void:
 		elif k == KEY_F9 and OS.is_debug_build() and Dados.modo == "historia":   # (23/12) SÓ NO TESTE: sobe um nível
 			Dados.ganhar_xp(Dados.xp_do_nivel(Dados.nivel() + 1) - int(Dados.historia.get("xp", 0)), "teste")
 			if visual: visual._usar_reforma()
+		elif k == KEY_L:   # (29/12) farol (um toque) e barra limpa (dois toques)
+			clique_luz()
 		elif k == KEY_N:   # (22/12) liga/desliga toda a música, em qualquer lugar
 			Dados.tocar_musica(not Dados.som_ligado())
 			toast("MÚSICA LIGADA (N desliga)" if Dados.musica_ligada else "MÚSICA DESLIGADA (N liga)", 1.4)
@@ -2563,6 +2620,14 @@ func _hud() -> void:
 	if OS.has_environment("DROPS_PAINEL"):
 		pm.visible = true
 	_botao_ui("FOTO", "foto").pressed.connect(entrar_foto)
+	# (29/12) botãozinho do farol: um clique liga farol e milha, dois cliques ligam a barra limpa (tecla L faz igual)
+	var bl := _botao_ui("", "luz")
+	bl.icon = load("res://imagens/icones/farol.svg")
+	bl.expand_icon = true
+	bl.add_theme_constant_override("icon_max_width", 34)
+	bl.custom_minimum_size = Vector2(56, 56)
+	bl.pressed.connect(clique_luz)
+	_cor_botao_luz()
 	_botao_ui("◎ CÂMERA", "camera").pressed.connect(func(): cam_yaw = 0.0)
 	# botão da mola: suspensão a ar (no carro abre o painel; a pé abre o app no celular)
 	var bmola := _botao_ui("", "ar")
@@ -2789,7 +2854,7 @@ func tela_trabalho(sim: bool) -> void:
 		return
 	toast_t = minf(toast_t, 0.3)
 	var lista: Array = [minimapa, rua_label]
-	for k in ["garagem", "foto", "musica", "camera", "ar"]:
+	for k in ["garagem", "foto", "musica", "camera", "ar", "luz"]:
 		lista.append(botoes.get(k))
 	if role and role.dinheiro_l:
 		lista.append(role.dinheiro_l)
@@ -2821,6 +2886,8 @@ func _posicionar_botoes() -> void:
 		foto_ui.size = t
 	botoes["camera"].position = Vector2(t.x - m - 150, m)
 	botoes["ar"].position = Vector2(m, m + 250)
+	botoes["luz"].size = Vector2(56, 56)
+	botoes["luz"].position = Vector2(m + 11, m + 340)
 	if pe:
 		var tam := ar_painel.get_combined_minimum_size()
 		# celular na lateral direita (não cobre o personagem no meio da tela)
@@ -5017,7 +5084,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()
