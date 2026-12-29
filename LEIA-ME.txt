@@ -8,6 +8,17 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+RUAS REAIS (28/12, versão 2026-12-28b)
+- A RUA DA DROPS (Eng. Luiz Gastão Mendes Lima, entre a Haroldo Maravalhas e a Cid Campelo) foi refeita casa por casa pelas
+  fotos de rua: muro, portão, grade, telhado, calçada remendada, guia, poste escuro, fios, mato e carro estacionado.
+- Pra mexer ou fazer outra rua: mapa_cic/gerador/ruas_drops.py descreve cada lote (r.lote, muro, portao_grade, telha...);
+  pecas_reais.py são as peças; python3 mapa_cic/gerador/rua_real.py tira as casas inventadas daquele trecho, grava
+  blocos/real_<rua>.glb e real.json. Depois é só abrir o Godot (ele importa).
+- No jogo: scripts/rua_real.gd (materiais, plantas, carros, altura da calçada) e shaders/rua_real.gdshader (sujeira no pé do
+  muro, escorrido de chuva, tinta desbotada). O RESTO DO MAPA também ganhou esses materiais e o asfalto velho.
+- Sem número de casa, sem nome de gente e com nome inventado nas lojas.
+- Testes: testes/teste_rua.tscn (fotos só do mapa: DROPS_FOTO, DROPS_VISTAS, DROPS_CARROS) e DROPS_TESTE=guia (carro sobe a guia).
+
 JOGO NO CELULAR, FORA DAS LOJAS (28/12, versão 2026-12-28a)
 - ANDROID: DropsGarageRacha.apk. IPHONE: DropsGarageRacha.ipa (sem assinatura; quem assina é o Sideloadly com o Apple ID de quem
   instala e vale 7 dias).

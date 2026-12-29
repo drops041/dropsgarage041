@@ -48,6 +48,9 @@ func iniciar(cena: Rua) -> void:
 	if CLIENTES.is_empty():
 		CLIENTES.append(PATIO)
 	_encontro()
+	for nome in m.mapa.ruas_reais:      # (28/12) carros estacionados nas ruas refeitas
+		for q in m.mapa.ruas_reais[nome].get("carros", []):
+			m.longe.por(Vector3(q[1], q[2], q[3]), [Dados.modelo("res://modelos/carros/%s.glb" % q[0])], RuaReal.carro.bind(m, q))
 	_ui()
 	_marcador()
 	_transito()

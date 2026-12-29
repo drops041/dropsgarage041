@@ -59,6 +59,9 @@ var _t_nz := 0
 var _t_x0 := 0.0
 var _t_z0 := 0.0
 var _t_res := 2.0
+var ruas_reais := {}       # (28/12) trechos refeitos pelas fotos de rua (real.json) e o que já foi montado
+var _ruas_no := {}
+var _asf_grande: Texture2D
 
 
 func _ready() -> void:
@@ -68,6 +71,7 @@ func _ready() -> void:
 		return
 	dados = JSON.parse_string(f.get_as_text())
 	_carregar_terreno()
+	_ler_ruas_reais()
 	_shader_chao = _criar_shader()
 	if ResourceLoader.exists(pasta + "blocos/tex/grao.png"):
 		_grao = load(pasta + "blocos/tex/grao.png")
@@ -76,6 +80,8 @@ func _ready() -> void:
 	if ResourceLoader.exists(pasta + "blocos/tex/asfalto_pbr.png") and Dados.grafico_alto():
 		_asf_pbr = load(pasta + "blocos/tex/asfalto_pbr.png")
 		_asf_grao = load(pasta + "blocos/tex/asfalto_grao.jpg")
+	if ResourceLoader.exists(pasta + "blocos/tex/real/asfalto_grande.jpg"):
+		_asf_grande = load(pasta + "blocos/tex/real/asfalto_grande.jpg")
 	if ResourceLoader.exists(pasta + "blocos/tex/grama.jpg"):
 		_grama = load(pasta + "blocos/tex/grama.jpg")
 	_criar_chao_e_bordas()
@@ -129,11 +135,52 @@ func altura(x: float, z: float) -> float:
 	var i := iz * _t_nx + ix
 	var a := lerpf(_alt[i], _alt[i + 1], tx)
 	var b := lerpf(_alt[i + _t_nx], _alt[i + _t_nx + 1], tx)
-	return lerpf(a, b, tz)
+	return lerpf(a, b, tz) + (0.0 if ruas_reais.is_empty() else RuaReal.degrau(ruas_reais, x, z))
 
 
 func no_chao(p: Vector3, acima := 0.0) -> Vector3:
 	return Vector3(p.x, altura(p.x, p.z) + acima, p.z)
+
+
+# ------------------------------------------------------------------ ruas refeitas pelas fotos
+func _ler_ruas_reais() -> void:
+	var arq := pasta + "real.json"
+	if not FileAccess.file_exists(arq):
+		return
+	ruas_reais = JSON.parse_string(FileAccess.get_file_as_string(arq))
+	# as listas antigas (tronco, poste e luz) desses trechos saem; entram as luzes dos postes novos
+	for nome in dados["blocos"]:
+		var b: Dictionary = dados["blocos"][nome]
+		b["obst"] = (b.get("obst", []) as Array).filter(func(o): return not RuaReal.refeito(ruas_reais, float(o[0]), float(o[1])))
+		b["arvores"] = (b.get("arvores", []) as Array).filter(func(o): return not RuaReal.refeito(ruas_reais, float(o[0]), float(o[2])))
+		b["luzes"] = (b.get("luzes", []) as Array).filter(func(o): return not RuaReal.refeito(ruas_reais, float(o[0]), float(o[2])))
+	for nome in ruas_reais:
+		for l in ruas_reais[nome]["luzes"]:
+			var q := "bloco_%d_%d" % [int((float(l[0]) - float(dados["origem"][0])) / 300.0), int((float(l[2]) - float(dados["origem"][1])) / 300.0)]
+			if dados["blocos"].has(q):
+				(dados["blocos"][q]["luzes"] as Array).append(l)
+
+
+func _ruas_perto(p: Vector3, inicio: bool) -> void:
+	for nome in ruas_reais:
+		var d: Dictionary = ruas_reais[nome]
+		var dist := Vector2(p.x - float(d["centro"][0]), p.z - float(d["centro"][2])).length() - float(d["raio"])
+		if _ruas_no.has(nome):
+			if _ruas_no[nome] != null:
+				(_ruas_no[nome] as Node3D).visible = dist < distancia_construcoes
+			continue
+		if dist > raio_carregar:
+			continue
+		var arq := "res://mapa_cic/blocos/real_%s.glb" % nome
+		if not ResourceLoader.exists(arq):
+			_ruas_no[nome] = null
+			continue
+		if inicio:
+			_ruas_no[nome] = RuaReal.montar(self, nome, d)
+		elif ResourceLoader.load_threaded_get_status(arq) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(arq)
+		elif ResourceLoader.load_threaded_get_status(arq) == ResourceLoader.THREAD_LOAD_LOADED:
+			_ruas_no[nome] = RuaReal.montar(self, nome, d)
 
 
 # ------------------------------------------------------------------ pontos do mapa
@@ -232,6 +279,8 @@ func _pedir() -> void:
 func _atualizar(inicio: bool) -> void:
 	var p := _pos_alvo()
 	var blocos: Dictionary = dados["blocos"]
+	if not ruas_reais.is_empty():
+		_ruas_perto(p, inicio)
 	var falta := []
 	_falta_perto = false
 	for nome in blocos:
@@ -357,6 +406,11 @@ func _preparar(no: Node) -> void:
 					sm.set_shader_parameter("asfalto_pbr", _asf_pbr)
 					sm.set_shader_parameter("asfalto_grao", _asf_grao)
 					sm.set_shader_parameter("tem_asfalto", true)
+				if _asf_grande:
+					sm.set_shader_parameter("asfalto_grande", _asf_grande)
+					sm.set_shader_parameter("tem_grande", true)
+					sm.set_shader_parameter("asfalto_dif", load(RuaReal.PASTA + "asfalto_diff.jpg"))
+					sm.set_shader_parameter("asfalto_nor", load(RuaReal.PASTA + "asfalto_nor.jpg"))
 				if _grama:
 					sm.set_shader_parameter("grama", _grama)
 					sm.set_shader_parameter("tem_grama", true)
@@ -370,6 +424,9 @@ func _preparar(no: Node) -> void:
 				mi.set_surface_override_material(i, sm)
 			else:
 				m.vertex_color_use_as_albedo = true
+				var novo: Material = RuaReal.antigo(m.resource_name) if n.begins_with("Construcoes") and not Dados.leve() else null
+				if novo:
+					mi.set_surface_override_material(i, novo)
 				if n.begins_with("Arvores") and m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 					m.albedo_color = Color(0.72, 0.8, 0.66)   # árvore leve de longe: menos verde-limão, igual às 3D
 
@@ -596,6 +653,11 @@ uniform bool tem_grama = false;
 uniform sampler2D asfalto_pbr : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asfalto_grao : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool tem_asfalto = false;
+// (28/12) asfalto velho de bairro: cinza-claro gasto, com manchas e emendas grandes (foto aérea, Poly Haven)
+uniform sampler2D asfalto_grande : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool tem_grande = false;
+uniform sampler2D asfalto_dif : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D asfalto_nor : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 // (v35) dentro da Drops e do barracão o chão do bloco some (o piso de lá fica 2-3 cm acima e brigava com ele)
 uniform mat4 furo_a = mat4(0.0);
 uniform vec4 lim_a = vec4(0.0);
@@ -641,12 +703,26 @@ void fragment() {
 		c = mix(c, c * clamp(mix(gt, gt2, 0.35), 0.4, 1.8), m_gra * medio);
 	}
 	float asp = mix(0.93, 0.8, m_asf);
+	if (tem_grande && m_asf > 0.01) {
+		float mg = dot(texture(asfalto_grande, wpos.xz / 27.0, 4.6).rgb, vec3(0.333)) / 0.128;
+		vec2 gi = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * wpos.xz;
+		float mm = dot(texture(asfalto_grande, gi / 9.7 + vec2(0.3, 0.1), 4.0).rgb, vec3(0.333)) / 0.128;
+		vec3 velho = vec3(0.200, 0.192, 0.177) * mix(1.0, mg, 1.1) * mix(1.0, mm, 0.45);
+		// brita miúda e rachadura (duas escalas giradas, pra não repetir)
+		float a1 = dot(texture(asfalto_dif, wpos.xz / 3.1).rgb, vec3(0.333)) / 0.107;
+		float a2 = dot(texture(asfalto_dif, gi / 4.7).rgb, vec3(0.333)) / 0.107;
+		velho *= mix(1.0, mix(a1, a2, 0.45), 0.5 * medio);
+		c = mix(c, max(velho, vec3(0.03)), m_asf);
+	}
 	if (tem_asfalto && m_asf > 0.01 && dist < 70.0) {
 		vec2 ua = wpos.xz * 0.42;
 		vec3 pb = texture(asfalto_pbr, ua).rgb;
 		float some = (1.0 - smoothstep(18.0, 70.0, dist)) * m_asf;
-		c *= mix(1.0, texture(asfalto_grao, ua).r * 1.99, some * 0.6) * mix(1.0, 1.35, m_asf);   // asfalto gasto de sol, não preto
-		vec2 rel = (pb.rg * 2.0 - 1.0) * some * 0.85;
+		c *= mix(1.0, texture(asfalto_grao, ua).r * 1.99, some * (tem_grande ? 0.0 : 0.6)) * (tem_grande ? 1.0 : mix(1.0, 1.35, m_asf));   // asfalto gasto de sol, não preto
+		vec2 rel = (pb.rg * 2.0 - 1.0) * some * (tem_grande ? 0.5 : 0.85);
+		if (tem_grande) {
+			rel = (texture(asfalto_nor, wpos.xz / 3.1).rg * 2.0 - 1.0) * some * 0.55;
+		}
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(rel.x, 0.0, -rel.y, 0.0)).xyz);
 		// onde os pneus passam o asfalto é mais liso: com o sol baixo ele brilha de leve, como na rua de verdade
 		asp = mix(asp, clamp(pb.b * 0.95 - (d2.r - 0.5) * 0.35, 0.42, 0.95), some);

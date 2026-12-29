@@ -157,3 +157,11 @@ Clipes: 104_19 e 91_12 (andar), 104_04 (trote), 16_46 (correr), 82_08, 40_10 e 4
 SEGUNDO ANDAR (24/12): mapa_cic/blocos/drops_andar2.glb e modelos/cenario/tunagem/pecas.glb (turbina, escapamento, comando,
 filtro, intercooler, garrafa de nitro, motor no cavalete, notebook, inversor, prateleira e bancada) são modelos próprios, feitos
 por código (mapa_cic/gerador/drops_andar2.py e ferramentas/pecas_tunagem.py), sem marca de ninguém: livres pra usar e vender.
+
+RUAS REAIS (28/12)
+- Fotos de rua usadas só pra olhar e desenhar as casas (nenhuma foto está no jogo): Mapillary, imagens de "projevias", CC BY-SA 4.0.
+- Posição e tamanho das construções: Overture Maps / Google Open Buildings e Microsoft ML Buildings (ODbL), © OpenStreetMap (ODbL).
+- mapa_cic/blocos/tex/real: Poly Haven, CC0 (painted_plaster_wall, plastered_wall, dirty_concrete, damaged_concrete_floor,
+  cracked_concrete_02, stacked_stone_wall, clay_roof_tiles_02, grey_roof_tiles, worn_corrugated_iron, painted_metal_shutter,
+  asphalt_02, aerial_asphalt_01, brick_pavement_03, wood_planks_grey). tijolo, chapa, ladrilho, sujeira e letreiros: feitos por código.
+- modelos/cenario/plantas: Poly Haven, CC0 (grass_medium_01, weed_plant_02, shrub_03).
