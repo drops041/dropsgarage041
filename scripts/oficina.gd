@@ -17,7 +17,6 @@ const RACK_Z0 := 14.2
 const RACK_Z1 := 26.4                           # v31: oficina mais funda -> prateleira mais comprida
 const CAIXA_SOM := Vector3(4.80, 1.42, 28.16)    # (24/12) em cima do gaveteiro vermelho, os dois na parede do fundo (no canto agora é a escada caracol)
 # (antes ficava na estante da parede velha da esquerda, que saiu quando a oficina aumentou: ficava no ar no meio)
-const RACK_Y := [0.42, 1.04]
 const SALA_RECUO := 0.32                         # (22/11) sala gamer 32 cm pro fundo (o sofá passava da parede da cabine)
 const RAIO_RACK := 0.25
 const BOTOEIRA := Vector3(-0.13, 0.0, 13.95)      # (fase 2) botoeira do elevador na parede da cabine, do lado do vão (não fica mais no meio)
@@ -190,32 +189,36 @@ func _posicionar_elevador() -> void:
 		mi.rotation = Vector3(float(b[2]) * ang, 0, 0)
 
 
-## (19/12) PAREDE DE RODAS no estilo da loja de rodas (2 Irmãos): grade de quadrados pretos, uma roda em cada,
-## do chão até perto dos vitrôs. As duas linhas de baixo são as rodas que dá pra pegar (o jogo inteiro, com nome);
-## as de cima são vitrine (as mesmas rodas em acabamentos diferentes: branca, prata, preta, grafite, cromada).
-const GRADE_CEL := 0.62          # tamanho do quadrado
-const GRADE_LINHAS := 5
+## (19/12) PAREDE DE RODAS no estilo da loja de rodas (2 Irmãos): grade de quadrados pretos, uma roda em cada.
+## (29/12, "tá com muita roda repetida") agora é UMA de cada: as rodas do jogo, todas dá pra pegar, em três linhas ao alcance da
+## mão. A grade se ajeita sozinha quando entrar roda nova; o que sobra da parede é o painel da Drops.
+const GRADE_CEL := 0.70          # tamanho do quadrado
+const GRADE_LINHAS := 3
 const GRADE_Z0 := 14.05          # primeira coluna (centro = GRADE_Z0 + GRADE_CEL/2)
-const GRADE_COLS := 19
+const GRADE_COMP := 11.78        # comprimento da parede que dá pra usar
 const GRADE_FUNDO := 0.28        # profundidade dos quadrados
+const RACK_Y0 := 0.46            # altura do meio da linha de baixo
 
 func _rack() -> void:
 	var r := Node3D.new()
 	r.name = "ParedeDasRodas"
 	raiz.add_child(r)
+	var lista: Array = Dados.RODAS
 	var preto := _mat(Color(0.025, 0.025, 0.03), 0.0, 0.55)
 	var grade := _mat(Color(0.05, 0.05, 0.055), 0.35, 0.4)
-	var y0 := RACK_Y[0] - GRADE_CEL / 2.0
-	var alto := GRADE_CEL * GRADE_LINHAS
-	var comp := GRADE_CEL * GRADE_COLS
+	var colunas := ceili(lista.size() / float(GRADE_LINHAS))
+	var cel := minf(GRADE_CEL, GRADE_COMP / colunas)
+	var y0 := RACK_Y0 - cel / 2.0
+	var alto := cel * GRADE_LINHAS
+	var comp := cel * colunas
 	var zc := GRADE_Z0 + comp / 2.0
 	# fundo preto e as barras da grade (verticais e horizontais, saindo da parede)
 	_caixa(r, Vector3(0.03, alto, comp), Vector3(PAREDE_X - 0.02, y0 + alto / 2.0, zc), preto)
-	for i in GRADE_COLS + 1:
-		var z := GRADE_Z0 + i * GRADE_CEL
+	for i in colunas + 1:
+		var z := GRADE_Z0 + i * cel
 		_caixa(r, Vector3(GRADE_FUNDO, alto + 0.03, 0.03), Vector3(PAREDE_X - GRADE_FUNDO / 2.0, y0 + alto / 2.0, z), grade)
 	for j in GRADE_LINHAS + 1:
-		var y := y0 + j * GRADE_CEL
+		var y := y0 + j * cel
 		_caixa(r, Vector3(GRADE_FUNDO, 0.03, comp + 0.03), Vector3(PAREDE_X - GRADE_FUNDO / 2.0, y, zc), grade)
 	# letreiro em cima da grade
 	var t := Label3D.new()
@@ -224,53 +227,52 @@ func _rack() -> void:
 	t.outline_size = 10
 	t.pixel_size = 0.004
 	t.modulate = AMARELO
-	t.position = Vector3(PAREDE_X - 0.04, y0 + alto + 0.22, zc)
+	t.position = Vector3(PAREDE_X - 0.04, y0 + alto + 0.24, zc)
 	t.rotation.y = -PI / 2.0
 	r.add_child(t)
-	var lista: Array = Dados.RODAS
-	var por_linha := ceili(lista.size() / 2.0)
-	var acabamentos := [Color(0.93, 0.93, 0.94), Color(0.72, 0.74, 0.77), Color(0.06, 0.06, 0.07), Color(0.3, 0.31, 0.33), Color(-1, 0, 0)]
-	var vitrine := 0
-	for linha in GRADE_LINHAS:
-		var y := RACK_Y[0] + linha * GRADE_CEL
-		for col in GRADE_COLS:
-			var z := GRADE_Z0 + GRADE_CEL * (col + 0.5)
-			var pos := Vector3(PAREDE_X - 0.16, y, z)
-			var k := -1                     # índice na lista de rodas que dá pra pegar
-			if linha < 2 and col < por_linha:
-				k = (1 - linha) * por_linha + col   # linha de cima das duas = primeira metade (como antes)
-				if k >= lista.size():
-					k = -1
-			if k >= 0:
-				var aro := _aro_modelo(str(lista[k][0]), RAIO_RACK, 0.2)
-				if aro == null:
-					continue
-				aro.position = pos
-				aro.rotation.y = PI          # face de fora (+X do aro) virada pra dentro da oficina
-				r.add_child(aro)
-				var nome := Label3D.new()
-				nome.text = str(lista[k][1])
-				nome.font_size = 26
-				nome.outline_size = 6
-				nome.pixel_size = 0.0019
-				nome.width = 300
-				nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				nome.position = Vector3(PAREDE_X - GRADE_FUNDO - 0.005, y - GRADE_CEL / 2.0 + 0.045, z)
-				nome.rotation.y = -PI / 2.0
-				nome.visibility_range_end = 7.0
-				r.add_child(nome)
-				aros_rack.append([aro, str(lista[k][0]), str(lista[k][1]), nome, pos])
-			else:
-				# vitrine: as rodas do jogo de novo, cada uma num acabamento
-				var id := str(lista[(vitrine * 7 + linha * 3) % lista.size()][0])
-				var cor: Color = acabamentos[(vitrine * 3 + col) % acabamentos.size()]
-				vitrine += 1
-				var aro2 := _aro_modelo(id, RAIO_RACK, 0.2, cor)
-				if aro2 == null:
-					continue
-				aro2.position = pos
-				aro2.rotation.y = PI
-				r.add_child(aro2)
+	_painel_rodas(r, GRADE_Z0 + comp, GRADE_Z0 + GRADE_COMP, y0, alto, preto)
+	# cada uma num acabamento (preta não: some na parede preta)
+	var acabamentos := [Color(0.93, 0.93, 0.94), Color(0.72, 0.74, 0.77), Color(-1, 0, 0), Color(0.34, 0.35, 0.37), Color(0.62, 0.47, 0.22)]
+	for k in lista.size():
+		var linha := GRADE_LINHAS - 1 - k / colunas          # a primeira da lista fica em cima
+		var col := k % colunas
+		var y := RACK_Y0 + linha * cel
+		var z := GRADE_Z0 + cel * (col + 0.5)
+		var pos := Vector3(PAREDE_X - 0.16, y + 0.02, z)
+		var aro := _aro_modelo(str(lista[k][0]), RAIO_RACK * cel / 0.62, 0.2, acabamentos[(col + linha * 2) % acabamentos.size()])
+		if aro == null:
+			continue
+		aro.position = pos
+		aro.rotation.y = PI          # face de fora (+X do aro) virada pra dentro da oficina
+		r.add_child(aro)
+		var nome := Label3D.new()
+		nome.text = str(lista[k][1])
+		nome.font_size = 26
+		nome.outline_size = 6
+		nome.pixel_size = 0.0021
+		nome.width = 300
+		nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nome.position = Vector3(PAREDE_X - GRADE_FUNDO - 0.005, y - cel / 2.0 + 0.045, z)
+		nome.rotation.y = -PI / 2.0
+		nome.visibility_range_end = 7.0
+		r.add_child(nome)
+		aros_rack.append([aro, str(lista[k][0]), str(lista[k][1]), nome, pos])
+
+
+## o pedaço de parede que a grade não usa: painel preto com a logo da Drops
+func _painel_rodas(r: Node3D, z0: float, z1: float, y0: float, alto: float, preto: Material) -> void:
+	var larg := z1 - z0 - 0.12
+	if larg < 0.9 or not ResourceLoader.exists("res://imagens/logo_drops_limpa.png"):
+		return
+	var zc := z0 + 0.12 + larg / 2.0
+	_caixa(r, Vector3(0.04, alto, larg), Vector3(PAREDE_X - 0.03, y0 + alto / 2.0, zc), preto)
+	var logo := Sprite3D.new()
+	logo.texture = load("res://imagens/logo_drops_limpa.png")
+	logo.pixel_size = minf((larg - 0.3) / logo.texture.get_width(), (alto - 0.4) / logo.texture.get_height())
+	logo.shaded = true
+	logo.position = Vector3(PAREDE_X - 0.06, y0 + alto / 2.0, zc)
+	logo.rotation.y = -PI / 2.0
+	r.add_child(logo)
 
 
 ## um aro da loja (sem pneu), já com material de metal
@@ -808,20 +810,20 @@ func _escolher_acao() -> void:
 			return
 	# 3) parede das rodas
 	if segurando == "" and l.x > PAREDE_X - 1.4 and l.z > RACK_Z0 - 0.8 and l.z < RACK_Z1 + 0.8:
-		var melhor := 99.0
+		# na coluna em frente da pessoa, na linha escolhida com ▲▼; na primeira pessoa, a roda pra onde ela olha
+		var olha := Vector3(0, _linha_y, l.z)
+		if m._em_1p:
+			var o := local(m.cam.global_position)
+			var v := local(m.cam.global_position - m.cam.global_basis.z) - o
+			if v.x > 0.2:
+				olha = o + v * ((PAREDE_X - 0.2 - o.x) / v.x)
+		var melhor := 1.6
 		for k in aros_rack.size():
-			var pz: float = (aros_rack[k][4] as Vector3).z
-			var py: float = (aros_rack[k][4] as Vector3).y
-			# na frente da pessoa; entre as duas linhas, a de cima se ela olhar pra cima... aqui: a mais perto no z, de cima primeiro
-			var d := absf(pz - l.z) + (0.0 if py > 0.8 else 0.18)
+			var q: Vector3 = aros_rack[k][4]
+			var d := Vector2(q.z - olha.z, (q.y - olha.y)).length()
 			if d < melhor:
 				melhor = d
 				_alvo_rack = k
-		# tocar de novo perto do mesmo lugar alterna entre a de cima e a de baixo
-		if _alvo_rack >= 0 and _linha_baixo:
-			var par := _par_vertical(_alvo_rack)
-			if par >= 0:
-				_alvo_rack = par
 		if _alvo_rack >= 0:
 			_acao = "PEGAR " + str(aros_rack[_alvo_rack][2]).to_upper()
 			return
@@ -833,14 +835,7 @@ func _escolher_acao() -> void:
 			_acao = "SUBIR ELEVADOR"
 
 
-var _linha_baixo := false
-func _par_vertical(k: int) -> int:
-	var pz: float = (aros_rack[k][4] as Vector3).z
-	var py: float = (aros_rack[k][4] as Vector3).y
-	for j in aros_rack.size():
-		if j != k and absf((aros_rack[j][4] as Vector3).z - pz) < 0.05 and absf((aros_rack[j][4] as Vector3).y - py) > 0.3:
-			return j
-	return -1
+var _linha_y := RACK_Y0 + GRADE_CEL            # altura da linha escolhida (começa na do meio, na altura da mão)
 
 
 ## (v37) dica que aparece só na primeira vez que a pessoa chega em cada coisa
@@ -851,7 +846,7 @@ func _dicas() -> void:
 		cima.dicas(l)
 		return
 	if l.x > PAREDE_X - 1.4 and l.z > RACK_Z0 - 0.8 and l.z < RACK_Z1 + 0.8:
-		_dica("rodas", "PAREDE DAS RODAS: escolha o jogo e aperte PEGAR. A seta ▲▼ troca entre a linha de cima e a de baixo.\nDepois suba o carro no elevador e instale roda por roda.")
+		_dica("rodas", "PAREDE DAS RODAS: escolha o jogo e aperte PEGAR. A seta ▲▼ troca de linha (na primeira pessoa é só olhar pra ela).\nDepois suba o carro no elevador e instale roda por roda.")
 	elif carro_no_elevador() and Vector2(l.x - ELEV.x, l.z - ELEV.z).length() < 3.6:
 		_dica("elevador", "ELEVADOR: o carro tem que estar em cima das sapatas azuis.\nVá até o BOTÃO AMARELO do lado pra subir ou descer.")
 	elif na_cabine(p) and segurando == "":
@@ -883,7 +878,7 @@ func _mostrar_botao() -> void:
 		bb.visible = m.pe and not banco.na_mao and banco.perto() and not m.pessoa.ocupado()
 	var trocar: Button = m.botoes.get("acao_linha")
 	if trocar:
-		trocar.visible = _acao.begins_with("PEGAR") and _alvo_rack >= 0 and _par_vertical(_alvo_rack) >= 0
+		trocar.visible = _acao.begins_with("PEGAR") and _alvo_rack >= 0 and not m._em_1p
 	for k in aros_rack.size():
 		var sel := k == _alvo_rack
 		var lb: Label3D = aros_rack[k][3]
@@ -897,7 +892,17 @@ func _alinhar_botoes() -> void:
 
 
 func trocar_linha() -> void:
-	_linha_baixo = not _linha_baixo
+	var alturas := []
+	for a in aros_rack:
+		var y := snappedf((a[4] as Vector3).y, 0.01)
+		if not alturas.has(y):
+			alturas.append(y)
+	alturas.sort()
+	for y in alturas:                                   # sobe uma; na de cima volta pra de baixo
+		if y > _linha_y + 0.2:
+			_linha_y = y
+			return
+	_linha_y = alturas[0]
 
 
 func interagir() -> void:

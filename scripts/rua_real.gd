@@ -156,6 +156,10 @@ static func montar(mapa: Node3D, nome: String, d: Dictionary) -> Node3D:
 				m.set_surface_override_material(i, material(base.resource_name))
 		if String(m.name).begins_with("Fios"):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# (29/12) metade das calçadas foi gravada virada pra baixo e a física não via: carro e roda afundavam 8 cm nelas
+	for cs in no.find_children("*", "CollisionShape3D", true, false):
+		if (cs as CollisionShape3D).shape is ConcavePolygonShape3D:
+			((cs as CollisionShape3D).shape as ConcavePolygonShape3D).backface_collision = true
 	mapa.add_child(no)
 	_tapar(no, d.get("tapa", []))
 	var corpo := StaticBody3D.new()
@@ -195,6 +199,14 @@ static func _tapar(no: Node3D, caixas: Array) -> void:
 	no.add_child(oi)
 
 
+## arquivos do carro estacionado (AosPoucos lê em segundo plano)
+static func carro_arquivos(id: String) -> Array:
+	for c in Dados.carros:
+		if c["id"] == id:
+			return CarroVisual.arquivos(c, c["padrao"])
+	return []
+
+
 ## carro estacionado na rua (cor discreta, original, com duas rodas na calçada)
 static func carro(pai: Node3D, q: Array) -> Node3D:
 	var d: Dictionary = {}
@@ -212,6 +224,7 @@ static func carro(pai: Node3D, q: Array) -> Node3D:
 	cfg["neon"] = ""
 	cfg["som"] = "off"
 	var cv := CarroVisual.new()
+	cv.enfeite = true
 	pai.add_child(cv)
 	cv.montar(d, cfg, true)
 	cv.alcance(140.0)

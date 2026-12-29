@@ -33,6 +33,8 @@ func _ready() -> void:
 	xf = m.mapa.xf("concessionaria")
 	_predio()
 	_carros()
+	if not Dados.celular():
+		_criar_drafael()      # (29/12) já na abertura: montar ele quando você chegava perto parava o jogo
 
 
 func _mat(nome: String, cor: Color, rug := 0.85, metal := 0.0, emis := 0.0) -> StandardMaterial3D:
@@ -432,17 +434,23 @@ func _carregar_perto() -> void:
 	if dist > COMECA:
 		return
 	if drafael == null and dist < PERTO:
+		var td := Medidor.ja()
 		_criar_drafael()
+		Medidor.fim("drafael", td)
 	# 1) terminou de ler algum? monta UM por vez, com uns quadros de folga (montar leva uns 20 ms)
 	for v in _lendo:
-		var st := ResourceLoader.load_threaded_get_status(v["arq"])
-		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if (v["arqs"] as Array).any(func(a): return ResourceLoader.load_threaded_get_status(a) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
 			continue
 		_lendo.erase(v)
-		var res = ResourceLoader.load_threaded_get(v["arq"]) if st == ResourceLoader.THREAD_LOAD_LOADED else null
+		var res := []
+		for a in v["arqs"]:
+			if ResourceLoader.load_threaded_get_status(a) == ResourceLoader.THREAD_LOAD_LOADED:
+				res.append(ResourceLoader.load_threaded_get(a))
 		if int(v["andar"]) == 0:
 			_guardado[v["id"]] = res
+		var t0 := Medidor.ja()
 		_expor(v)
+		Medidor.fim("carro da loja " + str(v["id"]), t0)
 		_folga = 4
 		break
 	# 2) pede os próximos: térreo primeiro; os de cima só depois dele pronto e com você perto. Dirigindo, menos
@@ -460,8 +468,9 @@ func _carregar_perto() -> void:
 				continue
 			if _lendo.size() >= juntos:
 				return
-			v["arq"] = Dados.modelo("res://modelos/carros/%s.glb" % v["id"])
-			ResourceLoader.load_threaded_request(v["arq"])
+			v["arqs"] = CarroVisual.arquivos(Dados.carros[int(v["i"])], Dados.carros[int(v["i"])]["padrao"])
+			for a in v["arqs"]:
+				ResourceLoader.load_threaded_request(a)
 			_lendo.append(v)
 		if falta:
 			return
@@ -494,6 +503,7 @@ func _expor(v: Dictionary) -> void:
 	cfg["som"] = "off"
 	cfg["acabamento"] = "brilho"
 	var cv := CarroVisual.new()
+	cv.enfeite = true
 	_expo[int(v["andar"])].add_child(cv)
 	cv.montar(d, cfg, true)
 	# (17/12) DESEMPENHO: 31 carros parados na loja: sem sombra do sol e com menos detalhe (o LOD baixa antes)

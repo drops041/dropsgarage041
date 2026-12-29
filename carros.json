@@ -2462,7 +2462,7 @@
   }
  },
  {
-  "id": "f150",
+  "id": "f150", "cofre_vazio": false,
   "nome": "Fortão 150",
   "sub": "picape grande · suspensão a ar",
   "W": 2.177,
@@ -3669,7 +3669,7 @@
   }
  },
  {
-  "id": "ranger",
+  "id": "ranger", "cofre_vazio": true,
   "nome": "Rangido",
   "sub": "picape cabine dupla · suspensão a ar",
   "W": 1.887,
@@ -4025,7 +4025,7 @@
   }
  },
  {
-  "id": "astrag",
+  "id": "astrag", "cofre_vazio": true,
   "nome": "Astral",
   "sub": "hatch anos 2000 · suspensão a ar",
   "W": 1.742,

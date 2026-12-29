@@ -50,7 +50,7 @@ func iniciar(cena: Rua) -> void:
 	_encontro()
 	for nome in m.mapa.ruas_reais:      # (28/12) carros estacionados nas ruas refeitas
 		for q in m.mapa.ruas_reais[nome].get("carros", []):
-			m.longe.por(Vector3(q[1], q[2], q[3]), [Dados.modelo("res://modelos/carros/%s.glb" % q[0])], RuaReal.carro.bind(m, q))
+			m.longe.por(Vector3(q[1], q[2], q[3]), RuaReal.carro_arquivos(q[0]), RuaReal.carro.bind(m, q))
 	_ui()
 	_marcador()
 	_transito()
@@ -96,13 +96,14 @@ func _encontro() -> void:
 		c["neon"] = ["roxo", "azul", "ciano", "rosa", "verde", "vermelho"].pick_random()
 		var d: Dictionary = Dados.carros[i]
 		c["som"] = ["deitado", "on"].pick_random() if d.get("bed") != null else "on"
-		m.longe.por(hx.origin, [Dados.modelo("res://modelos/carros/%s.glb" % d["id"]), Dados.modelo("res://modelos/rodas/%s.glb" % c["roda"])], _carro_do_encontro.bind(v, d, c))
+		m.longe.por(hx.origin, CarroVisual.arquivos(d, c), _carro_do_encontro.bind(v, d, c))
 	_galera()
 
 
 ## (24/12) monta só quando você vem chegando no galpão (AosPoucos)
 func _carro_do_encontro(v: int, d: Dictionary, c: Dictionary) -> void:
 	var cv := CarroVisual.new()
+	cv.enfeite = true
 	m.add_child(cv)
 	cv.montar(d, c, true)
 	if Dados.leve():
@@ -535,6 +536,7 @@ func _transito() -> void:
 		if pm:
 			c = Policia.cfg_viatura(Dados.carros[i])
 		var cv := CarroVisual.new()
+		cv.enfeite = true
 		m.add_child(cv)
 		cv.montar(Dados.carros[i], c, true)
 		cv.por_motorista()   # (v40) ninguém dirigindo era macabro

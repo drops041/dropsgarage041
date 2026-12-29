@@ -186,7 +186,9 @@ func _ruas_perto(p: Vector3, inicio: bool) -> void:
 		elif ResourceLoader.load_threaded_get_status(arq) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(arq)
 		elif ResourceLoader.load_threaded_get_status(arq) == ResourceLoader.THREAD_LOAD_LOADED:
+			var tr := Medidor.ja()
 			_ruas_no[nome] = RuaReal.montar(self, nome, d)
+			Medidor.fim("rua " + str(nome), tr)
 
 
 # ------------------------------------------------------------------ pontos do mapa
@@ -240,7 +242,9 @@ func _process(delta: float) -> void:
 	_p_ult = pa
 	var orc := ORCAMENTO_PERTO_US if _falta_perto else ORCAMENTO_US
 	while not _fila.is_empty() and Time.get_ticks_usec() - t0 < orc:
+		var tf := Medidor.ja()
 		(_fila.pop_front() as Callable).call()
+		Medidor.fim("pedaço de %s (faltam %d)" % [_montando, _fila.size()], tf)
 	if _fila.is_empty():
 		_montando = ""
 	# o bloco já lido mais perto do jogador é o próximo a montar (um por vez)
@@ -258,7 +262,9 @@ func _process(delta: float) -> void:
 			push_warning("MapaCIC: falhou " + caminho)
 			_pedidos.erase(nome)
 	if melhor != "" and _fila.is_empty() and feitos == 0:
+		var ti := Medidor.ja()
 		_instanciar(melhor, ResourceLoader.load_threaded_get(_pedidos[melhor]), true)
+		Medidor.fim("bloco " + melhor, ti)
 		_pedidos.erase(melhor)
 		_montando = melhor
 		_pedir()
@@ -358,12 +364,15 @@ func carregar_perto(p: Vector3) -> void:
 func _instanciar(nome: String, cena: PackedScene, aos_poucos := false) -> void:
 	if cena == null or _carregados.has(nome):
 		return
-	var no: Node3D = cena.instantiate()
+	var formas: Array[PackedVector3Array] = []
+	var no := _do_arquivo(cena, formas)
 	no.name = nome
 	_carregados[nome] = no
 	var b: Dictionary = dados["blocos"][nome]
 	if not aos_poucos:
 		add_child(no)
+		for f in formas:
+			_colisao(no, f)
 		_preparar(no)
 		_obstaculos(no, b.get("obst", []))
 		_placas_nomes(no, b.get("nomes", []))
@@ -372,6 +381,9 @@ func _instanciar(nome: String, cena: PackedScene, aos_poucos := false) -> void:
 	# longe do jogador: monta em pedaços, um pouco por quadro, e só aparece quando estiver pronto
 	no.visible = false
 	_fila.append(func(): if is_instance_valid(no): add_child(no))
+	for f in formas:
+		for k in range(0, f.size(), FACES_POR_VEZ * 3):
+			_fila.append(func(): if is_instance_valid(no): _colisao(no, f.slice(k, k + FACES_POR_VEZ * 3)))
 	_fila.append(func(): if is_instance_valid(no): _preparar(no))
 	var obst: Array = b.get("obst", [])
 	for k in range(0, obst.size(), 80):
@@ -383,6 +395,39 @@ func _instanciar(nome: String, cena: PackedScene, aos_poucos := false) -> void:
 		var parte2 := arv.slice(k, k + 150)
 		_fila.append(func(): if is_instance_valid(no): _arvores_reais(no, parte2))
 	_fila.append(func(): if is_instance_valid(no): no.visible = true)
+
+
+## (29/12) ENGASGO: instanciar o bloco montava a colisão inteira dele (40 mil triângulos) num quadro só, 40 ms parado. Aqui as
+## malhas saem direto do arquivo e a colisão entra em pedaços, um por quadro. As árvores antigas nem são criadas
+const FACES_POR_VEZ := 2500
+static func _do_arquivo(cena: PackedScene, formas: Array[PackedVector3Array]) -> Node3D:
+	var no := Node3D.new()
+	var st := cena.get_state()
+	for i in st.get_node_count():
+		var nm := String(st.get_node_name(i))
+		var v := {}
+		for p in st.get_node_property_count(i):
+			v[String(st.get_node_property_name(i, p))] = st.get_node_property_value(i, p)
+		if v.has("mesh") and not nm.begins_with("Arvores"):
+			var mi := MeshInstance3D.new()
+			mi.name = nm
+			mi.mesh = v["mesh"]
+			if v.has("transform"):
+				mi.transform = v["transform"]
+			no.add_child(mi)
+		elif v.get("shape") is ConcavePolygonShape3D:
+			formas.append((v["shape"] as ConcavePolygonShape3D).get_faces())
+	return no
+
+
+static func _colisao(no: Node3D, faces: PackedVector3Array) -> void:
+	var f := ConcavePolygonShape3D.new()
+	f.set_faces(faces)
+	var cs := CollisionShape3D.new()
+	cs.shape = f
+	var corpo := StaticBody3D.new()
+	corpo.add_child(cs)
+	no.add_child(corpo)
 
 
 func _preparar(no: Node) -> void:

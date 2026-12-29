@@ -135,6 +135,7 @@ func _montar(it: Dictionary) -> void:
 	var antes := pai.get_child_count()
 	(it["montar"] as Callable).call()
 	it["nos"] = pai.get_children().slice(antes)
+	Medidor.fim("lugar " + "+".join((it["arqs"] as Array).slice(0, 2).map(func(a): return str(a).get_file().get_basename())), t0)
 	it["estado"] = PRONTO
 	if OS.has_environment("DROPS_PERF"):
 		print("aos poucos: montou ", it["arqs"].map(func(a): return str(a).get_file()), " em %.1f ms, a %d m" % [(Time.get_ticks_usec() - t0) / 1000.0, int(_plano(it["centro"], _voce()))])

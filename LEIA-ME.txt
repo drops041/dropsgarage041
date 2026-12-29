@@ -8,6 +8,17 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+RODA NO CHÃO, ENGASGOS E PAREDE DAS RODAS (29/12, versão 2026-12-29b)
+- RODA ENTRANDO NO ASFALTO: o Godot informa a roda da física uns 4 cm mais baixa do que ela está. Agora main.gd mede o chão em 3
+  pontos embaixo de cada pneu (_altura_das_rodas) e mostra roda e lataria entre um passo e outro da física (_por_suspensao).
+  Calçada, quintal e pátio das ruas refeitas ganharam colisão (metade delas a física não via). Testes: DROPS_TESTE=chao e =chapa.
+- ENGASGOS: a colisão do bloco entra em pedaços (MapaCIC._do_arquivo/_colisao); carro de enfeite (CarroVisual.enfeite) não monta
+  motor escondido e lê tudo do disco em segundo plano (CarroVisual.arquivos). ferramentas/medir_cofre.gd grava "cofre_vazio" no
+  carros.json: rodar quando entrar carro novo com capô que abre. Monaro, RS6, Onix e Taigun com as malhas juntas.
+- MEDIDOR: quadro de mais de 50 ms vira uma linha "engasgo" no log com o lugar e quem causou (scripts/medidor.gd).
+- MATO mais leve (ferramentas/plantas_leves.py) e capim em duas grades. Testes: DROPS_TESTE=passeio (acha engasgo) e =conta (quem pesa).
+- PAREDE DAS RODAS: uma de cada, três linhas; a grade se ajeita sozinha quando entrar roda nova em Dados.RODAS.
+
 CID CAMPELO, ÁRVORES E VISUAL (29/12, versão 2026-12-29a)
 - RUA DESEMBARGADOR CID CAMPELO, da Radialista até a Dom José (uns 230 m, 40 prédios dos dois lados), pelas fotos de rua. Nas
   placas vai só o nome padrão do comércio (PANIFICADORA, AUTO ESCOLA, CASA DE CARNES...), sem o nome próprio da loja.

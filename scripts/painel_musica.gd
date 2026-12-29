@@ -86,7 +86,7 @@ func _botao(pai: Node, t: String, largura: int) -> Button:
 
 func _graficos() -> void:
 	# leve -> alto -> ultra -> leve
-	Dados.nivel_ultra = 0   # escolheu na mão: começa cheio de novo
+	Dados.nivel_ultra = 2   # começa do meio; sobrando placa o vigia sobe sozinho (começar do cheio engasgava)
 	Dados.graficos = ({"leve": "alto"} if Dados.celular() else {"leve": "alto", "alto": "ultra"}).get(Dados.graficos, "leve")   # o ULTRA é só de PC
 	Dados.graf_auto = Dados.graficos == "ultra"      # escolheu o ALTO de propósito: o vigia não troca sozinho
 	Dados._teto_vigia = -1

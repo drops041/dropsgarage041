@@ -335,6 +335,12 @@ def termina(ruas):
                 s = np.repeat(I == i, 3).nonzero()[0]; no = next((q for q in nos if q[0] == f"Real{i}"), None)
                 if no is None: no = (f"Real{i}", {}); nos.append(no)
                 no[1][mat] = tuple([d[k][q] for q in s] for k in range(5))
+        # (29/12) piso de quintal, patio e calcada larga tambem segura o carro e a pessoa (afundava ate 30 cm)
+        for mat in ("cimento", "calcada", "calcada2", "paver", "ladrilho", "pedra", "terra", "barro"):
+            if mat not in resto: continue
+            T = np.asarray(resto[mat][0]).reshape(-1, 3, 3); nn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); ar = np.linalg.norm(nn, axis=1); c = T.mean(1)
+            for q in np.nonzero((nn[:, 1] > .7 * ar) & (ar > .3))[0]:
+                if .02 < c[q, 1] - chao(c[q, 0], c[q, 2]) < .6: R.M.col += list(T[q])
         t = grava(os.path.join(RAIZ, "mapa_cic/blocos", f"real_{R.nome}.glb"), nos, R.M.col)
         out[R.nome] = dict(base, obst=R.obst, plantas=R.plantas, carros=R.carros, tapa=R.M.tapa)
         print(R.nome, "pedacos:", len(nos) - 1, "triangulos:", t, "colisao:", len(R.M.col) // 3, {k: len(v[0]) // 3 for k, v in R.M.m.items()}, "plantas:", {k: len(v) for k, v in R.plantas.items()})

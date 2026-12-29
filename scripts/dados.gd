@@ -38,7 +38,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-29a"
+const VERSAO_JOGO := "2026-12-29b"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -205,6 +205,7 @@ func _anotar_desempenho(dt: float) -> void:
 	if _an.t < 0.0:
 		return
 	_an.q += 1
+	Medidor.quadro(dt, "%s %s" % [nome, _voce_em()])
 	_an.pior = maxf(_an.pior, dt)
 	if dt > 0.05:
 		_an.eng += 1       # engasgo: quadro de mais de 50 ms
@@ -214,10 +215,10 @@ func _anotar_desempenho(dt: float) -> void:
 		return
 	var q := float(_an.q)
 	var c := get_viewport().get_camera_3d()
-	var linha := "desempenho: %s %s | fps %.0f, pior quadro %.0f ms, engasgos %d | placa %.1f ms, processador %.1f ms | desenhos %d, triângulos %.2f mi, vídeo %.0f MB | %s nível %d" % [
+	var linha := "desempenho: %s %s | fps %.0f, pior quadro %.0f ms, engasgos %d | placa %.1f ms, processador %.1f ms | desenhos %d, triângulos %.2f mi, vídeo %.0f MB | %s nível %d | tela %d" % [
 		nome, c.global_position.round() if c else "", q / _an.t, _an.pior * 1000.0, _an.eng, _an.gpu / q, _an.cpu / q,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6,
-		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6, graficos, nivel_ultra]
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6, graficos, nivel_ultra, DisplayServer.window_get_size().y]
 	print(linha)
 	_an_linhas.append(linha)
 	if _an_linhas.size() > 40:
@@ -227,6 +228,11 @@ func _anotar_desempenho(dt: float) -> void:
 
 ## (28/12) CELULAR: o que mandar pro Claude depois do teste (botão COPIAR RELATÓRIO no painel da música). Só sai do
 ## aparelho se a pessoa colar em algum lugar
+func _voce_em() -> String:
+	var c := get_viewport().get_camera_3d()
+	return str(Vector3i(c.global_position.round())) if c else ""
+
+
 var _an_linhas: Array[String] = []
 func relatorio() -> String:
 	var mem := OS.get_memory_info()
@@ -413,6 +419,8 @@ func _ready() -> void:
 				graficos = "ultra"   # (29/12) v49: o jogo ficou bem mais leve; recomeça do meio e o vigia acha o ponto dos 60 fps
 				nivel_ultra = 2
 				graf_auto = true
+			if not salvo.has("v50") and graficos == "ultra":
+				nivel_ultra = 2      # (29/12) começar do cheio fazia o gráfico trocar de nível três vezes logo na saída (cada troca dá um engasgo)
 			reforma = bool(salvo.get("reforma", true))
 			sala_garagem = str(salvo.get("sala_garagem", "nova"))
 			tutorial_feito = bool(salvo.get("tutorial", false))
@@ -617,7 +625,7 @@ func salvar() -> void:
 	var lv := _livre if modo == "historia" else {"idx": idx, "configs": configs, "dinheiro": dinheiro}
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "graf_auto": graf_auto, "nivel_ultra": nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
+		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "v50": true, "graf_auto": graf_auto, "nivel_ultra": nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
 	if modo == "historia":
 		var h := FileAccess.open(ARQUIVO_HISTORIA, FileAccess.WRITE)
 		if h:

@@ -9,6 +9,7 @@ var corpo := Node3D.new()        # tudo que desce quando rebaixa
 var modelo: Node3D
 var rodas: Array[Node3D] = []    # rodas da garagem
 var com_rodas := true
+var enfeite := false             # (29/12) carro que só enfeita (loja, rua, encontro): o motor só é montado se abrir o capô
 var mat_pintura := ShaderMaterial.new()
 var neon_luz: OmniLight3D
 var neon_chao: MeshInstance3D
@@ -199,12 +200,9 @@ func _montar_partes() -> void:
 			pecas[str(item[0])] = pivo
 		partes[k] = {"nome": pp[k]["nome"], "lista": lista, "t": 0.0, "quer": 0.0}
 	# (19/12) cofre vazio (sem motor no modelo): põe um motor genérico embaixo do capô
-	if pecas.has(MotorGenerico.ID_CAPO):
-		var capo: Node3D = pecas[MotorGenerico.ID_CAPO]
-		if MotorGenerico.cofre_vazio(modelo, capo):
-			MotorGenerico.montar(modelo, capo)
-		elif OS.has_environment("DROPS_TEMPO"):
-			print("cofre com motor: ", d.get("id", "?"))
+	_falta_motor = pecas.has(MotorGenerico.ID_CAPO)
+	if not enfeite or MotorGenerico.ID_CAPO in c.get("sem_pecas", []):
+		_por_motor()
 	# (fase 2) peças que o jogador tirou na oficina ficam fora (o carro anda sem elas)
 	for id in c.get("sem_pecas", []):
 		if pecas.has(str(id)):
@@ -832,8 +830,38 @@ func centro_peca(id: String) -> Vector3:
 	return pv.global_transform * caixa_peca(id).get_center()
 
 
+## (29/12) procurar motor no cofre lê o carro inteiro de volta da placa e montar um leva 30 ms: a resposta de cada carro já vem
+## pronta no carros.json ("cofre_vazio", feito por ferramentas/medir_cofre.gd) e carro de enfeite só monta se abrir
+var _falta_motor := false
+func _por_motor() -> void:
+	if not _falta_motor:
+		return
+	_falta_motor = false
+	var capo: Node3D = pecas[MotorGenerico.ID_CAPO]
+	if bool(d["cofre_vazio"]) if d.has("cofre_vazio") else MotorGenerico.cofre_vazio(modelo, capo):
+		MotorGenerico.montar(modelo, capo)
+	elif OS.has_environment("DROPS_TEMPO"):
+		print("cofre com motor: ", d.get("id", "?"))
+
+
+## tudo que montar() vai ler do disco: quem monta com o jogo rodando pede antes, em segundo plano
+static func arquivos(dd: Dictionary, cfg: Dictionary) -> Array:
+	var r := [Dados.modelo("res://modelos/carros/%s.glb" % dd["id"])]
+	var ids := [str(cfg.get("roda", "work"))]
+	if cfg.get("rodas", []) is Array:
+		ids.append_array(cfg.get("rodas", []))
+	for i in ids:
+		var a := Dados.modelo("res://modelos/rodas/%s.glb" % i)
+		if str(i) != "" and not a in r:
+			r.append(a)
+	r.append("res://modelos/carros/sombra/%s.res" % dd["id"])
+	return r.filter(func(a): return ResourceLoader.exists(a))
+
+
 func abrir(k: String) -> void:
 	if partes.has(k):
+		if _falta_motor and (partes[k]["lista"] as Array).any(func(i): return i[0] == pecas[MotorGenerico.ID_CAPO]):
+			_por_motor()
 		partes[k]["quer"] = 0.0 if float(partes[k]["quer"]) > 0.5 else 1.0
 
 
@@ -1127,6 +1155,9 @@ func nova_roda(lado: float, i: int = -1, frente := true) -> Node3D:
 	var dentro := Node3D.new()       # cambagem
 	dentro.rotation.z = deg_to_rad(float(c.get("camber", 0))) * (1.0 if lado > 0 else -1.0)
 	r.add_child(dentro)
+	# roda cambada apoia na quina de dentro do pneu: sobe um tanto pra quina não entrar no chão
+	var cb := absf(dentro.rotation.z)
+	dentro.position.y = maxf(0.0, (largura(frente) / 2.0 - 0.03) * sin(cb) - raio() * (1.0 - cos(cb)))
 	var gira := Node3D.new()         # o giro fica DENTRO da cambagem (senão a roda fica bamba girando)
 	gira.name = "gira"
 	dentro.add_child(gira)
@@ -1142,6 +1173,10 @@ func nova_roda(lado: float, i: int = -1, frente := true) -> Node3D:
 		_cor_aro(aro)
 		aro.set_meta("aro", true)
 		gira.add_child(aro)
+		if enfeite:                 # a sombra da roda sai do pneu: o aro (até 80 mil triângulos) era redesenhado em cada faixa da sombra do sol
+			for g in aro.find_children("*", "GeometryInstance3D", true, false):
+				(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				(g as GeometryInstance3D).lod_bias = 0.4
 	return r
 
 

@@ -8,6 +8,9 @@ uniform vec2 origem;
 uniform vec2 centro;
 uniform float passo = 0.38;
 uniform int lado = 128;
+uniform float raio = 24.3;
+uniform float troca = 9.0;         // até aqui quem desenha é a grade de perto; daqui pra fora, a de longe
+uniform bool de_longe = false;
 varying float t;
 varying vec3 tom;
 
@@ -40,12 +43,14 @@ void vertex() {
 	float h2 = acaso(cel + 17.3);
 	float h3 = acaso(cel + 41.7);
 	vec2 p = (cel + vec2(h1, h2)) * passo;
-	float raio = float(lado) * 0.5 * passo;
 	float d = distance(p, centro);
 	float m = textureLod(onde, (p - origem) / vec2(textureSize(onde, 0)), 0.0).r;
 	float tam = (1.0 - smoothstep(raio * 0.62, raio * 0.98, d)) * step(h3 * 0.80 + 0.04, m);
 	float mancha = acaso(floor(p / 3.1)) * 0.5 + acaso(floor(p / 7.7) + 5.0) * 0.5;
 	tam *= mix(0.55, 1.35, h1) * mix(0.7, 1.25, mancha) * mix(0.65, 1.0, m);
+	if ((d > troca + h2) != de_longe) {
+		tam = 0.0;
+	}
 	t = COLOR.r;
 	vec3 v = VERTEX;
 	v.xz = UV + (v.xz - UV) * (1.0 + d * 0.10);        // de longe a folha engrossa um pouco (não vira chuvisco)

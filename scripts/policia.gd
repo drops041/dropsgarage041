@@ -56,6 +56,7 @@ func viatura(pos: Vector3, giro: float, parada := true) -> CarroVisual:
 		if Dados.carros[k]["id"] == CARRO_VIATURA:
 			i = k
 	var cv := CarroVisual.new()
+	cv.enfeite = true
 	add_child(cv)
 	cv.montar(Dados.carros[i], cfg_viatura(Dados.carros[i]), true)
 	vestir(cv)

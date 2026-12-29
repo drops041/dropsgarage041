@@ -267,12 +267,13 @@ func _carros() -> void:
 		c["neon"] = mo[10]
 		CarroVisual.socar(d, c)   # (v37) no chão, pneu fininho e o maior aro que cabe
 		c["som"] = "deitado" if d.get("bed") != null else "off"
-		m.longe.por(entrada, [Dados.modelo("res://modelos/carros/%s.glb" % d["id"]), Dados.modelo("res://modelos/rodas/%s.glb" % c["roda"])], _carro.bind(d, c, vagas[k], mo[11]), self)
+		m.longe.por(entrada, CarroVisual.arquivos(d, c), _carro.bind(d, c, vagas[k], mo[11]), self)
 
 
 ## (24/12) cada carro entra depois que o jogo já abriu, um por vez (AosPoucos); longe daqui sai da memória
 func _carro(d: Dictionary, c: Dictionary, v: Vector3, abre: bool) -> void:
 	var cv := CarroVisual.new()
+	cv.enfeite = true
 	add_child(cv)
 	cv.montar(d, c, true)
 	cv.alcance(120.0)

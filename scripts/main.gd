@@ -889,7 +889,7 @@ func altura_lombada(x: float, z: float) -> float:
 			continue
 		if absf(-rx * float(b[3]) + rz * float(b[2])) > float(b[4]):
 			continue
-		h = maxf(h, perfil_lombada(d))
+		h = maxf(h, perfil_lombada(d) + 0.02 * minf(1.0, (1.0 - absf(d) / LOMB_L) * 6.0))     # a lombada desenhada fica 2 cm acima do chão
 	return h
 
 
@@ -1138,6 +1138,7 @@ func _criar_carro(pos: Vector3, giro: float) -> void:
 	visual = CarroVisual.new()
 	corpo_vis = Node3D.new()
 	corpo_vis.name = "CorpoVis"
+	_susp["ok"] = false
 	carro.add_child(corpo_vis)
 	_tem_xf = false
 	corpo_vis.add_child(visual)
@@ -1433,6 +1434,59 @@ func _som_pneu(dt: float, vel: float, freio: float, mao: bool) -> void:
 		som_pneu.stop()
 
 
+## (29/12, "a roda entra dentro da rua") o que aparece da suspensão neste passo e no anterior: a tela mostra o meio do caminho
+var _susp := {"ok": false, "y": [0.0, 0.0, 0.0, 0.0], "vira": [0.0, 0.0, 0.0, 0.0], "giro": 0.0, "corpo": Vector3.ZERO}
+var _susp_ant := {}
+var _y_solta: Array[float] = [0.0, 0.0, 0.0, 0.0]
+
+
+## altura do centro de cada roda (no espaço do carro) pra ela encostar certinho no chão que aparece. A física do Godot informa a
+## roda uns 4 cm mais baixa do que ela está, e era isso que enfiava o pneu no asfalto. Aqui o chão é medido em três pontos
+## embaixo do pneu (meio, frente e trás): em guia e rampa a roda sobe rolando, em vez de atravessar
+func _altura_das_rodas() -> Array[float]:
+	if carro.freeze:                             # preso no elevador de carro ou no rolo: fica como estava quando prendeu
+		return _y_solta
+	var res: Array[float] = []
+	var t := carro.global_transform
+	var esp := get_world_3d().direct_space_state
+	var R := visual.raio()
+	var cima := t.basis.y.normalized()
+	for i in rodas.size():
+		var w := rodas[i]
+		var melhor := w.position.y               # no ar: pendurada na mola
+		var pra_frente := t.basis.z.normalized().rotated(cima, carro.steering if i < 2 else 0.0)
+		var base := t * Vector3(w.position.x, 0.35, w.position.z)
+		for dz: float in [0.0, 0.5, -0.5]:
+			var o := base + pra_frente * dz * R
+			var q := PhysicsRayQueryParameters3D.create(o, o - cima * (0.7 + R), 1, [carro.get_rid()])
+			var hit := esp.intersect_ray(q)
+			if not hit.is_empty() and not hit["collider"] is CharacterBody3D:
+				melhor = maxf(melhor, 0.35 - o.distance_to(hit["position"]) + R * sqrt(1.0 - dz * dz) - 0.004)
+		res.append(minf(melhor, 0.2))
+	_y_solta = res
+	return res
+
+
+## põe rodas e lataria entre o passo anterior (0) e o atual (1)
+func _por_suspensao(f: float) -> void:
+	if not _susp["ok"] or _susp_ant.is_empty() or visual == null:
+		return
+	for i in mini(4, rodas_vis.size()):
+		var r := rodas_vis[i]
+		if not is_instance_valid(r):
+			continue
+		r.position.y = lerpf(_susp_ant["y"][i], _susp["y"][i], f)
+		r.rotation = Vector3(0, lerpf(_susp_ant["vira"][i], _susp["vira"][i], f), 0)
+		var gn := r.find_child("gira", true, false) as Node3D
+		if gn:
+			gn.rotation.x = fmod(lerpf(_susp_ant["giro"], _susp["giro"], f), TAU)
+	var a: Vector3 = _susp_ant["corpo"]
+	var b: Vector3 = _susp["corpo"]
+	visual.corpo.rotation.x = lerpf(a.x, b.x, f)
+	visual.corpo.rotation.z = lerpf(a.z, b.z, f)
+	visual.corpo.position.y = lerpf(a.y, b.y, f)
+
+
 func _suspensao(dt: float) -> void:
 	if ar_dir != 0:
 		if eixo != 2:
@@ -1454,15 +1508,18 @@ func _suspensao(dt: float) -> void:
 			som_ar.volume_db -= dt * 60.0   # some aos poucos (sem corte seco)
 			if som_ar.volume_db < -40.0:
 				som_ar.stop()
-	var media := 0.0
-	for w in rodas:
-		media += w.position.y
-	media /= 4.0
+	var chao_r := _altura_das_rodas()
+	var media := (chao_r[0] + chao_r[1] + chao_r[2] + chao_r[3]) / 4.0
+	_susp_ant = _susp.duplicate(true)
 	# em cima da lombada: cada roda sobe o tanto da lombada e a lataria acompanha (inclina)
 	var hs: Array[float] = []
 	var t := carro.global_transform
 	# giro da roda pela velocidade (a roda que aparece não fica pendurada na roda da física: sem balanço)
-	giro_roda = fmod(giro_roda + (carro.linear_velocity.dot(carro.global_basis.z) if rolo_vel == 0.0 else rolo_vel) / maxf(0.1, visual.raio()) * dt, TAU)
+	if absf(giro_roda) > 6000.0:
+		giro_roda = fmod(giro_roda, TAU)
+		_susp_ant["giro"] = giro_roda
+	giro_roda += (carro.linear_velocity.dot(carro.global_basis.z) if rolo_vel == 0.0 else rolo_vel) / maxf(0.1, visual.raio()) * dt
+	_susp["giro"] = giro_roda
 	var off_elev := elev_y - 0.07 * clampf(elev_y / 0.3, 0.0, 1.0)
 	for i in rodas.size():
 		var w := rodas[i]
@@ -1472,11 +1529,10 @@ func _suspensao(dt: float) -> void:
 		if i < rodas_vis.size():
 			var r := rodas_vis[i]
 			var xr := signf(w.position.x) * visual.x_roda_eixo(i < 2, rebaixo if i < 2 else rebaixo_t)   # baixou muito: roda pra dentro do para-lama
-			r.position = Vector3(xr, lerpf(r.position.y, w.position.y + h + off_elev + rolo_y, 0.5), w.position.z)
-			r.rotation = Vector3(0, carro.steering if i < 2 else 0.0, 0)
-			var gn := r.find_child("gira", true, false) as Node3D
-			if gn:
-				gn.rotation.x = giro_roda
+			var quer := chao_r[i] + h + off_elev + rolo_y
+			_susp["y"][i] = lerpf(_susp["y"][i], quer, 0.85 if quer > _susp["y"][i] else 0.5) if _susp["ok"] else quer   # sobe na hora (não entra na guia), desce macio
+			_susp["vira"][i] = carro.steering if i < 2 else 0.0
+			r.position = Vector3(xr, _susp["y"][i], w.position.z)
 	# dianteira e traseira: cada eixo desce o seu tanto
 	var hf := (hs[0] + hs[1]) / 2.0 - visual.rebaixo_eixo(true, rebaixo)
 	var hr := (hs[2] + hs[3]) / 2.0 - visual.rebaixo_eixo(false, rebaixo_t)
@@ -1484,9 +1540,16 @@ func _suspensao(dt: float) -> void:
 		hf += 0.012 * rolo_gas + randf_range(-1.0, 1.0) * 0.0015 * rolo_gas
 		hr -= 0.022 * rolo_gas
 	var sobe := (hf + hr) / 2.0
-	visual.corpo.rotation.x = lerpf(visual.corpo.rotation.x, -atan((hf - hr) / (float(dados["axF"]) - float(dados["axR"]))), 0.5)
-	visual.corpo.rotation.z = lerpf(visual.corpo.rotation.z, atan(((hs[1] + hs[3]) - (hs[0] + hs[2])) / 2.0 / (visual.x_roda() * 2.0)), 0.5)
-	visual.corpo.position.y = lerpf(visual.corpo.position.y, media - float(dados["wy"]) + _quique() + sobe, 0.3)
+	var cr: Vector3 = _susp["corpo"]            # inclinação (x, z) e altura da lataria
+	cr.x = lerpf(cr.x, -atan((hf - hr) / (float(dados["axF"]) - float(dados["axR"]))), 0.5)
+	cr.z = lerpf(cr.z, atan(((hs[1] + hs[3]) - (hs[0] + hs[2])) / 2.0 / (visual.x_roda() * 2.0)), 0.5)
+	var alt_c := media - float(dados["wy"]) + _quique() + sobe
+	cr.y = lerpf(cr.y, alt_c, 0.3) if _susp["ok"] else alt_c
+	_susp["corpo"] = cr
+	if not _susp["ok"]:
+		_susp["ok"] = true
+		_susp_ant = _susp.duplicate(true)
+	_por_suspensao(1.0)
 	visual.neon_luz.position.y = media - visual.raio() + 0.12
 	visual.neon_chao.position.y = media - visual.raio() + 0.015
 	# elevador da oficina: a lataria e as rodas sobem (as rodas ficam um pouco penduradas, suspensão esticada)
@@ -1579,7 +1642,7 @@ func _raspar(dt: float, vel: float) -> void:
 			if h <= 0.0:
 				continue
 			var chao := mapa.altura(p.x, p.z)
-			var entra := chao + h - p.y
+			var entra := chao + h - p.y + 0.03      # o escapamento fica uns 3 cm abaixo do assoalho
 			if entra > pior:
 				pior = entra
 				onde = Vector3(p.x, chao + h, p.z)
@@ -1777,6 +1840,7 @@ func _interpolar_carro() -> void:
 		_xf_cur = carro.global_transform
 	xf_liso = _xf_ant.interpolate_with(_xf_cur, f)
 	corpo_vis.transform = carro.global_transform.affine_inverse() * xf_liso
+	_por_suspensao(f)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -2607,10 +2671,6 @@ func toast(t: String, dur := 1.6) -> void:
 func _ar_texto() -> void:
 	if ar_label == null or visual == null:
 		return
-	var media := 0.0
-	for w in rodas:
-		media += w.position.y
-	media /= 4.0
 	# assoalho = centro da roda (no chão fica a 'raio' do asfalto) + quanto a lataria desce
 	var cf := maxf(0.0, (visual.raio() + (-float(dados["wy"]) - ar_alvo / 100.0) + visual.piso) * 100.0)
 	var ct := maxf(0.0, (visual.raio() + (-float(dados["wy"]) - ar_alvo_t / 100.0) + visual.piso) * 100.0)
@@ -4880,7 +4940,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()
