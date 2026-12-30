@@ -1779,6 +1779,7 @@ func _plastico_na_frente(orig: Material) -> ShaderMaterial:
 var luzes: LuzesCarro = null                 # (29/12) farol, milha, seta e barra limpa (só no carro que se dirige)
 var _farois: Array = []                      # [material, brilho de antes] do farol e do refletor que vieram no modelo
 var _luz_farol := -1.0
+var _farois_des: Array[ShaderMaterial] = []  # (30/12) faróis desenhados
 var _lanternas: Array[ShaderMaterial] = []   # (visual 2) lentes vermelhas: acendem mais no freio
 
 
@@ -1790,6 +1791,8 @@ func luz_do_farol(n: float) -> void:
 	_luz_farol = n
 	for e in _farois:
 		(e[0] as StandardMaterial3D).emission_energy_multiplier = lerpf(0.05, float(e[1]), n)
+	for l in _farois_des:
+		l.set_shader_parameter("aceso", 2.2 * n)
 	_acender_lanternas()
 
 
@@ -1842,8 +1845,26 @@ func _lente_cor(cor: Color, luz: Color, aceso: float, claro := 0.0) -> ShaderMat
 	return l
 
 
+## (30/12) farol/lanterna com o desenho do carro de verdade (ferramentas/lentes.py)
+func _lente_desenhada(lado: String) -> ShaderMaterial:
+	var l := _shader("res://scripts/shaders/lente_desenho.gdshader")
+	l.set_shader_parameter("desenho", load("res://imagens/luzes/%s_%s.webp" % [d["id"], lado]))
+	l.set_shader_parameter("relevo", load("res://imagens/luzes/%s_%s_n.webp" % [d["id"], lado]))
+	if lado == "f" or lado == "p":
+		l.set_shader_parameter("dianteiro", true)
+		l.set_shader_parameter("cor_luz", Color(1.0, 0.95, 0.85))
+		l.set_shader_parameter("aceso", 0.0)
+		_farois_des.append(l)
+	else:
+		_lanternas.append(l)
+	return l
+
+
 func _material_para(cls: String, orig: Material) -> Material:
 	var sm := orig as BaseMaterial3D
+	if sm and sm.resource_name.ends_with("__lente_d"):
+		var partes := sm.resource_name.split("__")   # TAIL__lente_d, LUZ__lente_d, TAIL__r__lente_d (ré), LUZ__p__lente_d (pisca)
+		return _lente_desenhada(partes[1] if partes.size() > 2 else ("t" if partes[0] == "TAIL" else "f"))
 	match cls:
 		"mascara":   # fundo do farol: preto brilhante (máscara negra)
 			var mk := StandardMaterial3D.new()

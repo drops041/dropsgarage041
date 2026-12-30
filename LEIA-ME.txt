@@ -8,6 +8,15 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+FARÓIS E LANTERNAS DESENHADOS (30/12, versão 2026-12-30e)
+- 16 carros tinham farol/lanterna de uma cor só. ferramentas/lentes.py desenha a lente (gomos, refletor, janela da ré, pisca), olhando
+  foto real do carro, grava imagens/luzes/<id>_t|f.webp e troca o material do .glb por "TAIL__lente_d" / "LUZ__lente_d".
+  Shader: scripts/shaders/lente_desenho.gdshader (o alfa da imagem é o que acende; por isso fix_alpha_border fica DESLIGADO no .import).
+- Mudar um desenho: mexer na função do carro (g5_t, g4_t...) e rodar: python3 ferramentas/lentes.py <id> --so-desenho
+- Atenção: sem --so-desenho a ferramenta parte do .glb antigo; não rodar duas vezes no mesmo .glb já trocado.
+- Corsa: a lente do modelo era furada; a face foi refeita lisa (FUNDO). Ranger: o vidro do farol vinha como plástico fechado (RENOME).
+- Fotos de perto de qualquer carro: testes/teste_luz_perto.tscn (DROPS_SO=ids, DROPS_DIST, DROPS_ACESO=1).
+
 NOITE NO JOGO (30/12, versão 2026-12-30c)
 - O jogo abre na NOITE MOLHADA (o dono prefere a noite). No painel da música/gráficos tem o botão HORA: noite molhada, fim de tarde, noite.
 - scripts/hora.gd cuida de tudo por valor (globais "noite" e "molhado" do projeto): nenhum material troca de shader, então não trava.
