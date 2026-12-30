@@ -8,6 +8,16 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+OFICINA MAIS LEVE (30/12, versão 2026-12-30h)
+- Medido no PC do dono, à noite, no ALTO: oficina a pé de 69 a 72 fps (30g) para 91 a 92. Tabela completa no MUDANCAS_CODE.md.
+- O Godot só refaz a sombra de uma lâmpada quando algo se mexe perto dela. O boneco respira e o carro parado tremia: as 5 lâmpadas com sombra
+  da Drops refaziam a oficina inteira todo quadro. Quem cuida disso é o scripts/sombra_leve.gd (SombraLeve), só no térreo da Drops.
+- Carro parado sem ninguém dirigindo: fica preso (main.prender_carro) e com a sombra de verdade. Solta ao entrar nele ou subir o elevador.
+  Preso e parado, main._interpolar_carro não faz a conta de alisar: o arredondamento dela já bastava pra refazer a sombra.
+- Dirigindo lá dentro, ou com a música do jogo tocando (a lataria pula no grave): o carro fica só com a sombra de contato.
+- Boneco no térreo: sombra macia no chão (a mancha do SombraLeve; força no albedo_color, tamanho em _por_mancha).
+- DROPS_SEM_ALIVIO=1 desliga isso e o resto dos alívios, pra comparar.
+
 NOITE MAIS LEVE E MENOS TRAVADA (30/12, versão 2026-12-30g)
 - Medido no PC do dono pelo Claude Code (MUDANCAS_CODE.md): oficina 59 a 68 fps, rua a pé 85, galpão 83; o peso era o PROCESSADOR.
 - Sombra das lâmpadas de dentro da Drops: Leveza.sombras_da_oficina. A rua (camada FORA) e as peças pequenas não entram mais nelas, e peça de

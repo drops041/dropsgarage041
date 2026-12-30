@@ -209,6 +209,10 @@ func _ready() -> void:
 	role = load("res://scripts/role.gd").new()
 	add_child(role)
 	role.iniciar(self)
+	var leve: Node3D = load("res://scripts/sombra_leve.gd").new()
+	leve.name = "SombraLeve"
+	add_child(leve)
+	leve.iniciar(self)
 	_farois_da_hora()
 	get_viewport().size_changed.connect(_posicionar_botoes)
 
@@ -1929,8 +1933,12 @@ func _interpolar_carro() -> void:
 		f = 1.0
 		_xf_ant = carro.global_transform
 		_xf_cur = carro.global_transform
-	xf_liso = _xf_ant.interpolate_with(_xf_cur, f)
-	corpo_vis.transform = carro.global_transform.affine_inverse() * xf_liso
+	if carro.freeze and _xf_ant == _xf_cur and _xf_cur == carro.global_transform:      # (30h) preso e parado: a conta de baixo treme no arredondamento, e a sombra era refeita todo quadro
+		xf_liso = _xf_cur
+		corpo_vis.transform = Transform3D()
+	else:
+		xf_liso = _xf_ant.interpolate_with(_xf_cur, f)
+		corpo_vis.transform = carro.global_transform.affine_inverse() * xf_liso
 	_por_suspensao(f)
 
 

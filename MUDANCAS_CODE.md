@@ -1,5 +1,53 @@
 # Mudanças feitas pelo Claude Code (PC)
 
+## 2026-12-30: versão 2026-12-30h, oficina mais leve (medido no PC, GTX 1070)
+
+**O que mudou:** as lâmpadas da oficina refaziam a sombra de tudo a cada quadro, porque o boneco respira e o carro parado tremia um tiquinho.
+- **Carro parado no térreo, sem ninguém dirigindo:** fica preso (freeze, como no elevador) e **mantém a sombra de verdade**. Prende depois de meio segundo parado.
+  Solta ao entrar no carro e ao subir o elevador da cabine. O elevador de carro e o rolo prendem e soltam por conta deles. (Macaco não existe no jogo.)
+- **Com alguém no volante lá dentro, ou com a música do jogo tocando:** o carro fica sem essa sombra, só com a de contato. Com música a lataria pula no grave e a sombra
+  seria refeita todo quadro (72 fps, contra 83 sem ela).
+- **Boneco no térreo:** sombra macia no chão em vez da sombra das lâmpadas.
+- Só prender não bastava: a conta que alisa o carro entre dois passos da física tremia no arredondamento e mexia as 144 malhas. Com o carro preso e parado ela é pulada.
+
+**Arquivos do jogo mexidos:** `scripts/sombra_leve.gd` (novo), `scripts/main.gd` (cria a SombraLeve e `_interpolar_carro`), `scripts/pessoa.gd` (`corpo_visivel`),
+`scripts/dados.gd` (só a versão), `LEIA-ME.txt`, `MUDANCAS_CODE.md`.
+Cópias em Documentos: "Drops Garage Racha - antes da 30h" (scripts da 30g) e "Drops Garage Racha - copia antes de testar a 30h" (jogo salvo e scripts da 30h pela metade).
+
+### Oficina a pé, no ALTO: comparação dos jeitos
+| | fps médio | pior direção |
+|---|---|---|
+| 30g | 69 a 72 | 63 a 65 |
+| 30h pela metade (carro sem sombra) | 82 a 89 | 64 a 77 |
+| **30h (carro preso, com sombra)** | **91 a 92** | **73 a 81** |
+
+### FPS da 30h à noite (noite molhada, 1360x768, saveirog5, avatar)
+| Lugar | ALTO: médio / pior direção | ULTRA 3: médio / pior direção |
+|---|---|---|
+| Oficina a pé | 92 / 81 | 84 / 72 |
+| Oficina, carro no alto do elevador | 80 / 75 | 76 / 69 |
+| Rua a pé na frente da Drops | 101 / 81 | 98 / 74 |
+| Galpão a pé | 88 / 71 | 83 / 67 |
+| Passeio de carro, pela tela de carregamento | 72, pior quadro 129 ms | 71, pior quadro 167 ms |
+
+- Medido com o limite da tela (vsync) desligado, 12 direções de câmera, 2 s cada, uma rodada por lugar. Diferença de uns 5 fps não prova nada.
+- Passeio: 20 quadros acima de 50 ms no ALTO e 14 no ULTRA 3, quase todos perto de (582 a 632, 469) e (614, 572). A causa não foi procurada.
+- No elevador o carro não é preso (só tem os eixos travados) e continua tremendo: é por isso que lá o fps é menor.
+
+### Conferido
+- 25 de 25: prende e solta ao descer, entrar, dirigir, trocar de carro, elevador da cabine, elevador de carro, rolo, 2º andar, rua e música. O carro não pula nem afunda ao soltar.
+- Fotos antes e agora: em volta do carro a diferença média é menor que 0,3 de 255.
+- Roteiros sem erro: `macaco` (1 minuto), `dina`, `andar`. `rolo` e `desce` foram cortados aos 110 s, sem erro até ali.
+- O jogo salvo não foi tocado: os testes usaram uma cópia, em outra pasta.
+
+### Conferido também pelo Claude do aplicativo (18h45, na nuvem)
+- Código lido inteiro. Roteiros `13`, `21`, `roda` e `andar` terminaram sem erro. Rebaixar e trocar o aro com o carro preso não têm problema: a altura é só da lataria,
+  e trocar o aro cria o carro de novo.
+
+### O que falta
+- Não testado: modo história, celular, outros carros na medição de fps.
+- Carro com amassado no máximo aparece com a pintura pontilhada de preto. Apareceu na cópia de teste, também com tudo como na 30g. Não foi mexido nem investigado a fundo.
+
 ## 2026-12-30, 17h30: conferência da medição da nuvem (Claude do aplicativo)
 - Nada do jogo mudou, continua 30g. Anotação da nuvem conferida e juntada no `fase-1`. O `CLAUDE.md` ganhou a parte "PC ou nuvem".
 - Lateral de trás da Saveiro G5 mais branca que a porta na foto do elevador: **não é defeito.** Foto de lado, com luz igual no carro todo, deu porta 170 a 177 e lateral 168 a 175

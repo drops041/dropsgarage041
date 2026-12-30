@@ -1088,6 +1088,9 @@ func corpo_visivel(sim: bool) -> void:
 				break
 			a = a.get_parent()
 		if not na_mao:
+			if n.has_meta("sombra_era"):          # (30h) dentro da oficina a SombraLeve tinha tirado: ela tira de novo em seguida
+				n.visible = true
+				n.remove_meta("sombra_era")
 			(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sim else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 

@@ -2,7 +2,7 @@
 
 Jogo 3D de carro rebaixado e oficina de funilaria/pintura, em **Godot 4.8** (GDScript, Forward+), só pra PC por enquanto.
 O dono do projeto tem uma oficina de verdade, a Drops Garage, em Curitiba (CIC). A cidade do jogo é o bairro dele.
-Versão deste arquivo: 2026-12-30g, revisão 2. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
+Versão deste arquivo: 2026-12-30h. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
 
 ## Como falar com o dono
 - Português do Brasil, simples e direto. Ele não é programador: diga o que mudou na tela, não no código. Se ele precisar fazer algo, passo a passo.
@@ -83,6 +83,7 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 | `scripts/garagem.gd` | Garagem com menu |
 | `scripts/luzes_carro.gd`, `suspensao_carro.gd`, `acessorios.gd` | Farol/seta/barra, freio e bolsa de ar, aerofólio |
 | `scripts/hora.gd`, `graficos.gd`, `leveza.gd` | Noite e chuva, qualidade gráfica, o que deixa leve |
+| `scripts/sombra_leve.gd` | Dentro da oficina: prende o carro parado e troca a sombra do boneco por uma mancha macia, pra não refazer sombra todo quadro |
 | `scripts/carregando.gd`, `aquecer.gd` | Tela de carregamento; prepara os carros atrás dela pra não travar na rua |
 | `scripts/historia*.gd`, `clandestina.gd` | Modo história e arrancada |
 | `mapa_cic/` | Mapa do bairro em blocos |
@@ -105,10 +106,11 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 - Modelo do CGTrader só depois que o repositório for privado.
 
 ## O que falta (na ordem)
-1. Medir o FPS da noite na 30g **no PC**. O que vale é o ajuste que ele usa (a 30g começa no ALTO): tem que ficar em 60 ou mais na oficina, na rua a pé, no galpão e dirigindo.
-   Medir também no ULTRA 3 só pra comparar com a 30e. O limite é o processador (i7-4770), não a placa: menos pedidos de desenho e menos conta por quadro.
+1. Gráfico dos carros de perto: pintura com reflexo das lâmpadas, vidro que deixa ver o painel e os bancos, vãos de porta e capô, e a pintura pontilhada nos amassados.
+   Começar por `saveirog5` e `uno`, com foto de antes e depois, sem cair de 60 fps (a 30h dá de 72 a 101 no ALTO; a tabela está no `MUDANCAS_CODE.md`).
+   O limite é o processador (i7-4770), não a placa: menos pedidos de desenho e menos conta por quadro. Falta também a travada do passeio perto de (582 a 632, 469) e (614, 572).
 2. Carros novos do Sketchfab que ele escolheu: Peugeot 206, 207 e 308 (com para-choque, farol e saia trocáveis), Punto, Uno Turbo, C10, Equinox, Cruze, Virtus, Monza, S5.
 3. Saveiro G4 Surf (corpo da G3 com frente do G4) e Caravan (ver foto antes). Santana e Omega se achar modelo bom.
 4. Peças de modificação: motores, volantes e bancos.
-5. Gráfico: carro de perto, efeito de câmera/modo foto e pessoas.
+5. Gráfico: efeito de câmera/modo foto e pessoas.
 6. Arrancada com troca de marcha. Trocar o Lexo NX, porque a licença não deixa vender.
