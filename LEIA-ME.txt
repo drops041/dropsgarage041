@@ -12,6 +12,8 @@ REVISÃO DAS RODAS E PNEU NOVO (30/12, versão 2026-12-30b)
 - 109 rodas. ferramentas/revisar_rodas.py confere todas (tamanho, centro, beirada, tambor, materiais). 20 rodas antigas ganharam aba e
   tambor torneados (ferramentas/consertar_rodas.py); GT3, Visão GT e Forged Line saíram (malha derretida).
 - Freio: ferramentas/fundo_rodas.py mede as costas de cada roda e o jogo afasta o disco e a pinça até sobrar 6 mm (--prova mostra).
+- Porta da Saveiro G5: cinto, trilho e lateral do banco, saída de ar e vidrinhos abriam junto com ela; ferramentas/porta_leva.py
+  passou tudo pra um nó fixo. testes/teste_portas.tscn fotografa as portas abertas de qualquer carro.
 - Pneu com banda de rodagem e lateral com letras: CarroVisual._pneu + ferramentas/pneu_textura.py. Fotos: testes/teste_freio.tscn.
 
 SUSPENSÃO A AR COM BOLSA, FREIO E RODA QUE SAI (30/12, versão 2026-12-30a)
