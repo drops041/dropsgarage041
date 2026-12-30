@@ -136,23 +136,23 @@ func vestir(cv: CarroVisual) -> void:
 		var x: float = (float(f["soleira"]) + 0.035) * lado
 		var faixa := MeshInstance3D.new()
 		var fm := QuadMesh.new()
-		fm.size = Vector2(cv.comprimento * 0.62, 0.11)
+		fm.size = Vector2(float(cv.d["axF"]) - float(cv.d["axR"]) - 2.0 * (float(cv.d["ra"]) + 0.1), 0.11)   # de um para-lama ao outro
 		faixa.mesh = fm
 		var azul := StandardMaterial3D.new()
 		azul.albedo_color = Color("143a8c")
 		azul.roughness = 0.35
 		azul.cull_mode = BaseMaterial3D.CULL_DISABLED
 		faixa.material_override = azul
-		faixa.position = Vector3(x, y - 0.12, 0.0)
+		faixa.position = Vector3(x, y - 0.12, (float(cv.d["axF"]) + float(cv.d["axR"])) / 2.0)
 		faixa.rotation.y = PI / 2.0 * lado
 		cv.corpo.add_child(faixa)
 		var txt := Label3D.new()
-		txt.text = "POLÍCIA"
+		txt.text = "É O FRANK"
 		txt.font_size = 64
 		txt.pixel_size = 0.0035
 		txt.outline_size = 0
 		txt.modulate = Color("0f2a6e")
-		txt.position = Vector3(x + 0.004 * lado, y + 0.03, 0.1)
+		txt.position = Vector3(x + 0.004 * lado, y - 0.27, 0.05)       # embaixo da faixa, longe da maçaneta
 		txt.rotation.y = PI / 2.0 * lado
 		cv.corpo.add_child(txt)
 

@@ -17,7 +17,7 @@ func _process(_d: float) -> bool:
 			var chave := "\"id\": \"%s\"," % c["id"]
 			assert(txt.count(chave) == 1)
 			var i := txt.find(chave)
-			var velho := RegEx.create_from_string("^ \"cofre_vazio\": (true|false),").search(txt.substr(i + chave.length(), 40))
+			var velho := RegEx.create_from_string("^\\s*\"cofre_vazio\": (true|false),").search(txt.substr(i + chave.length(), 40))
 			if velho:
 				txt = txt.left(i + chave.length()) + txt.substr(i + chave.length() + velho.get_string().length())
 			txt = txt.insert(i + chave.length(), " \"cofre_vazio\": %s," % ("true" if vazio else "false"))

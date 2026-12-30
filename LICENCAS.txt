@@ -50,11 +50,14 @@ B,emi 36 (e36)            Martin Trafas (TinoD2) / CC BY 4.0 / sketchfab.com/3d-
 Cívico (civic98)          tiedtke, em cima do modelo de Louweee___ / CC BY 4.0 / sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a
 G4 (golg4)                Nickzin.X7 (Tr.Nicolas) / CC BY 4.0 / sketchfab.com/3d-models/cc47a6a1c2da485bba7c061ab0d5a5c7
 G4 4 Portas (golg4p4)     o mesmo modelo do G4 (Nickzin.X7 / CC BY 4.0), transformado em 4 portas aqui (ferramentas/g4_4portas.py)
+Raposa (raposa)           tonielpro520 / CC BY 4.0 / sketchfab.com/3d-models/2673fe0f4af14326abbdb5b8d704b4e7
+Upa (upa)                 tonielpro520 / CC BY 4.0 / sketchfab.com/3d-models/8f7d1ac5244740a091a53c3995b3b704
+Polar GTX (polar)         tonielpro520 / CC BY 4.0 / sketchfab.com/3d-models/42af1df85fea476e8f74ee2930fcfa29
 Viagem (voyage)           lael.eugenio / CC BY 4.0 / sketchfab.com/3d-models/d5527fb1aff24ba0bc785370ffb14fba
 Cadete (kadett)           denermahlke / CC BY 4.0 / sketchfab.com/3d-models/e551d92e5dd146cbb9a89a1237e88763
 Canecão 6 (opala)         ClrModels (Chamicall fire) / CC BY 4.0 / sketchfab.com/3d-models/94c57c65e64546f2ae5fd179e8580c11
 Lexo NX (lexusnx)         Ddiaz Design / CC BY-NC-SA 4.0                         NÃO PODE
-G5 (golg5)                ?                                                      PENDENTE
+G5 (golg5)                GARAGISTA (vinishows-1753d1) / CC BY 4.0 / sketchfab.com/3d-models/aeb6f3a944184ec78cc0dc1e1bb69107 (29/12: no lugar do modelo antigo sem origem)
 Donas (corsa)             ?                                                      PENDENTE
 G6 (saveiro)              ?                                                      PENDENTE
 G2 (golg2)                ?                                                      PENDENTE
@@ -66,7 +69,7 @@ Vambora (bora)            ?                                                     
 B,emi (bmw)               ?                                                      PENDENTE
 Railucão (hilux)          Asadawut.Kaewma (sketchfab.com/Asadawut.Kaewma) / CC BY 4.0  OK (crédito)
                           (achado em 18/12 dentro do próprio arquivo .glb: Toyota Hilux Revo Prerunner 2021)
-Taigá (taigun)            ?                                                      PENDENTE
+Taigá (taigun)            geyges / Sketchfab Free Standard (Taigun 2024)                  OK (crédito)
 Viatura                   ?                                                      PENDENTE
 SaborSW (fortuner)        ? (Fortuner.fbx enviado, autor desconhecido)           PENDENTE
 
