@@ -123,9 +123,21 @@ func ir(caminho: String, texto := "Carregando") -> void:
 	await _quadros(2)
 	get_tree().change_scene_to_file(caminho)
 	await get_tree().process_frame
+	if caminho.ends_with("main.tscn"):      # (30/12) o que travava na rua é preparado aqui, com a tela na frente (scripts/aquecer.gd)
+		await _quadros(2)
+		var cena := get_tree().current_scene
+		if cena and cena.scene_file_path == caminho:
+			await load("res://scripts/aquecer.gd").preparar(cena, self)
 	_ocupado = false
 	_alvo = 1.0
 	_soltar_depois(5)
+
+
+## a barra e o texto durante um carregamento comprido
+func andar(texto: String, quanto: float) -> void:
+	_texto.text = texto + "..."
+	_alvo = quanto
+	_mostrado = quanto
 
 
 ## cobre a tela enquanto roda algo pesado no meio do jogo (ex.: trocar de carro)

@@ -481,6 +481,30 @@ func _carregar_perto() -> void:
 			return
 
 
+## (30/12) carros do térreo que ainda não nasceram, um serviço por carro: o Aquecer monta atrás da tela de carregamento
+func faltam_no_terreo(p: Vector3) -> Array[Callable]:
+	var r: Array[Callable] = []
+	if p.distance_to(xf.origin) < 330.0:
+		for v in vagas:
+			if int(v["andar"]) == 0 and v["cv"] == null:
+				r.append(_montar_ja.bind(v))
+	return r
+
+
+func _montar_ja(v: Dictionary) -> void:
+	if v["cv"] != null:
+		return
+	var lendo := _lendo.has(v)
+	_lendo.erase(v)
+	if not lendo:
+		v["arqs"] = CarroVisual.arquivos(Dados.carros[int(v["i"])], Dados.carros[int(v["i"])]["padrao"])
+	var res := []
+	for a in v["arqs"]:
+		res.append(ResourceLoader.load_threaded_get(a) if lendo else load(a))
+	_guardado[v["id"]] = res
+	_expor(v)
+
+
 ## quantos carros do andar já estão no lugar
 func prontos(k: int) -> Array:
 	var tem := 0

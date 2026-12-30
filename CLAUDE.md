@@ -2,7 +2,7 @@
 
 Jogo 3D de carro rebaixado e oficina de funilaria/pintura, em **Godot 4.8** (GDScript, Forward+), só pra PC por enquanto.
 O dono do projeto tem uma oficina de verdade, a Drops Garage, em Curitiba (CIC). A cidade do jogo é o bairro dele.
-Versão deste arquivo: 2026-12-30f. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
+Versão deste arquivo: 2026-12-30g. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
 
 ## Como falar com o dono
 - Português do Brasil, simples e direto. Ele não é programador: diga o que mudou na tela, não no código. Se ele precisar fazer algo, passo a passo.
@@ -76,6 +76,7 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 | `scripts/garagem.gd` | Garagem com menu |
 | `scripts/luzes_carro.gd`, `suspensao_carro.gd`, `acessorios.gd` | Farol/seta/barra, freio e bolsa de ar, aerofólio |
 | `scripts/hora.gd`, `graficos.gd`, `leveza.gd` | Noite e chuva, qualidade gráfica, o que deixa leve |
+| `scripts/carregando.gd`, `aquecer.gd` | Tela de carregamento; prepara os carros atrás dela pra não travar na rua |
 | `scripts/historia*.gd`, `clandestina.gd` | Modo história e arrancada |
 | `mapa_cic/` | Mapa do bairro em blocos |
 | `carros.json` | Ficha de cada carro: medidas, arcos, luzes, preço (46 carros) |
@@ -97,7 +98,7 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 - Modelo do CGTrader só depois que o repositório for privado.
 
 ## O que falta (na ordem)
-1. Medir de novo a noite na versão 30f (mesmos testes do `MUDANCAS_CODE.md`) e comparar com a 30e. O limite é o processador (i7-4770), não a placa: menos pedidos de desenho e menos conta por quadro.
+1. Medir de novo a noite na versão 30g (mesmos testes do `MUDANCAS_CODE.md`) e comparar com a 30e. O limite é o processador (i7-4770), não a placa: menos pedidos de desenho e menos conta por quadro.
 2. Carros novos do Sketchfab que ele escolheu: Peugeot 206, 207 e 308 (com para-choque, farol e saia trocáveis), Punto, Uno Turbo, C10, Equinox, Cruze, Virtus, Monza, S5.
 3. Saveiro G4 Surf (corpo da G3 com frente do G4) e Caravan (ver foto antes). Santana e Omega se achar modelo bom.
 4. Peças de modificação: motores, volantes e bancos.

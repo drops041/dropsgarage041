@@ -54,11 +54,12 @@ func montar(dados: Dictionary, cfg: Dictionary, rodas_paradas := true) -> void:
 
 ## (30f) ENGASGO: carro parado na rua e na loja monta em 4 quadros, escondido, em vez de tudo num quadro só (45 a 96 ms no PC do
 ## dono). Devolve false se ele foi tirado no meio do caminho
+static var de_uma_vez := false        # atrás da tela de carregamento (Aquecer) não precisa dividir
 static func montar_devagar(cv: CarroVisual, dados: Dictionary, cfg: Dictionary, nome := "carro") -> bool:
 	var arv := cv.get_tree()
 	cv.visible = false
 	for k in 4:
-		if k > 0:
+		if k > 0 and not de_uma_vez:
 			await arv.process_frame
 			if not is_instance_valid(cv) or cv.is_queued_for_deletion() or not cv.is_inside_tree():
 				return false

@@ -1,8 +1,40 @@
 # Mudanças feitas pelo Claude Code (PC)
 
-## 2026-12-30: versão 2026-12-30f (feita pelo Claude do aplicativo, a partir da medição da 30e logo abaixo)
-- Sombras da oficina, parede de rodas de longe, troca de carro na garagem, carros parados montados em 4 quadros e vigia do FPS. Detalhes no LEIA-ME.txt.
-- Falta: medir de novo no PC e comparar com os números da 30e.
+## 2026-12-30: versão 2026-12-30g (Claude do aplicativo)
+Junta a 30f feita aqui no PC (preparar os carros atrás da tela de carregamento) com o que foi feito no aplicativo na mesma hora:
+- Sombras de dentro da oficina, parede de rodas vista de longe, troca de carro na garagem, carros parados montados em 4 quadros e vigia do FPS. Detalhes no LEIA-ME.txt.
+- Mexido no que veio daqui: `aquecer.gd` liga `CarroVisual.de_uma_vez` (atrás da tela monta inteiro, sem dividir) e `faltam_no_terreo` usa 330 m fixos.
+- Falta: medir a oficina, a rua e o galpão de novo no PC, do mesmo jeito, e comparar com a 30e.
+
+## 2026-12-30: travadas da rua (versão do jogo 2026-12-30f)
+
+**O que mudou:** os carros da rua perto da Drops e o térreo da loja são montados atrás da tela de carregamento, com o jogo em pausa.
+Quando os efeitos ainda não estão prontos na placa, um de cada carro também passa na frente da câmera, atrás da mesma tela.
+
+**Arquivos do jogo mexidos:** `scripts/aquecer.gd` (novo), `scripts/carregando.gd`, `scripts/concessionaria.gd`, `scripts/dados.gd` (só a versão), `LEIA-ME.txt`.
+Cópia de como estavam: Documentos, pasta "Drops Garage Racha - antes da 30f".
+
+### Medido no mesmo passeio, noite molhada, relógio de verdade
+| | FPS | Quadros acima de 100 ms | Acima de 250 ms | Pior quadro dirigindo |
+|---|---|---|---|---|
+| Antes, memória de efeitos cheia (2 voltas) | 60 e 62 | 16 e 17 | 4 | cerca de 0,5 s |
+| Antes, memória de efeitos vazia | 46 | 34 | 26 | 1,6 s |
+| Depois, memória vazia | 73 | 2 | 0 | 0,11 s |
+| Depois, memória cheia | 70 | 2 | 0 | 0,14 s |
+
+- As linhas não são iguais na forma de contar: o "antes" abriu a rua direto e conta também a abertura (quadros de 3 a 21 s);
+  o "depois" passou pela tela de carregamento e só conta depois que ela some. Por isso os FPS não se comparam direto. O "pior quadro dirigindo" se compara.
+- Tela de carregamento na 30f: 49 s com a memória vazia; de 11 a 16 s nas outras. O tempo dela na 30e não foi medido.
+- Conferido: 11 de 11 carros no térreo da loja, sem repetir; garagem e volta pra rua; modo história; o carro anda depois da pausa. Nenhum `SCRIPT ERROR`.
+
+### A causa
+Esvaziar a memória de efeitos (só na cópia de teste) trouxe de volta travadas de até 1,6 s dirigindo: a placa prepara os efeitos na hora em que o carro novo aparece.
+O quadro de 4383 ms em (708, 484) não voltou em nenhuma volta, então não dá pra provar que era só isso.
+
+### O que falta
+- Duas travadinhas de cerca de 0,1 s: uma perto da loja, em (686 a 691, 470), e outra em (713, 679), que gasta o tempo em script e não foi identificada.
+- Não testado: celular, gráfico leve, outros carros além do `uno`, partida longa, bairro longe da Drops.
+- Sombras de dentro da oficina: medidas, não mexidas.
 
 ## 2026-12-30: só medição do FPS da noite (versão do jogo 2026-12-30e)
 

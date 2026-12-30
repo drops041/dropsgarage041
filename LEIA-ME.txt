@@ -8,7 +8,7 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
-NOITE MAIS LEVE E MENOS TRAVADA (30/12, versão 2026-12-30f)
+NOITE MAIS LEVE E MENOS TRAVADA (30/12, versão 2026-12-30g)
 - Medido no PC do dono pelo Claude Code (MUDANCAS_CODE.md): oficina 59 a 68 fps, rua a pé 85, galpão 83; o peso era o PROCESSADOR.
 - Sombra das lâmpadas de dentro da Drops: Leveza.sombras_da_oficina. A rua (camada FORA) e as peças pequenas não entram mais nelas, e peça de
   muitos materiais faz sombra com uma malha só (SombraUnica). O aro do carro do jogador não faz sombra, só o pneu. De 205 pedaços pra 72 na lâmpada principal.
@@ -18,6 +18,13 @@ NOITE MAIS LEVE E MENOS TRAVADA (30/12, versão 2026-12-30f)
 - Carro parado na rua e na loja monta em 4 quadros (CarroVisual.montar_devagar). A loja só começa a montar os carros a 170 m (eles aparecem a 90).
 - Vigia do FPS: olhava só a placa e subia pro ULTRA com o processador no limite. Agora precisa sobrar nos dois.
 - Testes: DROPS_TESTE=sombras (quem faz sombra em cada lâmpada, DROPS_LISTA=1 mostra um por um), testes/teste_garagem_troca.tscn.
+
+RUA SEM TRAVAR (30/12, versão 2026-12-30f)
+- Os carros parados em volta da Drops e o térreo da loja nascem com a tela "Montando o mapa..." na frente, e não com você já dirigindo.
+- Na primeira vez (e quando mudar shader, lista de carros, qualidade gráfica ou driver da placa) um de cada carro passa na frente da câmera,
+  escondido pela tela "Preparando os carros (só na primeira vez)". Fica anotado em user://aquecido.txt; apagar o arquivo faz preparar de novo.
+- Tudo em scripts/aquecer.gd, chamado pelo scripts/carregando.gd (ir). Distância dos carros da rua que já nascem prontos: PERTO (330 m).
+- Só no PC com gráfico acima do leve. Não vale abrindo cenas/main.tscn direto: precisa passar pela tela de carregamento.
 
 FARÓIS E LANTERNAS DESENHADOS (30/12, versão 2026-12-30e)
 - 16 carros tinham farol/lanterna de uma cor só. ferramentas/lentes.py desenha a lente (gomos, refletor, janela da ré, pisca), olhando
