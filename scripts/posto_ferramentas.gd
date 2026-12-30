@@ -1,12 +1,13 @@
 class_name PostoFerramentas
 extends Node3D
 ## (23/12) FERRAMENTAS NO LUGAR DELAS (pedido do dono): a pistola fica pendurada na cabine, a lixadeira e o martelinho em
-## cima da bancada da FUNILARIA (corredor) e a politriz na parede do POLIMENTO (salão). A pessoa vai lá, aperta E pra pegar, leva até o carro e aperta E pra trabalhar. Terminou (ESC),
+## cima da bancada da FUNILARIA (corredor) e a politriz no CARRINHO DE POLIMENTO (salão, do lado do quadrado). A pessoa vai lá, aperta E pra pegar, leva até o carro e aperta E pra trabalhar. Terminou (ESC),
 ## a ferramenta continua na mão; é só guardar no painel. Entrou no carro ou saiu da oficina: volta sozinha pro lugar.
 
 const PINTURA := Vector3(-0.83, 0.0, 13.72)       # parede da frente da cabine, canto do vão
 const BANCADA := Vector3(4.0, 0.935, 5.5)         # (23/12) em cima da bancada vermelha do corredor
-const POLIR := Vector3(5.86, 0.0, 28.36)          # (23/12) parede preta do fundo, do lado da logo
+const POLIR := Vector3(0.42, 0.0, 24.35)          # (29/12) carrinho de polimento atrás do sofá, no canto do quadrado e longe da escada (era um painel do lado dela)
+const CARRINHO := "res://modelos/cenario/polimento/carrinho.glb"      # ferramentas/carrinho_polimento.py
 const DIST := 1.35                                # quão perto do painel
 const DIST_CARRO := 1.7                           # quão perto da lataria pra começar a trabalhar
 const WAP := Vector3(-4.55, 0.0, 21.95)            # (23/12) lavadora no canto do fundo da cabine
@@ -59,19 +60,31 @@ func _ready() -> void:
 	fw.position.y = 0.5
 	cw.add_child(fw)
 	wa.add_child(cw)
-	# (23/12) POLIMENTO: politriz pendurada na parede preta do fundo, perto do quadrado (boina virada pra quem olha)
-	var pol := _painel(POLIR, PI, "POLIMENTO")
+	# (29/12) POLIMENTO: carrinho com as politrizes penduradas do lado (a da frente é a que se pega; a outra fica de reserva)
+	var car := Node3D.new()
+	car.name = "carrinho_polimento"
+	car.position = POLIR
+	car.rotation.y = PI / 2.0                     # de frente pro quadrado do polimento
+	add_child(car)
+	car.add_child((load(CARRINHO) as PackedScene).instantiate())
+	var pendura := Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0))      # boina pra fora, motor pra baixo
 	var pz := Node3D.new()
-	pz.position = Vector3(0.0, 1.5, 0.03)
-	pol.add_child(pz)
-	var pl := Ferramenta.politriz_tela()
-	pl.rotation.x = PI / 2.0                      # boina pra frente, motor pra cima
-	pl.position = Vector3(0.0, 0.0, 0.05)
-	pl.scale = Vector3.ONE * 1.25
-	pz.add_child(pl)
+	pz.transform = Transform3D(pendura, Vector3(-0.50, 0.835, 0.105))
+	pz.add_child(Ferramenta.politriz_tela())
+	car.add_child(pz)
 	_pecas["politriz"] = pz
-	for i in 3:                                   # potes de massa e boinas de reserva no armário
-		_lata(pol, Vector3(-0.2 + i * 0.14, 0.985, 0.13), [Color("f4f4f1"), Color("ffd400"), Color("1f6fd1")][i])
+	var p2 := Ferramenta.politriz_tela(Color(0.91, 0.48, 0.19))
+	p2.transform = Transform3D(pendura, Vector3(-0.50, 0.905, -0.115))
+	car.add_child(p2)
+	var cc := StaticBody3D.new()
+	var fc := CollisionShape3D.new()
+	var bc := BoxShape3D.new()
+	bc.size = Vector3(1.02, 1.0, 0.50)
+	fc.shape = bc
+	fc.position = Vector3(-0.09, 0.5, 0.0)
+	cc.add_child(fc)
+	car.add_child(cc)
+	_corpos.append(cc)
 	# (23/12) FUNILARIA: martelinho e lixadeira em cima da bancada vermelha do corredor, num tapete de borracha
 	var ban := Node3D.new()
 	ban.name = "bancada_funilaria"

@@ -26,15 +26,15 @@ func _ready() -> void:
 	var c2 := Camera3D.new()
 	c2.fov = 28
 	add_child(c2)
-	for qual in ["martelo", "bate", "lixa"]:
+	for qual in (OS.get_environment("DROPS_QUAIS").split(",") if OS.has_environment("DROPS_QUAIS") else PackedStringArray(["martelo", "bate", "lixa", "politriz"])):
 		var arma := Node3D.new()
 		cam.add_child(arma)
 		arma.position = PinturaMao.PISTOLA_TELA + Vector3(0, 0.03, 0.04)
-		var f: Node3D = Ferramenta.lixadeira_tela() if qual == "lixa" else Ferramenta.martelo()
+		var f: Node3D = Ferramenta.politriz_tela() if qual == "politriz" else (Ferramenta.lixadeira_tela() if qual == "lixa" else Ferramenta.martelo())
 		arma.add_child(f)
 		var alvo := Node3D.new()
 		f.add_child(alvo)
-		alvo.transform = PinturaMao.PEGADA["lixa" if qual == "lixa" else "martelo"]
+		alvo.transform = PinturaMao.PEGADA[qual if qual in ["lixa", "politriz"] else "martelo"]
 		var ex: Array[Node3D] = []
 		for p in [Vector3(0.6, -0.8, 0.1), Vector3(-0.3, -0.95, 0.12), Vector3(-0.6, -0.5, 0.4)]:
 			var n := Node3D.new()
@@ -42,7 +42,7 @@ func _ready() -> void:
 			n.position = p
 			ex.append(n)
 		var nos := BracoIK.montar(mod, alvo, ex[0], ex[1], ex[2])
-		if qual == "lixa":
+		if qual in ["lixa", "politriz"]:
 			var y := (cam.global_position - cam.global_basis.z * 0.64 - arma.global_position).normalized()
 			var x := y.cross(cam.global_basis.y).normalized()
 			arma.global_basis = Basis(x, y, x.cross(y)).orthonormalized().scaled(Vector3.ONE * 0.75)

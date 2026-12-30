@@ -646,8 +646,8 @@ const PEGADA := {
 	"martelo": Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(0.024, 0.0, 0.092)),
 	# palma empurrando o punho de trás contra a lata, dedos por cima
 	"lixa": Transform3D(Basis(Vector3(0, -0.8, 0.6), Vector3(0, 0.6, 0.8), Vector3(-1, 0, 0)), Vector3(0.0, -0.075, -0.05)),
-	# (23/12) politriz: a mão fecha no punho de trás do motor
-	"politriz": Transform3D(Basis(Vector3(0, -0.8, 0.6), Vector3(0, 0.6, 0.8), Vector3(-1, 0, 0)), Vector3(0.0, -0.13, -0.05)),
+	# (29/12) politriz nova: a mão fecha em volta da borracha do motor, que fica em pé embaixo do cabeçote
+	"politriz": Transform3D(Basis(), Vector3(0.0, -0.045, -0.225)),
 	"wap": Transform3D(Basis(), Vector3(-0.02, -0.045, -0.035)),      # punho igual ao da pistola
 }
 

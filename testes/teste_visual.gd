@@ -56,6 +56,9 @@ func _ready() -> void:
 		_assar()
 		get_tree().quit()
 		return
+	var posto := PostoFerramentas.new(of)      # ferramentas nos lugares delas (pistola, WAP, bancada, carrinho de polimento)
+	of.raiz.add_child(posto)
+	posto.set_process(false)
 	_carro()
 	if OS.has_environment("DROPS_LUZES"):   # lista as luzes perto de um ponto (coordenadas da Drops)
 		await get_tree().create_timer(2.0).timeout

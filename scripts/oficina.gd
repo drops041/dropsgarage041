@@ -856,7 +856,7 @@ func _dicas() -> void:
 	elif Vector2(l.x - ElevadorCarro.CAIXA_BAIXO.x, l.z - ElevadorCarro.CAIXA_BAIXO.z).length() < 2.2 and l.y < 1.5 and segurando == "":
 		_dica("elev", "ELEVADOR DE CARRO: leva pro 2º ANDAR, onde fica a TUNAGEM. De carro: para no salão e aperta G.\nA pé: E no botão amarelo do poste, ou sobe pela escada caracol do canto.")
 	elif Vector2(l.x - 2.8, l.z - 20.3).length() < 3.2 and segurando == "":
-		_dica("polimento", "POLIMENTO: carro pintado vem pra cá. A POLITRIZ fica na parede preta do fundo.")
+		_dica("polimento", "POLIMENTO: carro pintado vem pra cá. A POLITRIZ fica no CARRINHO do lado, atrás do sofá.")
 
 
 func _dica(chave: String, texto: String) -> void:

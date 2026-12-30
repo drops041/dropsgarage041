@@ -3381,7 +3381,7 @@ func _teste_areas() -> void:
 		[6, func(): foto.call("11_cor"); _conferir_tela("cores"); ra._pintar("#1f4fd1"); print("ta pintando ", ra.ativo)],
 		[30, func(): foto.call("12_pinta_a")], [50, func(): foto.call("12_pinta_b")], [45, func(): foto.call("12_pinta_c")],
 		[60, func(): print("ta PINTOU: cor ", Dados.cfg().get("cor"), " polir? ", visual.precisa_polir()); foto.call("13_depois_pintura"); por_carro.call(Oficina.AREAS["polimento"][0])],
-		[30, func(): usar.call("politriz", PostoFerramentas.POLIR + Vector3(0.0, 0.1, -1.0))],
+		[30, func(): usar.call("politriz", PostoFerramentas.POLIR + Vector3(0.85, 0.1, 0.45))],
 		[10, func(): oficina.interagir(); ra._escolheu(true); print("ta polindo ", ra.ativo)],
 		[30, func(): foto.call("14_poli_a")], [50, func(): foto.call("14_poli_b")], [45, func(): foto.call("14_poli_c")],
 		[60, func(): print("ta POLIU: polido ", Dados.cfg().get("polido"), " fosca ", Dados.cfg().get("fosca")); foto.call("15_depois_polir")],
