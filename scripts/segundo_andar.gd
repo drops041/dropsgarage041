@@ -117,6 +117,7 @@ func _apagar_o_outro(dt: float) -> void:
 	# (24/12) mais leve: lâmpada do salão não faz sombra das coisas de cima (tem a laje no meio); com a câmera em cima, quase
 	# apagada, só o prédio faz sombra dela
 	var masc := Leveza.TUDO if not Leveza.separado else Leveza.PREDIO if _f > 0.95 else Leveza.TUDO & ~(Leveza.ANDAR | Leveza.ANDAR_SEM_SOL)
+	masc &= ~Leveza.LA_FORA
 	if masc != _masc:
 		_masc = masc
 		for l in _luzes_salao:

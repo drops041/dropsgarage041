@@ -2,7 +2,7 @@
 
 Jogo 3D de carro rebaixado e oficina de funilaria/pintura, em **Godot 4.8** (GDScript, Forward+), só pra PC por enquanto.
 O dono do projeto tem uma oficina de verdade, a Drops Garage, em Curitiba (CIC). A cidade do jogo é o bairro dele.
-Versão deste arquivo: 2026-12-30e. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
+Versão deste arquivo: 2026-12-30f. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
 
 ## Como falar com o dono
 - Português do Brasil, simples e direto. Ele não é programador: diga o que mudou na tela, não no código. Se ele precisar fazer algo, passo a passo.
@@ -34,7 +34,7 @@ Versão deste arquivo: 2026-12-30e. A versão do jogo está em `VERSAO_JOGO`, no
   Só um dos dois mexe por vez. O `MUDANCAS_CODE.md` serve pra um saber o que o outro fez.
 - **O repositório é PÚBLICO.** Nunca escreva senha, chave ou dado pessoal em arquivo do projeto. A chave de assinatura do Android fica fora daqui.
 - Só existem nesta pasta, não estão no GitHub (a licença não deixa publicar o arquivo solto): as 15 rodas `bav*`, `raio527`, `raio201`, `ciber`
-  e `fiosolto` em `modelos/rodas/` (com o ícone em `modelos/rodas/icones/`) e `modelos/carros/suspensao/ar.glb`. **Não apague.**
+  e `fiosolto`, mais `longe_pc.res`, em `modelos/rodas/` (com o ícone em `modelos/rodas/icones/`) e `modelos/carros/suspensao/ar.glb`. **Não apague.**
 - Não apague a pasta `.godot` à toa: importar tudo de novo demora.
 - `project.godot`: mude só a linha necessária, nunca troque o arquivo inteiro.
 
@@ -88,6 +88,7 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 - Farol e lanterna desenhados: `ferramentas/lentes.py` + `imagens/luzes/`. Nesses `.import`, `fix_alpha_border` fica desligado. Pra mudar só o desenho use `--so-desenho`.
 - Não troque de shader durante o jogo (dá engasgo): mude valores, como a noite faz com os globais `noite` e `molhado`.
 - À noite, só carro e gente fazem sombra dos postes. Ligar sombra em tudo derrubou o jogo pra 36 fps.
+- Roda nova na loja: rode `ferramentas/rodas_longe.gd`, senão ela não aparece na parede vista de longe.
 - Todas as rodas do carro têm o mesmo tamanho. Se uma parecer maior, o problema é a carroceria torta (`nivel` no `carros.json`).
 
 ## Modelo novo
@@ -96,7 +97,7 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 - Modelo do CGTrader só depois que o repositório for privado.
 
 ## O que falta (na ordem)
-1. Ler no registro o FPS da noite depois da versão 30d. Se ficar abaixo de 60, baixar luzes e sombras em `Hora.Postes`.
+1. Medir de novo a noite na versão 30f (mesmos testes do `MUDANCAS_CODE.md`) e comparar com a 30e. O limite é o processador (i7-4770), não a placa: menos pedidos de desenho e menos conta por quadro.
 2. Carros novos do Sketchfab que ele escolheu: Peugeot 206, 207 e 308 (com para-choque, farol e saia trocáveis), Punto, Uno Turbo, C10, Equinox, Cruze, Virtus, Monza, S5.
 3. Saveiro G4 Surf (corpo da G3 com frente do G4) e Caravan (ver foto antes). Santana e Omega se achar modelo bom.
 4. Peças de modificação: motores, volantes e bancos.

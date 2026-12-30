@@ -41,6 +41,7 @@ func _ready() -> void:
 	var bl := OS.get_environment("DROPS_BLOCOS")
 	mapa.so_blocos = Array(bl.split(",")) if bl != "" else ["bloco_6_7", "bloco_5_7"]
 	mapa.raio_carregar = 300.0
+	mapa.camada_fora = Leveza.FORA            # (30f) igual ao jogo
 	cam = Camera3D.new()
 	cam.fov = 62
 	add_child(cam)

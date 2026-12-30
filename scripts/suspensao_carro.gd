@@ -103,14 +103,22 @@ static func _pintada(orig: Material, cor: String) -> Material:
 	return _pintadas[ch]
 
 
+## (30/12, 30f) as peças ficam guardadas: ler os arquivos de novo a cada troca de carro era o engasgo de 0,1 s da garagem
+static var _cenas := {}
+static func _cena(nome: String) -> PackedScene:
+	if not _cenas.has(nome):
+		_cenas[nome] = load(PASTA + nome + ".glb")
+	return _cenas[nome]
+
+
 func _fazer() -> void:
 	for k in _cantos:
 		for n in ["cubo", "amort", "torre", "braco"]:
 			(k[n] as Node3D).queue_free()
 	_cantos.clear()
-	var am: PackedScene = load(PASTA + str(_tipo["arq"]) + ".glb")
-	var fr: PackedScene = load(PASTA + "freio.glb")
-	var br: PackedScene = load(PASTA + "braco.glb")
+	var am := _cena(str(_tipo["arq"]))
+	var fr := _cena("freio")
+	var br := _cena("braco")
 	for i in 4:
 		var c := {"cubo": Node3D.new(), "amort": am.instantiate(), "torre": Node3D.new(), "braco": br.instantiate()}
 		var f := fr.instantiate()

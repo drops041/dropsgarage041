@@ -361,6 +361,7 @@ func carregar_perto(p: Vector3) -> void:
 			_pedidos.erase(nome)
 
 
+var camada_fora := 0          # (30f) camada dos blocos da rua (Leveza.FORA): as lâmpadas de dentro da Drops não olham pra eles
 func _instanciar(nome: String, cena: PackedScene, aos_poucos := false) -> void:
 	if cena == null or _carregados.has(nome):
 		return
@@ -434,6 +435,8 @@ func _preparar(no: Node) -> void:
 	for filho in no.find_children("*", "MeshInstance3D", true, false):
 		var mi := filho as MeshInstance3D
 		var n := String(mi.name)
+		if camada_fora:
+			mi.layers = camada_fora
 		if not sombras_cidade:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if n.begins_with("Arvores"):      # (29/12) as árvores antigas do bloco (cartão e araucária) saíram: ver _arvores_reais

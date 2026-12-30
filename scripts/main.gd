@@ -236,6 +236,9 @@ func _aliviar() -> void:
 		var de_cima: Array = [oficina.cima, oficina.dina]
 		var raizes: Array = oficina.raiz.get_children().filter(func(n): return not (n in de_cima) and n != oficina.elev and n != oficina.laje)
 		Leveza.sombra_de_dentro(sol_luz, predio, raizes, de_cima)
+		mapa.camada_fora = Leveza.FORA
+		var fora: Array = mapa._carregados.values() + mapa.find_children("Rua_*", "Node3D", false, false) + [barracao, concessionaria]
+		Leveza.sombras_da_oficina(mapa.drops, oficina.raiz, fora)
 	Leveza.juntas.clear()
 	var r: Array = Leveza.juntar([oficina.raiz, mapa.drops] + ([concessionaria] if concessionaria else []) + ([barracao] if barracao else []) + find_children("Galpao", "Node3D", false, false), [self])
 	if _teste:
@@ -5128,7 +5131,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora", "sombras"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

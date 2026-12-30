@@ -46,6 +46,34 @@ func _ajustar_detalhe() -> void:
 
 
 func montar(dados: Dictionary, cfg: Dictionary, rodas_paradas := true) -> void:
+	_m1(dados, cfg, rodas_paradas)
+	_materiais(modelo)
+	_m3(cfg)
+	_m4(cfg)
+
+
+## (30f) ENGASGO: carro parado na rua e na loja monta em 4 quadros, escondido, em vez de tudo num quadro só (45 a 96 ms no PC do
+## dono). Devolve false se ele foi tirado no meio do caminho
+static func montar_devagar(cv: CarroVisual, dados: Dictionary, cfg: Dictionary, nome := "carro") -> bool:
+	var arv := cv.get_tree()
+	cv.visible = false
+	for k in 4:
+		if k > 0:
+			await arv.process_frame
+			if not is_instance_valid(cv) or cv.is_queued_for_deletion() or not cv.is_inside_tree():
+				return false
+		var t0 := Medidor.ja()
+		match k:
+			0: cv._m1(dados, cfg, true)
+			1: cv._materiais(cv.modelo)
+			2: cv._m3(cfg)
+			3: cv._m4(cfg)
+		Medidor.fim("%s %s parte %d" % [nome, dados["id"], k + 1], t0)
+	cv.visible = true
+	return true
+
+
+func _m1(dados: Dictionary, cfg: Dictionary, rodas_paradas: bool) -> void:
 	d = dados
 	c = cfg   # (19/12) as peças tiradas (sem_pecas) e as cores por peça já valem na montagem (c ficava vazio até o atualizar)
 	com_rodas = rodas_paradas
@@ -53,7 +81,9 @@ func montar(dados: Dictionary, cfg: Dictionary, rodas_paradas := true) -> void:
 	mat_pintura.shader = load("res://scripts/pintura.gdshader")
 	modelo = load(Dados.modelo("res://modelos/carros/%s.glb" % d["id"])).instantiate()
 	corpo.add_child(modelo)
-	_materiais(modelo)
+
+
+func _m3(cfg: Dictionary) -> void:
 	_medir()
 	_montar_partes()
 	_ajustar_detalhe()
@@ -92,6 +122,9 @@ func montar(dados: Dictionary, cfg: Dictionary, rodas_paradas := true) -> void:
 	sombra.material_override = sm
 	sombra.set_meta("sombra", true)
 	add_child(sombra)
+
+
+func _m4(cfg: Dictionary) -> void:
 	atualizar(cfg)
 	luz_do_farol(0.0)
 	if not enfeite:
@@ -869,6 +902,11 @@ static func arquivos(dd: Dictionary, cfg: Dictionary) -> Array:
 		if str(i) != "" and not a in r:
 			r.append(a)
 	r.append("res://modelos/carros/sombra/%s.res" % dd["id"])
+	if str(cfg.get("som", "off")) != "off":        # (30f) o paredão era lido na hora de montar: 270 ms parado
+		r.append("res://modelos/extras/%s.glb" % ("paredao" if str(cfg["som"]) == "on" and dd.get("bed") != null else "caixa"))
+	for lado in ["t", "f", "r", "p"]:               # (30f) farol e lanterna desenhados: a imagem era aberta na hora de montar (20 ms)
+		for n in ["", "_n"]:
+			r.append("res://imagens/luzes/%s_%s%s.webp" % [dd["id"], lado, n])
 	return r.filter(func(a): return ResourceLoader.exists(a))
 
 
@@ -1217,9 +1255,11 @@ func nova_roda(lado: float, i: int = -1, frente := true) -> Node3D:
 		_cor_aro(aro)
 		aro.set_meta("aro", true)
 		gira.add_child(aro)
-		if enfeite:                 # a sombra da roda sai do pneu: o aro (até 80 mil triângulos) era redesenhado em cada faixa da sombra do sol
-			for g in aro.find_children("*", "GeometryInstance3D", true, false):
-				(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# a sombra da roda sai do pneu: o aro (até 80 mil triângulos) era redesenhado em cada faixa da sombra do sol e, no carro do
+		# jogador (30f), nos 6 lados de cada lâmpada da oficina
+		for g in aro.find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if enfeite:
 				(g as GeometryInstance3D).lod_bias = 0.4
 	return r
 
@@ -1719,6 +1759,7 @@ func _shader(arq: String) -> ShaderMaterial:
 func _materiais(raiz: Node) -> void:
 	mat_pintura.set_shader_parameter("reflexo", reflexo)
 	mat_pintura.set_shader_parameter("forca_reflexo", forca_reflexo)
+	var classes := {}      # material etiquetado (PAINT__, GLASS__...): não depende do nome da peça, olha uma vez só
 	var cache := {}   # o mesmo material original vira o mesmo material novo (menos troca de estado = mais leve)
 	for n in raiz.find_children("*", "MeshInstance3D", true, false):
 		var m := n as MeshInstance3D
@@ -1732,7 +1773,11 @@ func _materiais(raiz: Node) -> void:
 					cache[mat] = _plastico_na_frente(mat)
 				m.set_surface_override_material(i, cache[mat])
 				continue
-			var cls := classe_material(mat, str(m.name))
+			var cls: String = classes.get(mat, "")
+			if cls == "":
+				cls = classe_material(mat, str(m.name))
+				if mat and "__" in mat.resource_name:
+					classes[mat] = cls if classe_material(mat, "") == cls else ""
 			if cls == "pintura":
 				m.set_surface_override_material(i, mat_pintura)
 				if not (mat and "__liso" in mat.resource_name):

@@ -207,7 +207,7 @@ static func _tapar(no: Node3D, caixas: Array) -> void:
 static func carro_arquivos(id: String) -> Array:
 	for c in Dados.carros:
 		if c["id"] == id:
-			return CarroVisual.arquivos(c, c["padrao"])
+			return CarroVisual.arquivos(c, (c["padrao"] as Dictionary).merged({"som": "off"}, true))
 	return []
 
 
@@ -230,9 +230,10 @@ static func carro(pai: Node3D, q: Array) -> Node3D:
 	var cv := CarroVisual.new()
 	cv.enfeite = true
 	pai.add_child(cv)
-	cv.montar(d, cfg, true)
-	cv.alcance(140.0)
 	cv.global_transform = Transform3D(Basis(Vector3.UP, float(q[4])) * Basis(Vector3.RIGHT, -float(q[6])) * Basis(Vector3.BACK, float(q[5])), Vector3(q[1], q[2], q[3]))
+	if not await CarroVisual.montar_devagar(cv, d, cfg, "carro da rua"):
+		return null
+	cv.alcance(140.0)
 	var corpo := StaticBody3D.new()
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()

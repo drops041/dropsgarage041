@@ -1,0 +1,283 @@
+# Mudanças feitas pelo Claude Code (PC)
+
+## 2026-12-30: versão 2026-12-30f (feita pelo Claude do aplicativo, a partir da medição da 30e logo abaixo)
+- Sombras da oficina, parede de rodas de longe, troca de carro na garagem, carros parados montados em 4 quadros e vigia do FPS. Detalhes no LEIA-ME.txt.
+- Falta: medir de novo no PC e comparar com os números da 30e.
+
+## 2026-12-30: só medição do FPS da noite (versão do jogo 2026-12-30e)
+
+**Nenhum arquivo do jogo foi mudado.** `VERSAO_JOGO` continua 2026-12-30e.
+O `testes_e_ferramentas.zip` foi aberto na pasta: 248 arquivos novos e 15 trocados, só em `testes/` e `ferramentas/`.
+
+Como foi medido: GTX 1070, i7-4770, tela 1360x768, com janela, noite molhada, gráfico ULTRA nível 3, carro `uno`, personagem avatar.
+Os testes rodaram com uma cópia do jogo salvo. O jogo salvo de verdade não foi tocado (conferido arquivo por arquivo).
+
+### Resultado
+| Lugar | FPS | Pior direção da câmera |
+|---|---|---|
+| Rua, andando (passeio) | 54, 66 e 83 em três trechos de 30 s | não medido |
+| Rua, a pé na frente da Drops | 85 | 77 |
+| Oficina, a pé | 68 | 59 |
+| Galpão, a pé | 83 | 71 |
+
+`SCRIPT ERROR`: nenhum.
+
+### O que pesa
+- **Oficina** (pior direção, olhando a parede de rodas): as sombras de todas as lâmpadas juntas custam 4,1 ms (58 -> 76 fps). A sombra dos postes sozinha custa 0,3 ms,
+  então o peso é das 5 luzes com sombra de dentro da Drops (3 no salão e 2 em `LuzCabine`).
+  Também pesam os móveis e rodas (3,7 ms) e o carro do jogador (2,6 ms).
+- **Postes (`Hora.Postes`)**: luz e sombra custam de 0 a 0,8 ms nos três lugares. Baixar isso quase não ajuda.
+- **Rua andando**: o problema é engasgo quando o carro chega perto de uma parte nova do bairro. O pior foi um quadro de 4383 ms
+  perto de (708, 484), enquanto carregavam o bloco_7_6 e carros da loja. A causa exata não foi confirmada.
+- **Conta do trânsito e do encontro** (`role.gd`): 2,7 ms na rua e 2,8 ms no galpão, no processador.
+
+### Cuidado ao ler os números
+- A linha `desempenho:` não conta inteiro um quadro muito longo. O quadro de 4383 ms não aparece nela (mostra 149 ms), então o 54 do primeiro trecho está otimista.
+- O "sem X ganha" varia cerca de 1 ms (às vezes 2) de uma medida pra outra. Ganho menor que isso não prova nada.
+- No galpão a janela do jogo não estava em foco durante a volta da câmera.
+- O teste `peso` mostra desenhos e triângulos, não FPS, e não passa no galpão. A oficina, a rua parada e o galpão foram medidos com um programa à parte, fora desta pasta.
+
+### O que falta
+- Decidir se alivia as sombras de dentro da oficina e o carregamento do bairro.
+
+### Linhas do teste `passeio` (DROPS_TESTE=passeio, DROPS_HORA=molhada, 128 s)
+```
+pa 120 (667.0, 0.0, 571.0) 10 s, pior quadro 34 ms, ultra 3
+pa 240 (695.0, 0.0, 571.0) 12 s, pior quadro 28 ms, ultra 3
+pa 360 (709.0, 0.0, 557.0) 14 s, pior quadro 26 ms, ultra 3
+pa 480 (709.0, 0.0, 529.0) 16 s, pior quadro 36 ms, ultra 3
+pa 600 (708.0, 0.0, 501.0) 18 s, pior quadro 36 ms, ultra 3
+engasgo de 142 ms em main (708, 8, 494): carro da loja f147 45 ms | shaders novos 88
+engasgo de 133 ms em main (708, 8, 491): pedaço de bloco_7_6 (faltam 16) 3 ms, pedaço de bloco_7_6 (faltam 15) 3 ms
+engasgo de 83 ms em main (708, 8, 489): pedaço de bloco_7_6 (faltam 14) 3 ms, pedaço de bloco_7_6 (faltam 13) 3 ms, carro da loja uno 14 ms | shaders novos 4
+engasgo de 51 ms em main (708, 8, 488): pedaço de bloco_7_6 (faltam 11) 3 ms | shaders novos 4
+engasgo de 149 ms em main (708, 8, 488): pedaço de bloco_7_6 (faltam 10) 3 ms, pedaço de bloco_7_6 (faltam 9) 3 ms, lugar tiguan+lambo 45 ms | shaders novos 27
+engasgo de 100 ms em main (708, 8, 485): pedaço de bloco_7_6 (faltam 8) 3 ms, pedaço de bloco_7_6 (faltam 7) 2 ms, carro da loja corsa 6 ms
+engasgo de 146 ms em main (708, 8, 484): pedaço de bloco_7_6 (faltam 6) 3 ms, lugar golfgti+sfn 30 ms | shaders novos 35
+pa 720 (708.0, 0.0, 473.0) 25 s, pior quadro 4383 ms, ultra 3
+engasgo de 104 ms em main (708, 8, 482): nada nosso | shaders novos 14
+engasgo de 67 ms em main (708, 8, 480): lugar jetta+m850 15 ms, carro da loja golg2 6 ms | shaders novos 14
+engasgo de 67 ms em main (708, 8, 480): pedaço de bloco_6_5 (faltam 23) 3 ms, pedaço de bloco_6_5 (faltam 22) 3 ms | shaders novos 14
+engasgo de 100 ms em main (708, 8, 479): pedaço de bloco_6_5 (faltam 21) 3 ms, pedaço de bloco_6_5 (faltam 20) 3 ms, lugar clio+jerez 32 ms | shaders novos 7
+engasgo de 50 ms em main (708, 8, 477): pedaço de bloco_6_5 (faltam 18) 3 ms
+engasgo de 133 ms em main (708, 8, 477): pedaço de bloco_6_5 (faltam 17) 3 ms, pedaço de bloco_6_5 (faltam 16) 3 ms, lugar golg5+calotag5 12 ms, carro da loja astrag 25 ms | shaders novos 21
+engasgo de 67 ms em main (708, 8, 475): pedaço de bloco_6_5 (faltam 15) 3 ms, pedaço de bloco_6_5 (faltam 14) 3 ms
+engasgo de 141 ms em main (708, 8, 473): pedaço de bloco_6_5 (faltam 9) 3 ms, pedaço de bloco_6_5 (faltam 8) 2 ms, lugar golg5+calotag5 11 ms, carro da loja logan 45 ms | shaders novos 29
+engasgo de 71 ms em main (708, 8, 471): pedaço de bloco_6_5 (faltam 7) 2 ms
+engasgo de 59 ms em main (708, 8, 469): pedaço de bloco_5_5 (faltam 23) 3 ms, pedaço de bloco_5_5 (faltam 22) 3 ms, carro da loja clio 25 ms
+pa 840 (708.0, 0.0, 445.0) 27 s, pior quadro 175 ms, ultra 3
+pa 960 (708.0, 0.0, 417.0) 29 s, pior quadro 27 ms, ultra 3
+engasgo de 60 ms em main (708, 8, 399): carro da loja golg4 31 ms | shaders novos 7
+pa 1080 (708.0, 0.0, 389.0) 31 s, pior quadro 82 ms, ultra 3
+engasgo de 64 ms em main (708, 8, 398): nada nosso
+engasgo de 120 ms em main (708, 8, 378): nada nosso | shaders novos 18
+engasgo de 109 ms em main (708, 8, 376): carro da loja voyage 5 ms
+engasgo de 63 ms em main (708, 8, 374): lugar saveiro+m850 21 ms
+pa 1200 (709.0, 0.0, 361.0) 33 s, pior quadro 137 ms, ultra 3
+engasgo de 98 ms em main (709, 8, 360): lugar sandero+jerez 90 ms | shaders novos 11
+engasgo de 59 ms em main (709, 8, 358): lugar saveirog5+m850 39 ms | shaders novos 7
+engasgo de 71 ms em main (709, 8, 348): nada nosso | shaders novos 7
+engasgo de 104 ms em main (709, 8, 347): lugar saveirorobust+work 22 ms | shaders novos 7
+pa 1320 (709.0, 0.0, 333.0) 35 s, pior quadro 111 ms, ultra 3
+engasgo de 99 ms em main (708, 8, 335): lugar santacruz+hre522 96 ms | shaders novos 4
+engasgo de 53 ms em main (709, 8, 331): nada nosso
+engasgo de 57 ms em main (709, 8, 329): lugar f150+raptor 19 ms | shaders novos 7
+pa 1440 (709.0, 0.0, 355.0) 37 s, pior quadro 117 ms, ultra 3
+engasgo de 61 ms em main (709, 8, 366): nada nosso | shaders novos 7
+pa 1560 (709.0, 0.0, 383.0) 39 s, pior quadro 70 ms, ultra 3
+engasgo de 56 ms em main (709, 8, 374): nada nosso | shaders novos 7
+pa 1680 (709.0, 0.0, 411.0) 41 s, pior quadro 37 ms, ultra 3
+pa 1800 (709.0, 0.0, 439.0) 43 s, pior quadro 27 ms, ultra 3
+pa 1920 (709.0, 0.0, 467.0) 45 s, pior quadro 31 ms, ultra 3
+pa 2040 (685.0, 0.0, 470.0) 47 s, pior quadro 56 ms, ultra 3
+engasgo de 73 ms em main (677, 8, 470): nada nosso | shaders novos 7
+engasgo de 53 ms em main (674, 8, 470): nada nosso | shaders novos 7
+engasgo de 100 ms em main (670, 8, 469): nada nosso | shaders novos 14
+engasgo de 133 ms em main (668, 8, 469): nada nosso | shaders novos 7
+pa 2160 (657.0, 0.0, 469.0) 49 s, pior quadro 103 ms, ultra 3
+engasgo de 72 ms em main (666, 8, 469): nada nosso
+engasgo de 104 ms em main (665, 8, 469): nada nosso
+engasgo de 124 ms em main (664, 8, 469): nada nosso | shaders novos 14
+engasgo de 129 ms em main (662, 8, 469): nada nosso | shaders novos 7
+engasgo de 121 ms em main (660, 8, 469): carro da loja monaro 59 ms | shaders novos 12
+engasgo de 83 ms em main (658, 8, 469): nada nosso
+engasgo de 69 ms em main (657, 8, 469): nada nosso
+engasgo de 94 ms em main (656, 8, 469): carro da loja saveirorobust 25 ms
+engasgo de 77 ms em main (655, 8, 469): nada nosso
+engasgo de 64 ms em main (654, 8, 469): nada nosso
+engasgo de 50 ms em main (653, 8, 469): nada nosso
+engasgo de 63 ms em main (652, 8, 469): nada nosso
+engasgo de 58 ms em main (651, 8, 469): nada nosso
+engasgo de 56 ms em main (651, 8, 469): nada nosso
+pa 2280 (629.0, 0.0, 468.0) 51 s, pior quadro 164 ms, ultra 3
+engasgo de 149 ms em main (638, 8, 469): nada nosso
+desempenho: main (638.0, 8.0, 469.0) | fps 54, pior quadro 149 ms, engasgos 50 | placa 6.9 ms, processador 6.4 ms | desenhos 3232, triângulos 2.91 mi, vídeo 2716 MB | ultra nível 3 | tela 768
+engasgo de 130 ms em main (635, 8, 469): carro da loja e36 7 ms | shaders novos 7
+engasgo de 77 ms em main (633, 8, 469): nada nosso
+engasgo de 60 ms em main (632, 8, 469): nada nosso
+engasgo de 55 ms em main (632, 8, 469): carro da loja jetta 11 ms
+engasgo de 74 ms em main (612, 8, 468): carro da loja rs6 10 ms | shaders novos 7
+pa 2400 (601.0, 0.0, 468.0) 53 s, pior quadro 178 ms, ultra 3
+pa 2520 (577.0, 0.0, 465.0) 55 s, pior quadro 32 ms, ultra 3
+pa 2640 (593.0, 0.0, 468.0) 57 s, pior quadro 32 ms, ultra 3
+pa 2760 (599.0, 0.0, 489.0) 59 s, pior quadro 27 ms, ultra 3
+engasgo de 50 ms em main (598, 9, 501): nada nosso
+pa 2880 (597.0, 0.0, 517.0) 61 s, pior quadro 46 ms, ultra 3
+pa 3000 (597.0, 0.0, 545.0) 63 s, pior quadro 40 ms, ultra 3
+pa 3120 (598.0, 0.0, 572.0) 65 s, pior quadro 33 ms, ultra 3
+pa 3240 (626.0, 0.0, 572.0) 67 s, pior quadro 31 ms, ultra 3
+pa 3360 (654.0, 0.0, 571.0) 69 s, pior quadro 39 ms, ultra 3
+engasgo de 54 ms em main (658, 9, 574): nada nosso
+engasgo de 56 ms em main (658, 9, 578): pedaço de bloco_6_9 (faltam 11) 3 ms, pedaço de bloco_6_9 (faltam 10) 3 ms
+pa 3480 (658.0, 0.0, 585.0) 71 s, pior quadro 68 ms, ultra 3
+pa 3600 (672.0, 0.0, 571.0) 73 s, pior quadro 41 ms, ultra 3
+pa 3720 (700.0, 0.0, 571.0) 75 s, pior quadro 43 ms, ultra 3
+pa 3840 (711.0, 0.0, 589.0) 77 s, pior quadro 27 ms, ultra 3
+pa 3960 (712.0, 0.0, 617.0) 79 s, pior quadro 29 ms, ultra 3
+pa 4080 (713.0, 0.0, 645.0) 81 s, pior quadro 32 ms, ultra 3
+desempenho: main (713.0, 9.0, 638.0) | fps 66, pior quadro 130 ms, engasgos 8 | placa 6.7 ms, processador 5.7 ms | desenhos 903, triângulos 0.99 mi, vídeo 2801 MB | ultra nível 3 | tela 768
+pa 4200 (713.0, 0.0, 673.0) 83 s, pior quadro 32 ms, ultra 3
+engasgo de 93 ms em main (713, 10, 671): nada nosso
+engasgo de 53 ms em main (713, 10, 673): nada nosso
+pa 4320 (713.0, 0.0, 701.0) 85 s, pior quadro 93 ms, ultra 3
+pa 4440 (713.0, 0.0, 729.0) 87 s, pior quadro 21 ms, ultra 3
+pa 4560 (713.0, 0.0, 757.0) 89 s, pior quadro 23 ms, ultra 3
+pa 4680 (713.0, 0.0, 785.0) 91 s, pior quadro 49 ms, ultra 3
+pa 4800 (713.0, 0.0, 787.0) 93 s, pior quadro 29 ms, ultra 3
+pa 4920 (713.0, 0.0, 759.0) 95 s, pior quadro 27 ms, ultra 3
+pa 5040 (713.0, 0.0, 731.0) 97 s, pior quadro 27 ms, ultra 3
+pa 5160 (713.0, 0.0, 703.0) 99 s, pior quadro 26 ms, ultra 3
+pa 5280 (713.0, 0.0, 675.0) 101 s, pior quadro 29 ms, ultra 3
+pa 5400 (713.0, 0.0, 647.0) 103 s, pior quadro 27 ms, ultra 3
+pa 5520 (713.0, 0.0, 619.0) 105 s, pior quadro 28 ms, ultra 3
+pa 5640 (713.0, 0.0, 591.0) 107 s, pior quadro 28 ms, ultra 3
+pa 5760 (705.0, 0.0, 571.0) 109 s, pior quadro 46 ms, ultra 3
+pa 5880 (677.0, 0.0, 571.0) 111 s, pior quadro 35 ms, ultra 3
+desempenho: main (684.0, 9.0, 571.0) | fps 83, pior quadro 93 ms, engasgos 2 | placa 6.2 ms, processador 4.6 ms | desenhos 2300, triângulos 2.43 mi, vídeo 2561 MB | ultra nível 3 | tela 768
+pa 6000 (658.0, 0.0, 580.0) 113 s, pior quadro 32 ms, ultra 3
+pa fim
+```
+
+### Linhas do teste `peso` (DROPS_TESTE=peso, DROPS_HORA=molhada, 35 s)
+```
+engasgo de 147 ms em main (659, 8, 605): nada nosso | shaders novos 369
+engasgo de 123 ms em main (659, 8, 591): nada nosso | shaders novos 191
+ps salao            desenhos  2538  triangulos   3.14 M  script 1711.63 ms  fisica  7.57 ms  video  2467 MB  nos 16163  blocos 13
+engasgo de 63 ms em main (659, 8, 591): nada nosso
+ps salao_pra_rua    desenhos  3063  triangulos   3.81 M  script 19.23 ms  fisica  8.16 ms  video  2467 MB  nos 16163  blocos 13
+ps segundo_andar    desenhos  2501  triangulos   2.77 M  script 19.23 ms  fisica  8.16 ms  video  2471 MB  nos 16163  blocos 13
+ps andar_janela     desenhos  2572  triangulos   3.01 M  script 36.43 ms  fisica  7.71 ms  video  2471 MB  nos 16163  blocos 13
+engasgo de 133 ms em main (659, 8, 569): nada nosso | shaders novos 160
+engasgo de 83 ms em main (659, 8, 569): nada nosso
+ps rua_portao       desenhos  2723  triangulos   2.92 M  script 49.33 ms  fisica  7.37 ms  video  2471 MB  nos 16163  blocos 13
+ps rua_comprida     desenhos   491  triangulos   0.92 M  script 49.33 ms  fisica  7.37 ms  video  2471 MB  nos 16163  blocos 13
+ps rua_outro_lado   desenhos   722  triangulos   1.03 M  script 49.33 ms  fisica  7.37 ms  video  2471 MB  nos 16163  blocos 13
+```
+
+### Linhas da medição a pé: oficina, rua e galpão (474 s)
+```
+md versao 2026-12-30e grafico ultra nivel 3 hora molhada modo livre tela (1360, 768) vsync 1 carro uno
+md --- oficina: a pe true
+md OFICINA                            fps  67.7  quadro  14.8 ms  99% abaixo de  18.8 ms  pior  21.2 ms  placa  11.4  processador   6.7  fisica  4.3  desenhos  2203  tri  2.94 M
+md    fps em cada direcao: [72, 75, 76, 76, 69, 63, 61, 59, 60, 65, 70, 67]  janela em foco true  pessoa em (659.0, 7.0, 593.0)
+md oficina, pior direcao              fps  58.6  quadro  17.1 ms  99% abaixo de  21.7 ms  pior  22.1 ms  placa  13.9  processador   7.9  fisica  5.0  desenhos  2720  tri  3.77 M
+md oficina: luzes ligadas 66, com sombra 8
+md    sombra: MapaCIC/DropsGarage/@OmniLight3D@23 OmniLight3D
+md    sombra: MapaCIC/DropsGarage/@OmniLight3D@27 OmniLight3D
+md    sombra: MapaCIC/DropsGarage/@OmniLight3D@28 OmniLight3D
+md    sombra: MapaCIC/DropsGarage/LuzCabine/@SpotLight3D@76 SpotLight3D
+md    sombra: MapaCIC/DropsGarage/LuzCabine/@SpotLight3D@77 SpotLight3D
+md    sombra: MapaCIC/PostesNoite/@SpotLight3D@875 SpotLight3D
+md    sombra: MapaCIC/PostesNoite/@SpotLight3D@876 SpotLight3D
+md    sombra: MapaCIC/PostesNoite/@SpotLight3D@877 SpotLight3D
+md    sem sombra dos postes                ganha   0.3 ms ( 58 ->  59 fps)  placa  +0.0  processador  -0.2  desenhos   +17
+md    sem luz dos postes (inteira)         ganha   0.8 ms ( 56 ->  58 fps)  placa  -0.1  processador  -0.3  desenhos    -7
+md    sem sombra de todas as luzes         ganha   4.1 ms ( 58 ->  76 fps)  placa  -3.2  processador  -2.8  desenhos -1504
+md    sem todas as lampadas                ganha   6.5 ms ( 47 ->  69 fps)  placa  -6.3  processador  -4.1  desenhos -1497
+md    sem sombra de contato (SSAO)         ganha  -1.3 ms ( 48 ->  45 fps)  placa  -0.1  processador  +0.5  desenhos    +7
+md    sem luz rebatida (SSIL)              ganha   0.4 ms ( 59 ->  61 fps)  placa  -0.6  processador  -0.2  desenhos   -29
+md    sem brilho (glow)                    ganha   0.1 ms ( 60 ->  60 fps)  placa  -0.3  processador  +0.1  desenhos   -46
+md    sem reflexo na tela (SSR)            ganha   0.1 ms ( 58 ->  58 fps)  placa  -0.6  processador  +0.3  desenhos   +30
+md    sem borda lisa (MSAA+SMAA)           ganha  -0.0 ms ( 58 ->  58 fps)  placa  -1.9  processador  +0.1  desenhos   -18
+md    sem imagem 3D na metade              ganha  -0.8 ms ( 57 ->  55 fps)  placa  -7.3  processador  +0.4  desenhos   +11
+md    sem carros parados (52)              ganha  -0.5 ms ( 58 ->  56 fps)  placa  -0.2  processador  -0.1  desenhos  -126
+md    sem transito (16)                    ganha  -0.5 ms ( 57 ->  55 fps)  placa  +0.1  processador  +0.1  desenhos   +26
+md    sem pessoas (13)                     ganha   0.4 ms ( 60 ->  61 fps)  placa  -0.5  processador  -0.5  desenhos  -137
+md    sem seu carro                        ganha   2.6 ms ( 60 ->  71 fps)  placa  -1.1  processador  -1.9  desenhos  -525
+md    sem blocos da cidade                 ganha   1.0 ms ( 59 ->  63 fps)  placa  -0.4  processador  -0.8  desenhos  -370
+md    sem predio da Drops                  ganha   6.0 ms ( 59 ->  91 fps)  placa  -8.1  processador  -3.5  desenhos -1387
+md    sem oficina (moveis e rodas)         ganha   3.7 ms ( 62 ->  80 fps)  placa  -4.0  processador  -2.5  desenhos  -814
+md    sem loja de carros                   ganha  -0.2 ms ( 61 ->  60 fps)  placa  -0.0  processador  -0.0  desenhos    -2
+md    sem barracao                         ganha  -0.7 ms ( 61 ->  59 fps)  placa  -0.1  processador  +0.2  desenhos    +0
+md    sem botoes e minimapa                ganha   1.0 ms ( 61 ->  64 fps)  placa  -0.0  processador  -0.1  desenhos   -17
+md    sem conta do transito e encontro     ganha   0.9 ms ( 61 ->  65 fps)  placa  +0.2  processador  -0.1  desenhos    -1
+md --- rua: a pe true
+md RUA                                fps  84.8  quadro  11.8 ms  99% abaixo de  21.8 ms  pior  28.9 ms  placa   7.3  processador   4.2  fisica  4.8  desenhos   813  tri  1.30 M
+md    fps em cada direcao: [83, 87, 96, 99, 92, 97, 84, 80, 80, 79, 63, 77]  janela em foco true  pessoa em (658.0, 7.0, 572.0)
+md rua, pior direcao                  fps  77.4  quadro  12.9 ms  99% abaixo de  16.3 ms  pior  16.9 ms  placa   8.0  processador   4.9  fisica  4.3  desenhos  1198  tri  1.77 M
+md rua: luzes ligadas 72, com sombra 8
+md    sombra: MapaCIC/DropsGarage/@OmniLight3D@23 OmniLight3D
+md    sombra: MapaCIC/DropsGarage/@OmniLight3D@27 OmniLight3D
+md    sombra: MapaCIC/DropsGarage/@OmniLight3D@28 OmniLight3D
+md    sombra: MapaCIC/DropsGarage/LuzCabine/@SpotLight3D@76 SpotLight3D
+md    sombra: MapaCIC/DropsGarage/LuzCabine/@SpotLight3D@77 SpotLight3D
+md    sombra: MapaCIC/PostesNoite/@SpotLight3D@872 SpotLight3D
+md    sombra: MapaCIC/PostesNoite/@SpotLight3D@875 SpotLight3D
+md    sombra: MapaCIC/PostesNoite/@SpotLight3D@876 SpotLight3D
+md    sem sombra dos postes                ganha   0.4 ms ( 82 ->  84 fps)  placa  -0.4  processador  -0.3  desenhos   -62
+md    sem luz dos postes (inteira)         ganha   0.1 ms ( 78 ->  78 fps)  placa  -0.8  processador  -0.1  desenhos   -14
+md    sem sombra de todas as luzes         ganha   1.3 ms ( 72 ->  79 fps)  placa  -0.5  processador  -0.7  desenhos  -203
+md    sem todas as lampadas                ganha   2.2 ms ( 68 ->  80 fps)  placa  -2.1  processador  -1.7  desenhos  -382
+md    sem sombra de contato (SSAO)         ganha   0.7 ms ( 66 ->  69 fps)  placa  -0.2  processador  -0.2  desenhos   -53
+md    sem luz rebatida (SSIL)              ganha  -0.2 ms ( 71 ->  70 fps)  placa  -0.5  processador  +0.0  desenhos    -1
+md    sem brilho (glow)                    ganha  -0.3 ms ( 66 ->  65 fps)  placa  -0.3  processador  +0.3  desenhos   +85
+md    sem reflexo na tela (SSR)            ganha  -0.7 ms ( 70 ->  67 fps)  placa  -0.5  processador  +0.4  desenhos  +126
+md    sem borda lisa (MSAA+SMAA)           ganha   0.2 ms ( 72 ->  73 fps)  placa  -0.9  processador  -0.0  desenhos    -2
+md    sem imagem 3D na metade              ganha   0.1 ms ( 67 ->  67 fps)  placa  -4.0  processador  +0.0  desenhos   +86
+md    sem carros parados (52)              ganha   1.1 ms ( 71 ->  78 fps)  placa  -0.1  processador  -0.7  desenhos  -148
+md    sem transito (16)                    ganha  -1.3 ms ( 70 ->  65 fps)  placa  +0.0  processador  +0.4  desenhos   -14
+md    sem pessoas (24)                     ganha   0.0 ms ( 71 ->  71 fps)  placa  -0.2  processador  -0.1  desenhos   -18
+md    sem seu carro                        ganha   0.9 ms ( 71 ->  76 fps)  placa  -0.4  processador  -0.6  desenhos  -272
+md    sem blocos da cidade                 ganha   1.7 ms ( 63 ->  70 fps)  placa  -1.9  processador  -0.9  desenhos  -257
+md    sem predio da Drops                  ganha  -0.4 ms ( 66 ->  64 fps)  placa  -0.7  processador  -0.2  desenhos   -60
+md    sem oficina (moveis e rodas)         ganha   3.4 ms ( 67 ->  87 fps)  placa  -0.6  processador  -1.6  desenhos  -473
+md    sem loja de carros                   ganha  -2.1 ms ( 70 ->  61 fps)  placa  +0.0  processador  +0.7  desenhos   -17
+md    sem barracao                         ganha  -0.7 ms ( 69 ->  66 fps)  placa  -0.1  processador  +0.5  desenhos   +23
+md    sem botoes e minimapa                ganha   1.3 ms ( 68 ->  74 fps)  placa  -0.0  processador  -0.1  desenhos   -65
+md    sem conta do transito e encontro     ganha   2.7 ms ( 67 ->  82 fps)  placa  +0.0  processador  -0.3  desenhos   +13
+md --- galpao: a pe true
+md GALPAO                             fps  83.4  quadro  12.0 ms  99% abaixo de  16.3 ms  pior  21.7 ms  placa   6.5  processador   4.0  fisica  4.7  desenhos   689  tri  0.97 M
+md    fps em cada direcao: [88, 82, 83, 76, 70, 71, 79, 94, 93, 92, 87, 86]  janela em foco false  pessoa em (1114.0, 7.0, 107.0)
+md galpao, pior direcao               fps  70.5  quadro  14.2 ms  99% abaixo de  16.6 ms  pior  19.8 ms  placa   6.8  processador   5.1  fisica  4.5  desenhos  1190  tri  1.16 M
+md galpao: luzes ligadas 64, com sombra 8
+md    sombra: MapaCIC/DropsGarage/@OmniLight3D@23 OmniLight3D
+md    sombra: MapaCIC/DropsGarage/@OmniLight3D@27 OmniLight3D
+md    sombra: MapaCIC/DropsGarage/@OmniLight3D@28 OmniLight3D
+md    sombra: MapaCIC/DropsGarage/LuzCabine/@SpotLight3D@76 SpotLight3D
+md    sombra: MapaCIC/DropsGarage/LuzCabine/@SpotLight3D@77 SpotLight3D
+md    sombra: MapaCIC/PostesNoite/@SpotLight3D@875 SpotLight3D
+md    sombra: MapaCIC/PostesNoite/@SpotLight3D@876 SpotLight3D
+md    sombra: MapaCIC/PostesNoite/@SpotLight3D@877 SpotLight3D
+md    sem sombra dos postes                ganha  -0.3 ms ( 69 ->  68 fps)  placa  -0.1  processador  +0.2  desenhos   +50
+md    sem luz dos postes (inteira)         ganha   0.8 ms ( 66 ->  69 fps)  placa  -0.3  processador  -0.3  desenhos    +0
+md    sem sombra de todas as luzes         ganha   0.0 ms ( 69 ->  69 fps)  placa  -0.0  processador  +0.0  desenhos    -2
+md    sem todas as lampadas                ganha   1.0 ms ( 71 ->  77 fps)  placa  -1.6  processador  -0.7  desenhos   +35
+md    sem sombra de contato (SSAO)         ganha   0.6 ms ( 70 ->  73 fps)  placa  -0.2  processador  -0.0  desenhos   -12
+md    sem luz rebatida (SSIL)              ganha  -0.1 ms ( 74 ->  73 fps)  placa  -0.5  processador  -0.1  desenhos    +3
+md    sem brilho (glow)                    ganha   0.1 ms ( 72 ->  72 fps)  placa  -0.3  processador  +0.0  desenhos    +0
+md    sem reflexo na tela (SSR)            ganha   0.3 ms ( 72 ->  73 fps)  placa  -0.6  processador  -0.1  desenhos    -6
+md    sem borda lisa (MSAA+SMAA)           ganha   0.6 ms ( 70 ->  73 fps)  placa  -0.6  processador  -0.2  desenhos    +6
+md    sem imagem 3D na metade              ganha   0.0 ms ( 66 ->  67 fps)  placa  -3.6  processador  -0.1  desenhos   -35
+md    sem carros parados (50)              ganha   0.3 ms ( 71 ->  73 fps)  placa  -0.2  processador  -0.2  desenhos   -78
+md    sem transito (16)                    ganha   0.4 ms ( 70 ->  72 fps)  placa  -0.0  processador  -0.2  desenhos   -47
+md    sem pessoas (33)                     ganha   0.7 ms ( 70 ->  74 fps)  placa  -0.5  processador  -0.5  desenhos  -128
+md    sem seu carro                        ganha   2.3 ms ( 68 ->  81 fps)  placa  -0.5  processador  -1.1  desenhos  -244
+md    sem blocos da cidade                 ganha   1.2 ms ( 67 ->  73 fps)  placa  -0.8  processador  -0.5  desenhos  -218
+md    sem predio da Drops                  ganha   0.3 ms ( 67 ->  69 fps)  placa  +0.0  processador  -0.1  desenhos   -16
+md    sem oficina (moveis e rodas)         ganha   1.6 ms ( 68 ->  76 fps)  placa  -0.0  processador  -0.6  desenhos  -156
+md    sem loja de carros                   ganha  -0.3 ms ( 70 ->  68 fps)  placa  -0.0  processador  -0.1  desenhos    +0
+md    sem barracao                         ganha  -0.2 ms ( 69 ->  68 fps)  placa  +0.0  processador  +0.0  desenhos   +19
+md    sem botoes e minimapa                ganha   0.8 ms ( 70 ->  74 fps)  placa  -0.1  processador  +0.0  desenhos   -65
+md    sem conta do transito e encontro     ganha   2.8 ms ( 70 ->  87 fps)  placa  +0.1  processador  -0.3  desenhos    -6
+md fim
+```

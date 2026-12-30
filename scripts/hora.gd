@@ -114,6 +114,7 @@ static func ajustar(env: Environment, sol: DirectionalLight3D) -> void:
 class Postes extends Node3D:
 	var mapa: MapaCIC
 	var lampadas: PackedVector3Array = []
+	var quadras := {}                    # (30f) quadrado de 125 m -> lâmpadas dele: só olha as 9 quadras em volta, não as 1.556
 	var luzes: Array[SpotLight3D] = []
 	var dono: Array[int] = []            # qual lâmpada cada luz está acendendo
 	var _t := 9.0
@@ -123,6 +124,10 @@ class Postes extends Node3D:
 		name = "PostesNoite"
 		for b in m.dados["blocos"].values():
 			for l in b.get("luzes", []):
+				var cel := Vector2i(floori(float(l[0]) / 125.0), floori(float(l[2]) / 125.0))
+				if not quadras.has(cel):
+					quadras[cel] = PackedInt32Array()
+				quadras[cel].append(lampadas.size())
 				lampadas.append(Vector3(l[0], l[1], l[2]))
 		var hm := QuadMesh.new()
 		hm.size = Vector2(1, 1)
@@ -190,10 +195,13 @@ class Postes extends Node3D:
 		_t = 0.0
 		var p := mapa._pos_alvo()
 		var perto: Array = []
-		for i in lampadas.size():
-			var d := lampadas[i].distance_squared_to(p)
-			if d < 125.0 * 125.0:
-				perto.append(Vector2(d, i))
+		var aqui := Vector2i(floori(p.x / 125.0), floori(p.z / 125.0))
+		for cx in 3:
+			for cz in 3:
+				for i: int in quadras.get(aqui + Vector2i(cx - 1, cz - 1), PackedInt32Array()):
+					var d := lampadas[i].distance_squared_to(p)
+					if d < 125.0 * 125.0:
+						perto.append(Vector2(d, i))
 		perto.sort_custom(func(a, b): return a.x < b.x)
 		perto = perto.slice(0, luzes.size())
 		var quer := {}

@@ -333,8 +333,8 @@ func _parede_invisivel(pos: Vector3, tam: Vector3) -> void:
 ## (23/12) Só dentro do prédio, por valor. Antes eram 31 carros lidos UM por vez a partir de 110 m (uns 30 s, e os do
 ## pátio apareciam em cima de quem já tinha parado ali). Agora o térreo (10 carros) começa a ser lido a 320 m, vários
 ## arquivos ao mesmo tempo, e os andares de cima vêm depois, com você já na loja.
-const COMECA := 320.0
-const PERTO := 130.0           # daqui pra dentro: o Drafael aparece e os andares de cima carregam
+const COMECA := 170.0          # (30f) os carros só aparecem a 90 m: começar a 320 montava 40 carros, com engasgo, pra quem só passava na rua
+const PERTO := 60.0            # daqui pra dentro: o Drafael aparece e os andares de cima carregam
 const LONGE := 560.0
 var vagas: Array = []          # [{id, i, pos (local), andar, cv}]
 var _lendo: Array = []         # vagas com o arquivo sendo lido agora
@@ -455,10 +455,8 @@ func _carregar_perto() -> void:
 				res.append(ResourceLoader.load_threaded_get(a))
 		if int(v["andar"]) == 0:
 			_guardado[v["id"]] = res
-		var t0 := Medidor.ja()
 		_expor(v)
-		Medidor.fim("carro da loja " + str(v["id"]), t0)
-		_folga = 4
+		_folga = 7           # monta em 4 quadros: o próximo só depois
 		break
 	# 2) pede os próximos: térreo primeiro; os de cima só depois dele pronto e com você perto. Dirigindo, menos
 	# arquivos ao mesmo tempo, pra não atrasar a cidade
@@ -512,7 +510,9 @@ func _expor(v: Dictionary) -> void:
 	var cv := CarroVisual.new()
 	cv.enfeite = true
 	_expo[int(v["andar"])].add_child(cv)
-	cv.montar(d, cfg, true)
+	v["cv"] = cv
+	if not await CarroVisual.montar_devagar(cv, d, cfg, "carro da loja"):
+		return
 	# (17/12) DESEMPENHO: 31 carros parados na loja: sem sombra do sol e com menos detalhe (o LOD baixa antes)
 	for g in cv.find_children("*", "GeometryInstance3D", true, false):
 		(g as GeometryInstance3D).lod_bias = minf((g as GeometryInstance3D).lod_bias, 0.6)
@@ -540,7 +540,6 @@ func _expor(v: Dictionary) -> void:
 	placa.visibility_range_end = 16.0
 	placa.position = Vector3(0, 2.1, centro)
 	cv.add_child(placa)
-	v["cv"] = cv
 
 
 ## carro em exposição mais perto do ponto (até 'raio' metros), ou {} se nenhum

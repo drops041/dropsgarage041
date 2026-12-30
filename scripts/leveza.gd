@@ -14,6 +14,8 @@ const SEM_SOL := 1 << 17                           # já na sombra do prédio: f
 const ANDAR := 1 << 18                             # do segundo andar: as lâmpadas do salão (embaixo da laje) não fazem sombra dele
 const PREDIO := 1 << 19                            # o prédio (além da camada 1)
 const TUDO := 0xFFFFFFFF
+const FORA := 1 << 12                              # (30f) rua, casas e barracão: não têm como fazer sombra nas lâmpadas de dentro da Drops
+const LA_FORA := FORA | (1 << 1)                   # (a camada 2 é o lado de dentro do barracão e da loja)
 
 static var separado := false                       # as camadas de cima já foram marcadas (sombra_de_dentro)
 
@@ -96,6 +98,75 @@ static func sombra_de_dentro(sol: DirectionalLight3D, predio: Array, raizes: Arr
 	separado = true
 	sol.shadow_caster_mask = TUDO & ~(SEM_SOL | ANDAR_SEM_SOL)
 	return n
+
+
+## (30f) as lâmpadas de dentro da oficina redesenhavam a rua, o barracão e cada pote do carrinho em 6 lados, todo quadro (1.500
+## pedidos, 4 ms no PC do dono). Peça pequena já tem a sombra de contato (SSAO); a rua fica do outro lado da parede
+static func sombras_da_oficina(drops: Node, raiz: Node, fora: Array) -> int:
+	for r in fora:
+		if is_instance_valid(r):
+			la_fora(r)
+	for l: Light3D in drops.find_children("*", "Light3D", true, false):
+		if l.shadow_enabled:
+			l.shadow_caster_mask &= ~LA_FORA
+			if l is SpotLight3D and l.global_basis.z.y > 0.9 and l.get_parent().name == "LuzCabine":
+				l.shadow_caster_mask &= ~(ANDAR | ANDAR_SEM_SOL)      # aponta pra baixo: o andar de cima não entra
+	var n := 0
+	for g: GeometryInstance3D in raiz.find_children("*", "GeometryInstance3D", true, false):
+		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			continue
+		var t := g.get_aabb().size * g.global_basis.get_scale()
+		var maior := maxf(t.x, maxf(t.y, t.z))
+		if maior < 0.36 or maior < 0.62 and t.x + t.y + t.z - maior < 0.42:      # pote, trapo; politriz e pistola
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n += 1
+		elif g is MeshInstance3D and g.mesh and g.mesh.get_surface_count() >= 4:
+			sombra_unica(g)
+	for g: MeshInstance3D in drops.find_children("*", "MeshInstance3D", true, false):
+		if g.mesh and g.mesh.get_surface_count() >= 4 and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+			sombra_unica(g)
+	return n
+
+
+## peça de muitos materiais: a sombra não olha o material, então sai tudo de uma vez numa malha só (um pedido em vez de 14 ou 21)
+static func sombra_unica(mi: MeshInstance3D) -> void:
+	if mi.skin != null or not mi.mesh is ArrayMesh or (mi.mesh as ArrayMesh).get_blend_shape_count() > 0:
+		return
+	var vs := PackedVector3Array()
+	for s in mi.mesh.get_surface_count():
+		if mi.mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES or not opaco(mi.get_active_material(s)):
+			return                                 # tem vidro ou recorte: fica como estava
+	for s in mi.mesh.get_surface_count():
+		vs.append_array(_faces(mi.mesh, s))
+	var ar := []
+	ar.resize(Mesh.ARRAY_MAX)
+	ar[Mesh.ARRAY_VERTEX] = vs
+	var st := SurfaceTool.new()
+	st.create_from_arrays(ar)
+	st.index()
+	var n := MeshInstance3D.new()
+	n.name = "SombraUnica"
+	n.mesh = st.commit()
+	n.material_override = _mat_sombra(mi.get_active_material(0) as BaseMaterial3D)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	n.layers = mi.layers
+	mi.add_child(n)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static var _ms := {}
+static func _mat_sombra(orig: BaseMaterial3D) -> StandardMaterial3D:
+	var c := orig.cull_mode if orig else BaseMaterial3D.CULL_BACK
+	if not _ms.has(c):
+		_ms[c] = StandardMaterial3D.new()
+		_ms[c].cull_mode = c
+	return _ms[c]
+
+
+static func la_fora(r: Node) -> void:
+	for g: GeometryInstance3D in r.find_children("*", "GeometryInstance3D", true, false):
+		if g.layers == 1:
+			g.layers = FORA
 
 
 ## pontos na casca da caixa do objeto (um a cada 45 cm, no máximo): todos precisam estar tapados

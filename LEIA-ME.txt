@@ -8,6 +8,17 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+NOITE MAIS LEVE E MENOS TRAVADA (30/12, versão 2026-12-30f)
+- Medido no PC do dono pelo Claude Code (MUDANCAS_CODE.md): oficina 59 a 68 fps, rua a pé 85, galpão 83; o peso era o PROCESSADOR.
+- Sombra das lâmpadas de dentro da Drops: Leveza.sombras_da_oficina. A rua (camada FORA) e as peças pequenas não entram mais nelas, e peça de
+  muitos materiais faz sombra com uma malha só (SombraUnica). O aro do carro do jogador não faz sombra, só o pneu. De 205 pedaços pra 72 na lâmpada principal.
+- Parede de rodas: a mais de 6 m cada 4 colunas são uma malha só (Oficina._por_longe). Entrou roda nova: rodar ferramentas/rodas_longe.gd.
+  Fotos pra comparar: testes/teste_parede.tscn (DROPS_LONGE_A=60 mostra as inteiras, 0.1 só as simples). longe_pc.res (Alborz) não vai pro GitHub.
+- Trocar de carro na garagem: os vizinhos da lista são lidos antes (Garagem._ler_vizinhos) e as peças da suspensão ficam guardadas. 130 ms -> 24 ms.
+- Carro parado na rua e na loja monta em 4 quadros (CarroVisual.montar_devagar). A loja só começa a montar os carros a 170 m (eles aparecem a 90).
+- Vigia do FPS: olhava só a placa e subia pro ULTRA com o processador no limite. Agora precisa sobrar nos dois.
+- Testes: DROPS_TESTE=sombras (quem faz sombra em cada lâmpada, DROPS_LISTA=1 mostra um por um), testes/teste_garagem_troca.tscn.
+
 FARÓIS E LANTERNAS DESENHADOS (30/12, versão 2026-12-30e)
 - 16 carros tinham farol/lanterna de uma cor só. ferramentas/lentes.py desenha a lente (gomos, refletor, janela da ré, pisca), olhando
   foto real do carro, grava imagens/luzes/<id>_t|f.webp e troca o material do .glb por "TAIL__lente_d" / "LUZ__lente_d".

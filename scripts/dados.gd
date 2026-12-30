@@ -56,7 +56,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["revu", "Rev
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-30e"
+const VERSAO_JOGO := "2026-12-30f"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -169,7 +169,7 @@ func _vigiar_fps(dt: float) -> void:
 		return
 	var vpr := get_viewport().get_viewport_rid()
 	_ms_vigia[0] += RenderingServer.viewport_get_measured_render_time_gpu(vpr)
-	_ms_vigia[1] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	_ms_vigia[1] += RenderingServer.viewport_get_measured_render_time_cpu(vpr) + RenderingServer.get_frame_setup_time_cpu() + (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
 	_ms_vigia[2] += 1
 	if get_tree().current_scene != _cena_fps:   # tela nova: espera carregar antes de medir
 		_cena_fps = get_tree().current_scene
@@ -180,6 +180,7 @@ func _vigiar_fps(dt: float) -> void:
 		return
 	_t_fps = 0.0
 	var placa: float = _ms_vigia[0] / maxf(_ms_vigia[2], 1.0)
+	var proc: float = _ms_vigia[1] / maxf(_ms_vigia[2], 1.0)
 	var fps := Engine.get_frames_per_second()
 	_ms_vigia = [0.0, 0.0, 0]
 	if not DisplayServer.window_is_focused():
@@ -187,7 +188,11 @@ func _vigiar_fps(dt: float) -> void:
 		_folga = 0
 		return
 	_fps_ruim = _fps_ruim + 1 if fps < (27.0 if celular() else 55.0) else 0   # celular: a meta é 30
-	_folga = _folga + 1 if not celular() and placa > 0.1 and placa < 9.0 and (fps > 85.0 or DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED and fps > 57.0) else 0
+	# (30/12, 30f) olhava só a placa: com ela folgada e o PROCESSADOR no limite (54 a 64 fps à noite) ele subia pro ULTRA e pesava
+	# mais. Agora precisa sobrar nos dois: 85 fps soltos, ou a tela presa na taxa dela com o quadro pronto bem antes
+	var hz := DisplayServer.screen_get_refresh_rate()
+	var presa := DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED and hz > 0.0 and absf(fps - hz) < 2.5 and proc < 9.0
+	_folga = _folga + 1 if not celular() and placa > 0.1 and placa < 9.0 and (fps > 85.0 or presa) else 0
 	var agora := 4 if graficos == "alto" else nivel_ultra       # 0 = tudo ligado ... 3, e 4 = o ALTO
 	# (29/12) só sobe NA RUA: na garagem (um carro numa sala) sempre sobra placa, ele subia pro máximo lá dentro e a rua
 	# abria pesada, caindo de degrau em degrau
@@ -622,6 +627,8 @@ static var _rodas: Array = []
 static func rodas() -> Array:
 	if _rodas.is_empty():
 		_rodas = RODAS.filter(func(r): return ResourceLoader.exists(modelo("res://modelos/rodas/%s.glb" % r[0])))
+		if OS.has_environment("DROPS_RODAS_MAX"):      # testes: foto da oficina com pouca memória
+			_rodas = _rodas.slice(0, int(OS.get_environment("DROPS_RODAS_MAX")))
 	return _rodas
 
 
@@ -726,6 +733,8 @@ func _resetar_carros(salvo: Dictionary) -> void:
 	salvo.erase("carro")
 	salvo.erase("idx")
 	salvo.erase("v44")   # entra de novo na G5 Cross, o carro principal
+	if bool(salvo.get("graf_auto", true)) and str(salvo.get("graficos", "alto")) == "ultra" and not celular():
+		salvo["graficos"] = "alto"      # (30f) recomeça do ALTO: o vigia só sobe se sobrar placa E processador
 	if salvo.get("modo", "livre") == "historia":
 		salvo["modo"] = "livre"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ARQUIVO_HISTORIA))

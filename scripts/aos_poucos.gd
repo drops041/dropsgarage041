@@ -100,7 +100,7 @@ func _process(dt: float) -> void:
 				lendo += 1
 				if _folga <= 0 and (int(it["tarefa"]) < 0 or WorkerThreadPool.is_task_completed(it["tarefa"])):
 					_montar(it)
-					_folga = 2 if d < 320.0 else 8          # uma coisa por vez, com uns quadros de descanso
+					_folga = 6 if d < 320.0 else 10          # uma coisa por vez, com uns quadros de descanso
 			PRONTO:
 				if _plano(it["centro"], p) > DESLIGA:
 					_tirar(it)

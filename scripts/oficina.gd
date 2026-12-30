@@ -238,6 +238,7 @@ func _rack() -> void:
 	_painel_rodas(r, GRADE_Z0 + comp, GRADE_Z0 + GRADE_COMP, y0, alto, preto)
 	# cada uma num acabamento (preta não: some na parede preta)
 	var acabamentos := [Color(0.93, 0.93, 0.94), Color(0.72, 0.74, 0.77), Color(-1, 0, 0), Color(0.34, 0.35, 0.37), Color(0.62, 0.47, 0.22)]
+	var longe := {}             # (30f) pedaço da parede (4 colunas) -> [centro, rodas, {material: [pontos, normais, índices]}]
 	for k in lista.size():
 		var linha := GRADE_LINHAS - 1 - k / colunas          # a primeira da lista fica em cima
 		var col := k % colunas
@@ -250,6 +251,7 @@ func _rack() -> void:
 		aro.position = pos
 		aro.rotation.y = PI          # face de fora (+X do aro) virada pra dentro da oficina
 		r.add_child(aro)
+		_roda_longe(longe, col / 4, str(lista[k][0]), aro, acabamentos[(col + linha * 2) % acabamentos.size()])
 		var nome := Label3D.new()
 		nome.text = str(lista[k][1])
 		nome.font_size = 26
@@ -262,6 +264,7 @@ func _rack() -> void:
 		nome.visibility_range_end = 7.0
 		r.add_child(nome)
 		aros_rack.append([aro, str(lista[k][0]), str(lista[k][1]), nome, pos])
+	_por_longe(r, longe)
 
 
 ## o pedaço de parede que a grade não usa: painel preto com a logo da Drops
@@ -282,6 +285,78 @@ func _painel_rodas(r: Node3D, z0: float, z1: float, y0: float, alto: float, pret
 
 ## um aro da loja (sem pneu), já com material de metal
 var _aro_mats: Array = []
+## (30f) PAREDE DE RODAS DE LONGE: eram 391 pedidos pra placa e 3 milhões de triângulos, até com você na rua. De longe cada 4
+## colunas viram uma malha só (ferramentas/rodas_longe.gd); chegando a 6 m aparecem as rodas inteiras no lugar
+static var LONGE_A := float(OS.get_environment("DROPS_LONGE_A")) if OS.has_environment("DROPS_LONGE_A") else 6.0
+static var _libs: Array = []
+func _roda_longe(longe: Dictionary, parte: int, id: String, aro: Node3D, cor: Color) -> void:
+	if not Dados.grafico_alto():
+		return
+	if _libs.is_empty():
+		for a in ["res://modelos/rodas/longe.res", "res://modelos/rodas/longe_pc.res"]:
+			if ResourceLoader.exists(a):
+				_libs.append(load(a))
+	for lib: MeshLibrary in _libs:
+		var q := lib.find_item_by_name(id)
+		if q < 0:
+			continue
+		var e: Array = longe.get_or_add(parte, [[], {}])
+		(e[0] as Array).append(aro)
+		var x: Transform3D = aro.transform * (aro.get_child(0) as Node3D).transform
+		var g := Transform3D(aro.transform.basis.orthonormalized(), Vector3.ZERO)
+		var mats := _mats_aro(cor)
+		var me := lib.get_item_mesh(q) as ArrayMesh
+		for s in me.get_surface_count():
+			var ar := me.surface_get_arrays(s)
+			var d: Array = (e[1] as Dictionary).get_or_add(mats[int(me.surface_get_name(s))], [PackedVector3Array(), PackedVector3Array(), PackedInt32Array()])
+			var v: PackedVector3Array = d[0]
+			var n: PackedVector3Array = d[1]
+			var ix: PackedInt32Array = d[2]
+			var b := v.size()
+			v.append_array(x * (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+			n.append_array(g * (ar[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+			for i: int in ar[Mesh.ARRAY_INDEX]:
+				ix.append(b + i)
+			d[0] = v
+			d[1] = n
+			d[2] = ix
+		return
+
+
+func _por_longe(r: Node3D, longe: Dictionary) -> void:
+	for p in longe:
+		var me := ArrayMesh.new()
+		var mats := []
+		for mt in longe[p][1]:
+			var ar := []
+			ar.resize(Mesh.ARRAY_MAX)
+			ar[Mesh.ARRAY_VERTEX] = longe[p][1][mt][0]
+			ar[Mesh.ARRAY_NORMAL] = longe[p][1][mt][1]
+			ar[Mesh.ARRAY_INDEX] = longe[p][1][mt][2]
+			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+			mats.append(mt)
+		var mi := MeshInstance3D.new()
+		mi.name = "RodasLonge%d" % p
+		mi.mesh = me
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_begin = LONGE_A
+		mi.visibility_range_begin_margin = 0.4
+		mi.visibility_range_end = 34.0
+		for i in mats.size():
+			mi.set_surface_override_material(i, mats[i])
+		r.add_child(mi)
+		for a: Node3D in longe[p][0]:
+			for g: MeshInstance3D in a.find_children("*", "MeshInstance3D", true, false):
+				g.visibility_range_end = 0.0
+				g.visibility_parent = g.get_path_to(mi)         # só aparece quando a malha de longe some
+
+
+func _mats_aro(cor: Color) -> Array:
+	if _aro_mats.is_empty():
+		_aro_mats = [_cromo(Color(0.95, 0.95, 0.97), 0.05), _cromo(Color(0.96, 0.96, 0.98), 0.04), _mat(Color(0.35, 0.35, 0.37), 0.8, 0.4)]
+	return [_aro_mats[0] if cor.r < 0.0 else _tinta_roda(cor), _aro_mats[1], _aro_mats[2]]   # cor.r < 0: cromada
+
+
 func _aro_modelo(id: String, raio: float, largura: float, cor := Color(0.93, 0.93, 0.94)) -> Node3D:
 	var arq := Dados.modelo("res://modelos/rodas/%s.glb" % id)
 	if not ResourceLoader.exists(arq):
@@ -292,11 +367,10 @@ func _aro_modelo(id: String, raio: float, largura: float, cor := Color(0.93, 0.9
 	cont.add_child(aro)
 	# (19/12) raios pintados de branco (antes tudo cromado: na parede virava um borrão espelhado) e borda polida
 	# (24/12) mesmo material pra todas: a placa desenha as rodas iguais da parede de uma vez só
-	if _aro_mats.is_empty():
-		_aro_mats = [_cromo(Color(0.95, 0.95, 0.97), 0.05), _cromo(Color(0.96, 0.96, 0.98), 0.04), _mat(Color(0.35, 0.35, 0.37), 0.8, 0.4)]
-	var raios: Material = _aro_mats[0] if cor.r < 0.0 else _tinta_roda(cor)   # cor.r < 0: cromada
-	var borda: Material = _aro_mats[1]
-	var tambor: Material = _aro_mats[2]
+	var ms := _mats_aro(cor)
+	var raios: Material = ms[0]
+	var borda: Material = ms[1]
+	var tambor: Material = ms[2]
 	for n in aro.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

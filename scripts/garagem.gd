@@ -552,6 +552,42 @@ func _trocar_carro(passo: int) -> void:
 	sub_l.text = str(Dados.carro()["sub"]).to_upper()
 	_guardar_base()
 	_montar_aba()
+	_ler_vizinhos()
+
+
+## (30/12, 30f) o carro de antes e o de depois da lista são lidos do disco por trás, enquanto você olha o atual: na hora da troca
+## já estão prontos (ler o arquivo na hora travava a tela). Guarda só 5, pra não encher a memória
+var _lidos := {}            # arquivo -> modelo lido (null = ainda lendo)
+func _ler_vizinhos() -> void:
+	var lista := Dados.escolhiveis()
+	var k := lista.find(Dados.idx)
+	if k < 0 or Dados.celular():
+		return
+	var quer: Array[String] = []
+	for p in [0, 1, -1, 2, -2]:
+		var id := str(Dados.carros[lista[posmod(k + p, lista.size())]]["id"])
+		if Dados.carro_pronto(id):
+			for a in CarroVisual.arquivos(Dados.carros[lista[posmod(k + p, lista.size())]], Dados.cfg(lista[posmod(k + p, lista.size())])):
+				if not a in quer:
+					quer.append(a)
+	for a in _lidos.keys():
+		if not a in quer and _lidos[a] != null:      # o que ainda está lendo sai na próxima troca (largar no meio travaria a tela)
+			_lidos.erase(a)
+	for a in quer:
+		if not _lidos.has(a) and ResourceLoader.exists(a):
+			_lidos[a] = null
+			ResourceLoader.load_threaded_request(a)
+
+
+var _q_lidos := 0
+func _guardar_lidos() -> void:
+	_q_lidos += 1
+	if _q_lidos % 6 != 0:
+		return
+	for a in _lidos:
+		if _lidos[a] == null and ResourceLoader.load_threaded_get_status(a) == ResourceLoader.THREAD_LOAD_LOADED:
+			_lidos[a] = ResourceLoader.load_threaded_get(a)
+			return
 
 
 var _som_ar: AudioStreamPlayer
@@ -653,6 +689,7 @@ func _boneco(mostrar: bool) -> void:
 
 # ---------------------------------------------------------------- câmera
 func _process(dt: float) -> void:
+	_guardar_lidos()
 	if _aviso_download and _aviso_download.visible and not Dados.carro_pronto(str(Dados.carro()["id"])):
 		_aviso_download.text = "Baixando %s...  %d%%" % [Dados.carro()["nome"], int(Dados.progresso_download() * 100.0)]
 	if OS.has_environment("DROPS_ABA_FOTO"):   # testes: foto da aba aberta e sai

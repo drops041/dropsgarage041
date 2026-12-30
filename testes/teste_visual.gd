@@ -34,6 +34,8 @@ func _ready() -> void:
 	mapa.colocar_alvo_no_spawn = false
 	mapa.luzes_dos_postes = false   # igual ao jogo (main._cidade)
 	mapa.sombras_cidade = Dados.grafico_alto()
+	if OS.has_environment("DROPS_BLOCOS"):        # pouca memória: só estes quarteirões
+		mapa.so_blocos = Array(OS.get_environment("DROPS_BLOCOS").split(","))
 	add_child(mapa)
 	cam.global_position = mapa.drops_ponto(Vector3(0, 1.7, 15))
 	info = Label.new()
@@ -74,6 +76,9 @@ func _ready() -> void:
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	Graficos.ajustar(amb.environment, sol, false)
 	Hora.postes(mapa)
+	if not OS.has_environment("DROPS_SEM_ALIVIO"):       # (30f) as mesmas sombras do jogo
+		mapa.camada_fora = Leveza.FORA
+		Leveza.sombras_da_oficina(mapa.drops, of.raiz, mapa._carregados.values() + mapa.find_children("Rua_*", "Node3D", false, false))
 	cam.global_position = mapa.drops_ponto(Vector3(0, 1.7, 15))
 	await get_tree().create_timer(float(OS.get_environment("DROPS_ESPERA")) if OS.has_environment("DROPS_ESPERA") else 10.0).timeout
 	var vs := OS.get_environment("DROPS_V_VISTAS")
