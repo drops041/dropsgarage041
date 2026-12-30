@@ -8,6 +8,12 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+REVISÃO DAS RODAS E PNEU NOVO (30/12, versão 2026-12-30b)
+- 109 rodas. ferramentas/revisar_rodas.py confere todas (tamanho, centro, beirada, tambor, materiais). 20 rodas antigas ganharam aba e
+  tambor torneados (ferramentas/consertar_rodas.py); GT3, Visão GT e Forged Line saíram (malha derretida).
+- Freio: ferramentas/fundo_rodas.py mede as costas de cada roda e o jogo afasta o disco e a pinça até sobrar 6 mm (--prova mostra).
+- Pneu com banda de rodagem e lateral com letras: CarroVisual._pneu + ferramentas/pneu_textura.py. Fotos: testes/teste_freio.tscn.
+
 SUSPENSÃO A AR COM BOLSA, FREIO E RODA QUE SAI (30/12, versão 2026-12-30a)
 - scripts/suspensao_carro.gd: atrás de cada roda do carro do jogador tem disco, pinça, amortecedor e bandeja. Com a suspensão a ar
   instalada o amortecedor leva a bolsa, que enche e murcha com a altura (app DROPS AIR); sem ela, é a mola comum.

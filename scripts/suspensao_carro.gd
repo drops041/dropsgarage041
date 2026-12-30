@@ -10,15 +10,15 @@ const PASTA := "res://modelos/carros/suspensao/"
 const AR := {"arq": "ar", "meio": "BOLSA", "y0": 0.125, "h": 0.14, "hmin": 0.052, "hmax": 0.215, "raio": 0.07}
 const MOLA := {"arq": "mola", "meio": "MOLA", "y0": 0.082, "h": 0.203, "hmin": 0.12, "hmax": 0.24, "raio": 0.066}
 const FREIO_MAX := 1.17          # até onde a pinça vai, em raios do disco
-const PINCA_FORA := 0.246        # quanto ela sai pra fora do meio do disco, em raios do disco
+const FAIXAS := 24               # medidas.json: costas dos raios da roda e saliência do freio, por faixa de raio (ferramentas/fundo_rodas.py)
 
 static var _med := {}
 var cv: CarroVisual
 var rodas: Array = []            # as rodas que aparecem (na rua: main.rodas_vis; na garagem: cv.rodas)
 var _tipo := {}
 var _cantos: Array = []
-var _disco := 0.13
-var _dx := [0.05, 0.05]          # do meio da roda até o disco, pra dentro
+var _disco := [0.13, 0.13, 0.13, 0.13]
+var _dx := [0.05, 0.05, 0.05, 0.05]          # do meio da roda até o disco, pra dentro
 var _topo := [0.6, 0.6]
 var _parede := [0.0, 0.0]
 
@@ -55,18 +55,34 @@ func atualizar() -> void:
 		for mi: MeshInstance3D in (k["cubo"] as Node3D).find_children("PINCA*", "MeshInstance3D", true, false):
 			for j in mi.mesh.get_surface_count():
 				mi.set_surface_override_material(j, _pintada(mi.mesh.surface_get_material(j), cor))
-	_disco = clampf((ra * 0.90 - 0.008) / FREIO_MAX, 0.08, 0.165)
+	for i in 4:
+		var e: Dictionary = (_med.get("rodas", {}) as Dictionary).get(cv.id_roda(i), {})
+		var L := cv.largura(i < 2)
+		_disco[i] = clampf((ra * minf(0.90, float(e.get("r", 0.85)) - 0.02) - 0.008) / FREIO_MAX, 0.08, 0.165)
+		_dx[i] = _entra(e.get("b", []), ra, L, _disco[i])
 	for e in 2:
 		var frente := e == 0
-		var L := cv.largura(frente)
-		var fundo := 0.5
-		for i in ([0, 1] if frente else [2, 3]):
-			fundo = minf(fundo, float((_med.get("rodas", {}) as Dictionary).get(cv.id_roda(i), 0.0)))
-		_dx[e] = clampf(-(fundo * L - 0.01 - PINCA_FORA * _disco), -0.01, L * 0.5 + 0.045)
 		var arco = (cv.d.get("arcos", {}) as Dictionary).get("f" if frente else "t") if cv.d.get("arcos") is Dictionary else null
 		var wy := float(cv.d["wy"])
 		_topo[e] = clampf(float(arco[0]) + 0.01 if arco != null else wy + 0.31, wy + 0.27, wy + 0.36)
 		_parede[e] = float(((_med.get("carros", {}) as Dictionary).get(str(cv.d["id"]), [0.0, 0.0]) as Array)[e])
+
+
+## quanto o disco entra a partir do meio da roda pra nem ele nem a pinça encostarem nos raios (6 mm de folga na faixa mais apertada)
+func _entra(costas: Array, ra: float, L: float, R: float) -> float:
+	var fr: Array = _med.get("freio", [])
+	var d := -0.01
+	if costas.is_empty() or fr.is_empty():
+		return L * 0.5
+	for i in FAIXAS:
+		if float(fr[i]) < -5.0:
+			continue
+		var k0 := int(float(i) / FAIXAS * 1.2 * R / ra * FAIXAS)
+		var k1 := mini(ceili(float(i + 1) / FAIXAS * 1.2 * R / ra * FAIXAS), FAIXAS)
+		for k in range(k0, k1):
+			if float(costas[k]) < 5.0:
+				d = maxf(d, float(fr[i]) * R - float(costas[k]) * L + 0.006)
+	return minf(d, L * 0.5 + 0.06)
 
 
 ## cor da pinça: a escolhida, ou a de fábrica (ferro cinza em carro simples, vermelha nos caros, amarela na Saveiro da Drops)
@@ -165,10 +181,10 @@ func por() -> void:
 		var t := (inv * (w as Node3D).global_transform).orthonormalized() * Transform3D(cam.basis.orthonormalized(), Vector3(0, cam.position.y, 0))
 		var P := t.origin
 		var fora := t.basis.x * s
-		var D := P - fora * float(_dx[e])
+		var D := P - fora * float(_dx[i])
 		# cubo: disco e pinça, com o +x do modelo pra fora
 		var b := t.basis if s > 0.0 else t.basis * Basis(Vector3.UP, PI)
-		(k["cubo"] as Node3D).transform = Transform3D(b.scaled_local(Vector3.ONE * _disco), D)
+		(k["cubo"] as Node3D).transform = Transform3D(b.scaled_local(Vector3.ONE * float(_disco[i])), D)
 		var gira := cam.get_child(0) as Node3D
 		if k["disco"] and gira:
 			(k["disco"] as Node3D).rotation.x = gira.rotation.x * s
@@ -198,7 +214,7 @@ func por() -> void:
 		var tr := k["torre"] as Node3D
 		tr.transform = Transform3D((k["amort"] as Node3D).basis.scaled_local(Vector3(1, 0.05, 1)), B + dir * (y0 + h - desce + 0.06))
 		# bandeja: do pivô embaixo do cubo até a lataria
-		var pivo := D - fora * 0.055 - t.basis.y * minf(0.095, _disco * 0.72)
+		var pivo := D - fora * 0.055 - t.basis.y * minf(0.095, float(_disco[i]) * 0.72)
 		var ancora := corpo * Vector3(s * maxf(0.12, x - 0.24), float(cv.d["wy"]) - 0.07, z)
 		var ex := (ancora - pivo).normalized()
 		var ez := ex.cross(Vector3.UP).normalized()

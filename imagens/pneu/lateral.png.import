@@ -2,29 +2,33 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://qlco8bb85r4p"
-path="res://.godot/imported/vgt.png-d11d17aa5ff36f7e9b2871edb4d17308.ctex"
+uid="uid://cjtci3n3a0ooq"
+path.s3tc="res://.godot/imported/lateral.png-a712d3fd53235896049b28eae2b52b6f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://modelos/rodas/icones/vgt.png"
-dest_files=["res://.godot/imported/vgt.png-d11d17aa5ff36f7e9b2871edb4d17308.ctex"]
+source_file="res://imagens/pneu/lateral.png"
+dest_files=["res://.godot/imported/lateral.png-a712d3fd53235896049b28eae2b52b6f.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

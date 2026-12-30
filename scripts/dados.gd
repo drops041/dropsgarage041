@@ -29,8 +29,8 @@ const CORES_RODA := [["Cromado", RODA_CROMO], ["Cromo Preto", RODA_CROMO_PRETO],
 const CORES_PINCA := [["Ferro", "#6a6d71"], ["Amarela", "#f2b705"], ["Vermelha", "#c4161c"], ["Preta", "#1b1c1e"], ["Azul", "#1f5fd0"],
 	["Laranja", "#e8641b"], ["Verde Limão", "#76cc2a"], ["Rosa", "#e45a9c"], ["Roxa", "#7650cf"], ["Branca", "#eeeeea"]]
 const NEONS := {"off": "", "roxo": "#9b4dff", "azul": "#2b8cff", "ciano": "#2be7ff", "verde": "#3dff7a", "rosa": "#ff3bd4", "vermelho": "#ff2a3a", "amarelo": "#ffd400"}
-const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Visão GT"], ["revu", "Revolto"], ["lambo", "Touro SDC"],
-	["magn", "Magnésio"], ["audi", "Argolas"], ["vwrim", "Original de Fábrica"], ["gt3", "Forged GT3"], ["fline", "Forged Line"], ["sfn", "Tramada RS"],
+const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["revu", "Revolto"], ["lambo", "Touro SDC"],
+	["magn", "Magnésio"], ["audi", "Argolas"], ["vwrim", "Original de Fábrica"], ["sfn", "Tramada RS"],
 	["tsi", "Turbo 5"], ["m850", "Bávaro 850"], ["rod", "Rodeira R19"], ["llanta", "6 Raios"], ["sdc4", "6 Raios Côncava"], ["sdc1", "Multirraios"],
 	["sdc3", "Raios Finos"], ["sdc5", "Estrela"], ["f1", "Fórmula 1"],
 	["hre522", "H-Raio 522"], ["tusk", "Presa"], ["dj76", "DJ 76"], ["sv67", "Savoia 67"],
@@ -56,7 +56,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-30a"
+const VERSAO_JOGO := "2026-12-30b"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre

@@ -1178,7 +1178,7 @@ func nova_roda(lado: float, i: int = -1, frente := true) -> Node3D:
 	gira.name = "gira"
 	dentro.add_child(gira)
 	var pneu := MeshInstance3D.new()
-	pneu.mesh = _pneu(raio(), raio_aro(), largura(frente) + 0.03)
+	pneu.mesh = _pneu(raio(), raio_aro(), largura(frente) + 0.03, not enfeite)
 	gira.add_child(pneu)
 	var arq := Dados.modelo("res://modelos/rodas/%s.glb" % id_roda(i))
 	if ResourceLoader.exists(arq):
@@ -1360,39 +1360,79 @@ func _aplicar_interior() -> void:
 		mm.set_surface_override_material(i, sm)
 
 
-## pneu em forma de anel (lado arredondado), eixo em X
-static func _pneu(R: float, r_aro: float, w: float) -> ArrayMesh:
-	var chave := "%.3f_%.3f_%.3f" % [R, r_aro, w]
+## pneu (eixo em X): lateral barriguda com friso e letras em relevo, ombro redondo e banda com sulcos (30/12; antes era um anel liso de
+## 40 lados). Relevo: ferramentas/pneu_textura.py. "fino" = carro do jogador; os outros usam menos lados.
+static func _pneu(R: float, r_aro: float, w: float, fino := true) -> ArrayMesh:
+	var chave := "%.3f_%.3f_%.3f_%s" % [R, r_aro, w, fino]
 	if _pneus.has(chave):
 		return _pneus[chave]
-	var perfil := [Vector2(r_aro - 0.01, -w / 2.0 + 0.01), Vector2(r_aro + 0.01, -w / 2.0), Vector2(R - 0.035, -w / 2.0 - 0.006),
-		Vector2(R - 0.008, -w / 2.0 + 0.02), Vector2(R, -w / 2.0 + 0.05), Vector2(R, w / 2.0 - 0.05), Vector2(R - 0.008, w / 2.0 - 0.02),
-		Vector2(R - 0.035, w / 2.0 + 0.006), Vector2(r_aro + 0.01, w / 2.0), Vector2(r_aro - 0.01, w / 2.0 - 0.01)]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var seg := 40
-	for i in seg:
-		var a0 := TAU * i / seg
-		var a1 := TAU * (i + 1) / seg
-		for k in perfil.size() - 1:
-			var p0: Vector2 = perfil[k]
-			var p1: Vector2 = perfil[k + 1]
-			var v00 := Vector3(p0.y, cos(a0) * p0.x, sin(a0) * p0.x)
-			var v01 := Vector3(p0.y, cos(a1) * p0.x, sin(a1) * p0.x)
-			var v10 := Vector3(p1.y, cos(a0) * p1.x, sin(a0) * p1.x)
-			var v11 := Vector3(p1.y, cos(a1) * p1.x, sin(a1) * p1.x)
-			for v in [v00, v10, v11, v00, v11, v01]:
-				st.add_vertex(v)
-	st.generate_normals()
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("0e0e10")
-	m.roughness = 0.95
-	m.metallic_specular = 0.2
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	st.set_material(m)
-	var malha := st.commit()
+	var h := R - r_aro
+	var om := minf(0.022, h * 0.35)                      # raio do ombro
+	var bar := clampf(h * 0.07, 0.003, 0.010)            # barriga da lateral
+	# metade do perfil, do aro até a banda: (raio, x)
+	var lado := [Vector2(r_aro - 0.012, w * 0.5 - 0.016), Vector2(r_aro - 0.002, w * 0.5 - 0.004), Vector2(r_aro + h * 0.10, w * 0.5 + bar * 0.5),
+		Vector2(r_aro + h * 0.38, w * 0.5 + bar), Vector2(R - om - h * 0.12, w * 0.5 + bar * 0.55), Vector2(R - om * 0.72, w * 0.5 - om * 0.16)]
+	var topo := [Vector2(R - om * 0.24, w * 0.5 - om * 0.50), Vector2(R - 0.002, w * 0.5 - om * 1.15), Vector2(R, w * 0.25)]
+	var perfil: Array = lado + topo
+	for k in range(topo.size() - 1, -1, -1):
+		perfil.append(Vector2(topo[k].x, -topo[k].y))
+	for k in range(lado.size() - 1, -1, -1):
+		perfil.append(Vector2(lado[k].x, -lado[k].y))
+	var n := perfil.size()
+	var nl := lado.size()
+	var nor: Array = []
+	for k in n:                                          # normal de cada ponto do perfil (média dos dois lados)
+		var t: Vector2 = (perfil[mini(k + 1, n - 1)] - perfil[maxi(k - 1, 0)]).normalized()
+		nor.append(Vector2(-t.y, t.x))                   # (raio, x): pra fora
+	var seg := 80 if fino else 44
+	var malha := ArrayMesh.new()
+	var volta := roundf(TAU * R / 0.115)                 # quantos ladrilhos da banda na volta
+	for parte in 3:                                      # lateral +x, banda, lateral -x
+		var a: int = [0, nl - 1, n - nl][parte]
+		var b: int = [nl - 1, n - nl, n - 1][parte]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in seg + 1:
+			var g := TAU * i / seg
+			for k in range(a, b + 1):
+				var p: Vector2 = perfil[k]
+				var q: Vector2 = nor[k]
+				st.set_normal(Vector3(q.y, cos(g) * q.x, sin(g) * q.x))
+				if parte == 1:
+					st.set_uv(Vector2(0.5 - p.y / w * 0.96, volta * i / seg))
+				else:
+					var u := float(i) / seg
+					st.set_uv(Vector2(1.0 - u if parte == 0 else u, 1.0 - (p.x - r_aro) / (R - om * 0.72 - r_aro)))
+				st.add_vertex(Vector3(p.y, cos(g) * p.x, sin(g) * p.x))
+		var m := b - a + 1
+		for i in seg:
+			for k in m - 1:
+				var v := i * m + k
+				for x in [v, v + m, v + 1, v + 1, v + m, v + m + 1]:
+					st.add_index(x)
+		st.generate_tangents()
+		st.set_material(_borracha(parte == 1))
+		st.commit(malha)
 	_pneus[chave] = malha
 	return malha
+
+
+static var _borr := {}
+static func _borracha(banda: bool) -> StandardMaterial3D:
+	if not _borr.has(banda):
+		var m := StandardMaterial3D.new()
+		var nome := "banda" if banda else "lateral"
+		m.albedo_color = Color("1a1a1c") if banda else Color("18181a")
+		m.albedo_texture = load("res://imagens/pneu/%s.png" % nome)
+		m.normal_enabled = true
+		m.normal_texture = load("res://imagens/pneu/%s_n.png" % nome)
+		m.normal_scale = 1.0
+		m.roughness = 0.95 if banda else 0.80
+		m.metallic_specular = 0.16
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_borr[banda] = m
+	return _borr[banda]
 
 
 static var _sombra_t: Texture2D
