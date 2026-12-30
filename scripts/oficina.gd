@@ -190,10 +190,10 @@ func _posicionar_elevador() -> void:
 
 
 ## (19/12) PAREDE DE RODAS no estilo da loja de rodas (2 Irmãos): grade de quadrados pretos, uma roda em cada.
-## (29/12, "tá com muita roda repetida") agora é UMA de cada: as rodas do jogo, todas dá pra pegar, em três linhas ao alcance da
+## (29/12, "tá com muita roda repetida") agora é UMA de cada: as rodas do jogo, todas dá pra pegar, em cinco linhas ao alcance da
 ## mão. A grade se ajeita sozinha quando entrar roda nova; o que sobra da parede é o painel da Drops.
 const GRADE_CEL := 0.70          # tamanho do quadrado
-const GRADE_LINHAS := 3
+const GRADE_LINHAS := 5
 const GRADE_Z0 := 14.05          # primeira coluna (centro = GRADE_Z0 + GRADE_CEL/2)
 const GRADE_COMP := 11.78        # comprimento da parede que dá pra usar
 const GRADE_FUNDO := 0.28        # profundidade dos quadrados
@@ -203,7 +203,7 @@ func _rack() -> void:
 	var r := Node3D.new()
 	r.name = "ParedeDasRodas"
 	raiz.add_child(r)
-	var lista: Array = Dados.RODAS
+	var lista: Array = Dados.rodas()
 	var preto := _mat(Color(0.025, 0.025, 0.03), 0.0, 0.55)
 	var grade := _mat(Color(0.05, 0.05, 0.055), 0.35, 0.4)
 	var colunas := ceili(lista.size() / float(GRADE_LINHAS))
@@ -227,9 +227,10 @@ func _rack() -> void:
 	t.outline_size = 10
 	t.pixel_size = 0.004
 	t.modulate = AMARELO
-	t.position = Vector3(PAREDE_X - 0.04, y0 + alto + 0.24, zc)
+	t.position = Vector3(PAREDE_X - 0.10, y0 + alto + 0.17, zc)
 	t.rotation.y = -PI / 2.0
 	r.add_child(t)
+	_caixa(r, Vector3(0.05, 0.30, 5.4), Vector3(PAREDE_X - 0.055, y0 + alto + 0.17, zc), preto)      # (29/12) placa: com 5 linhas o letreiro caía em cima da janela
 	_painel_rodas(r, GRADE_Z0 + comp, GRADE_Z0 + GRADE_COMP, y0, alto, preto)
 	# cada uma num acabamento (preta não: some na parede preta)
 	var acabamentos := [Color(0.93, 0.93, 0.94), Color(0.72, 0.74, 0.77), Color(-1, 0, 0), Color(0.34, 0.35, 0.37), Color(0.62, 0.47, 0.22)]

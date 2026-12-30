@@ -36,11 +36,25 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Vis�
 	["jerez", "Jerez"], ["jettagli", "Jeta GLX"], ["tiguan", "Despacito R"], ["id4", "Volt Aero"],
 	["raptor", "Raptora Beadlock"], ["aco15", "Calota de Fábrica"], ["antera", "Antares 109"], ["vsxv", "Trampo VS"],
 	["gota", "Gota Drops"], ["pingo", "Pingo D'Água"], ["turbina", "Turbina Drops"], ["concava", "Côncava A"], ["campo", "Campo Longo"],
-	["tranca16", "Trança 16"], ["trancalm", "Trança LM"], ["rei", "Rei dos Raios"], ["vulcao", "Vulcão 37"], ["samurai", "Samurai M7"], ["mestre", "Mestre S1"]]
+	["tranca16", "Trança 16"], ["trancalm", "Trança LM"], ["rei", "Rei dos Raios"], ["vulcao", "Vulcão 37"], ["samurai", "Samurai M7"], ["mestre", "Mestre S1"],
+	# (29/12) 2ª leva: ferramentas/rodas_3012.py
+	["bav5", "Bávaro 5"], ["bav12", "Bávaro Aço 12"], ["bav16", "Bávaro 16"], ["bav74", "Bávaro 74"], ["bav128", "Bávaro 128"],
+	["bav271", "Bávaro 271"], ["bav295", "Bávaro 295"], ["bav406", "Bávaro 406"], ["bav444", "Bávaro 444"], ["bav858", "Bávaro 858"],
+	["bav862", "Bávaro 862"], ["raio527", "H-Raio 527"], ["raio201", "H-Raio 201"], ["ciber", "Ciber Raio"], ["fiosolto", "Fio Solto 01"],
+	["triade", "Tríade"], ["leque", "Leque Duplo"], ["agulha14", "Agulha 14"], ["forja16", "Forjada 16"], ["apache", "Apache 4"],
+	["seisdupla", "Seis Duplas"], ["rali5", "Rali 5"], ["afiada", "Afiada 5"], ["grelha", "Grelha 15"], ["colmeia", "Colmeia"], ["vazada5", "Vazada 5"],
+	["catavento", "Cata-Vento"], ["folha5", "Cinco Folhas"], ["petala5", "Pétala 5"], ["discof", "Disco Fórmula"], ["tresraios", "Três Raios SL"],
+	["agulha10", "Agulha 10"], ["fluxo405", "Fluxo 405"], ["raios16", "Raios 16"], ["precisa301", "Precisão 301"], ["precisa302", "Precisão 302"],
+	["flor5", "Flor 5"], ["equipe2", "Equipe 02"], ["europa", "Europa"], ["clareza", "Clareza 7"], ["estrelakf", "Estrela KF"], ["vento5", "Vento 5"],
+	["mira", "Mira G2"], ["renda", "Renda 28"], ["forjagt", "Forjada GT"], ["raiof4", "H-Raio F4"], ["eletra", "Eletra 14"],
+	["aerodisco", "Aero Disco"], ["ventoinha", "Ventoinha"], ["furada12", "Furada 12"], ["petalac", "Pétala Curva"], ["ipsilon", "Ípsilon 5"],
+	["turbo12", "Turbo 12"], ["galho5", "Galho 5"], ["vazado16", "Disco Vazado"], ["trevo", "Trevo 7"], ["malha65", "Malha 65"],
+	["alemao5", "Alemão 5"], ["genese5", "Gênese 5"], ["helice7", "Hélice 7"], ["etiqueta4", "Etiqueta 4"], ["trampoxx", "Trampo XX"],
+	["raposa5", "Raposa 15"], ["polar18", "Polar 18"], ["upa14", "Upa 14"], ["calotag5", "Calota G5"]]
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-29j"
+const VERSAO_JOGO := "2026-12-30a"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -595,6 +609,14 @@ static func grafico_alto() -> bool:
 
 
 ## versão do navegador: usa o modelo mais leve (_web.scn) quando ele existe
+## as rodas que têm modelo nesta cópia do jogo (a que faltar some da parede e do menu, em vez de dar erro)
+static var _rodas: Array = []
+static func rodas() -> Array:
+	if _rodas.is_empty():
+		_rodas = RODAS.filter(func(r): return ResourceLoader.exists(modelo("res://modelos/rodas/%s.glb" % r[0])))
+	return _rodas
+
+
 static func modelo(arq: String) -> String:
 	var w := arq.replace(".glb", "_web.scn")
 	return w if ResourceLoader.exists(w) else arq

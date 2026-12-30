@@ -8,6 +8,10 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+66 RODAS NOVAS (30/12, versão 2026-12-30a)
+- ferramentas/rodas_3012.py converte (tabela RODAS: arquivo, partes, tampa); ferramentas/roda_do_carro.py separa a roda original de um
+  carro baixado. A parede da oficina tem 5 linhas. Dados.rodas() só lista a roda que tem o .glb na pasta.
+
 DEZ CARROS E ONZE RODAS NOVAS (29/12, versão 2026-12-29d)
 - FAROL, MILHA E BARRA LIMPA (29/12): botãozinho do farol na esquerda da tela, ou tecla L. 1 clique liga farol e milha; 2 cliques ligam a
   barra limpa (jogo de luz que alterna farol, milha e seta); com ela ligada, 1 clique troca o efeito. São 11 efeitos (scripts/luzes_carro.gd),

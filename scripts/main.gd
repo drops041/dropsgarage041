@@ -2978,7 +2978,7 @@ func _teste9() -> void:
 	var ft := OS.get_environment("DROPS_FOTO")
 	if _f == 10:
 		intro = 0.0
-		_t9_lista = OS.get_environment("DROPS_RODAS").split(",") if OS.has_environment("DROPS_RODAS") else Dados.RODAS.map(func(r): return r[0])
+		_t9_lista = OS.get_environment("DROPS_RODAS").split(",") if OS.has_environment("DROPS_RODAS") else Dados.rodas().map(func(r): return r[0])
 		var fz := mapa.drops_xf.basis.z
 		var mid := (float(dados["axF"]) + float(dados["axR"])) / 2.0
 		teletransportar(mapa.drops_ponto(Oficina.ELEV) - mapa.drops_xf.basis * Oficina.ELEV_EIXO * mid, atan2((mapa.drops_xf.basis * Oficina.ELEV_EIXO).x, (mapa.drops_xf.basis * Oficina.ELEV_EIXO).z))

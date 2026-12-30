@@ -1229,7 +1229,7 @@ func _montar_aba() -> void:
 			g.add_theme_constant_override("h_separation", 8)
 			g.add_theme_constant_override("v_separation", 8)
 			conteudo.add_child(g)
-			for r in Dados.RODAS:
+			for r in Dados.rodas():
 				var b := _botao(r[1], r[0] == c.get("roda", ""))
 				b.add_theme_font_size_override("font_size", 13)
 				b.icon = load("res://modelos/rodas/icones/%s.png" % r[0])

@@ -92,6 +92,73 @@ Pingo D'Água (pingo)      AleArts3D / CC BY 4.0 / sketchfab.com/3d-models/82384
 Turbina Drops (turbina)   st.angelo / CC BY 4.0 / sketchfab.com/3d-models/05b60b26be0345dcb4bb7ceac4bf9b57
 Campo Longo (campo)       dermaks / CC BY 4.0 / sketchfab.com/3d-models/6b3cc8dc828b4e319d625ef3318a26ff
 Mestre S1 (mestre)        alexanderlyreo / CC BY 4.0 / sketchfab.com/3d-models/7205c04f3cb24a7dbdaf6a304fb31f21
+RODAS DA 2ª LEVA (29/12/2026) — Sketchfab, OK (crédito). Mudanças: formato do jogo, simplificadas, nome e logotipo de marca trocados pela gota da Drops.
+Bávaro 5 (bav5)           Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/f7de3582fdd44d039ca926f03f859dd1
+Bávaro Aço 12 (bav12)     Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/ca0fb892d1764e279b82f721fe51206a
+Bávaro 16 (bav16)         Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/7af126b51b9e4b3c9bc8c449cf0085f1
+Bávaro 74 (bav74)         Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/c780334c00134250a0b695d169c74070
+Bávaro 128 (bav128)       Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/580e8c041d914afdb9efe45643ef3fc3
+Bávaro 271 (bav271)       Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/b9437ffda8124045b0e694f85b41f4d1
+Bávaro 295 (bav295)       Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/73792282028649cfa30ca9c0832f6848
+Bávaro 406 (bav406)       Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/1c8abf805ea04b759984305a5c989574
+Bávaro 444 (bav444)       Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/2664aaa70fd44c6083b64e9590ad31cb
+Bávaro 858 (bav858)       Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/3dd81247d6f043c3a2df6f17f638b2c5
+Bávaro 862 (bav862)       Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/cfcb3b1537784dd99c33ebcd48b945b0
+H-Raio 527 (raio527)      Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/08ae382ec2e341518f1048a4c7fe4b59
+H-Raio 201 (raio201)      Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/ed70439a600e480ca0117df12aa200f0
+Ciber Raio (ciber)        Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/30d193d6ee16442e987393fc141867ec
+Fio Solto 01 (fiosolto)   Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/067d3664f1c74e5098df3f9970027737
+Tríade (triade)           jonver87 / CC BY 4.0 / sketchfab.com/3d-models/502e2341d5c74cb9a312af876697523e
+Leque Duplo (leque)       jonver87 / CC BY 4.0 / sketchfab.com/3d-models/8b9453fe6d244c61bd6843254d2ef5ee
+Agulha 14 (agulha14)      jonver87 / CC BY 4.0 / sketchfab.com/3d-models/aaf0fb4891cd474e86df0eb2dc322e48
+Forjada 16 (forja16)      jonver87 / CC BY 4.0 / sketchfab.com/3d-models/c47c0b869f5f48f9bb5d629c8fbf3bcb
+Apache 4 (apache)         jonver87 / CC BY 4.0 / sketchfab.com/3d-models/022a4082bc2e406393fd1c6edd61883f
+Seis Duplas (seisdupla)   jonver87 / CC BY 4.0 / sketchfab.com/3d-models/b1eff30145c14e7e85348a0b22b991d0
+Rali 5 (rali5)            jonver87 / CC BY 4.0 / sketchfab.com/3d-models/1ed9ad4cbe5644ae831fe95bae84a0fc
+Afiada 5 (afiada)         jonver87 / CC BY 4.0 / sketchfab.com/3d-models/3e7bca37ea3d4d2eb60446aaceae93c2
+Grelha 15 (grelha)        jonver87 / CC BY 4.0 / sketchfab.com/3d-models/abb6a1de9bd54492baff6843cad8a429
+Colmeia (colmeia)         jonver87 / CC BY 4.0 / sketchfab.com/3d-models/89a4f55b4d164153863a8f1350aa7786
+Vazada 5 (vazada5)        jonver87 / CC BY 4.0 / sketchfab.com/3d-models/af96ede3c79849e0967017c7af56e1c4
+Cata-Vento (catavento)    jonver87 / CC BY 4.0 / sketchfab.com/3d-models/4bb6ed6ac0e246569b18e5c8929ffd7e
+Cinco Folhas (folha5)     jonver87 / CC BY 4.0 / sketchfab.com/3d-models/d64d8d4fab944a77a6fba680551a7e67
+Pétala 5 (petala5)        jonver87 / CC BY 4.0 / sketchfab.com/3d-models/c430275375d8413886c7080f8fcf1982
+Disco Fórmula (discof)    jonver87 / CC BY 4.0 / sketchfab.com/3d-models/db3568387f4b43d1988f73874f43e90f
+Três Raios SL (tresraios) jonver87 / CC BY 4.0 / sketchfab.com/3d-models/1b03d5aa04bf404baa482de0f0ecec32
+Agulha 10 (agulha10)      jonver87 / CC BY 4.0 / sketchfab.com/3d-models/b1a49af59a7047d79644d33ace1fe6d3
+Fluxo 405 (fluxo405)      jonver87 / CC BY 4.0 / sketchfab.com/3d-models/f60be022572740e0ace43624f1d5c1ff
+Raios 16 (raios16)        jonver87 / CC BY 4.0 / sketchfab.com/3d-models/5925c2500a294aa681c3f52186482422
+Precisão 301 (precisa301) jonver87 / CC BY 4.0 / sketchfab.com/3d-models/4bfa99c33ba94cd08dfcf3cd53d1cd2d
+Precisão 302 (precisa302) jonver87 / CC BY 4.0 / sketchfab.com/3d-models/ba0fafb1c9b545328948ad716a8b5747
+Flor 5 (flor5)            jonver87 / CC BY 4.0 / sketchfab.com/3d-models/90863186f2ef4ce48186e4ec613f91d8
+Equipe 02 (equipe2)       jonver87 / CC BY 4.0 / sketchfab.com/3d-models/57f0fcea45df47188bc8531a012d3357
+Europa (europa)           jonver87 / CC BY 4.0 / sketchfab.com/3d-models/eab967f5fcab4581bd427ddf6b79da52
+Clareza 7 (clareza)       jonver87 / CC BY 4.0 / sketchfab.com/3d-models/3134884d8ecf45c9817cf5e1d231734b
+Estrela KF (estrelakf)    jonver87 / CC BY 4.0 / sketchfab.com/3d-models/f762ae9a968d4971a9c4c61922310e44
+Vento 5 (vento5)          jonver87 / CC BY 4.0 / sketchfab.com/3d-models/aa0f85f015d741a5958dc70fea79d863
+Mira G2 (mira)            jonver87 / CC BY 4.0 / sketchfab.com/3d-models/220a4da7c4dc40809c20c7147c57a6c8
+Renda 28 (renda)          jonver87 / CC BY 4.0 / sketchfab.com/3d-models/891cd2cf917d42c3aed2a7e8579acfcd
+Forjada GT (forjagt)      3dlakour / CC BY 4.0 / sketchfab.com/3d-models/d4019ba7447e49c289974d7585209250
+H-Raio F4 (raiof4)        jonver87 / CC BY 4.0 / sketchfab.com/3d-models/b0d7579597a542978a00cf19ec3c9d29
+Eletra 14 (eletra)        3dlakour / CC BY 4.0 / sketchfab.com/3d-models/1fefb4c6a913430da1c78152c79ada92
+Aero Disco (aerodisco)    jonver87 / CC BY 4.0 / sketchfab.com/3d-models/ccaf76b4b4514d1e9b6351a628e75817
+Ventoinha (ventoinha)     jonver87 / CC BY 4.0 / sketchfab.com/3d-models/827bfe4138d447c28888c6c22a47609b
+Furada 12 (furada12)      jonver87 / CC BY 4.0 / sketchfab.com/3d-models/c89560b091cf49e9b2cc4f0f38074d40
+Pétala Curva (petalac)    jonver87 / CC BY 4.0 / sketchfab.com/3d-models/641a37e731194b3e8fdd18e6a9b1e6d9
+Ípsilon 5 (ipsilon)       jonver87 / CC BY 4.0 / sketchfab.com/3d-models/c3ffecfad22d4a3a808123bac5187479
+Turbo 12 (turbo12)        jonver87 / CC BY 4.0 / sketchfab.com/3d-models/72e5ee8f6e6b46799c00f732f414d41f
+Galho 5 (galho5)          jonver87 / CC BY 4.0 / sketchfab.com/3d-models/20dad53c5f1947cf92f113f3c2e7c2fe
+Disco Vazado (vazado16)   jonver87 / CC BY 4.0 / sketchfab.com/3d-models/05783beda2a74aa8981fb374e9088b4f
+Trevo 7 (trevo)           jonver87 / CC BY 4.0 / sketchfab.com/3d-models/4193e4cd0fdc481688e3a437e4e5d130
+Malha 65 (malha65)        jonver87 / CC BY 4.0 / sketchfab.com/3d-models/c7de0ae14f8d4d60ba31cc2a8666d7bb
+Alemão 5 (alemao5)        jonver87 / CC BY 4.0 / sketchfab.com/3d-models/391ab57dc25a4aa69771fbb9114f3d40
+Gênese 5 (genese5)        jonver87 / CC BY 4.0 / sketchfab.com/3d-models/7e9cf35d7dfd4ab083febc646a19746a
+Hélice 7 (helice7)        jonver87 / CC BY 4.0 / sketchfab.com/3d-models/124076f7e61f43109c78f329bbb4ee8b
+Etiqueta 4 (etiqueta4)    jonver87 / CC BY 4.0 / sketchfab.com/3d-models/593aed74677d49ff953e068debce4b87
+Trampo XX (trampoxx)      LynxCG / CC BY 4.0 / sketchfab.com/3d-models/cd28ccf9dc7f4241806ec33525e3cf7e
+Raposa 15 (raposa5)       tonielpro520 / CC BY 4.0 / sketchfab.com/3d-models/2673fe0f4af14326abbdb5b8d704b4e7
+Polar 18 (polar18)        tonielpro520 / CC BY 4.0 / sketchfab.com/3d-models/42af1df85fea476e8f74ee2930fcfa29
+Upa 14 (upa14)            tonielpro520 / CC BY 4.0 / sketchfab.com/3d-models/8f7d1ac5244740a091a53c3995b3b704
+Calota G5 (calotag5)      GARAGISTA / CC BY 4.0 / sketchfab.com/3d-models/aeb6f3a944184ec78cc0dc1e1bb69107
 ATENÇÃO: os nomes das rodas também foram trocados (BBS, HRE, Work, Savini... são marcas registradas).
 
 ------------------------------------------------------------------ PEÇAS (Fase 2: trocar peças na oficina)
