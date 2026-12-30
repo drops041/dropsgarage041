@@ -1,5 +1,62 @@
 # Mudanças feitas pelo Claude Code (PC)
 
+## 2026-12-30: medição da 30g na nuvem (versão do jogo 2026-12-30g) — FALTA O FPS NO PC
+
+**Nenhum arquivo do jogo foi mudado.** `VERSAO_JOGO` continua 2026-12-30g. Só este arquivo foi editado.
+
+**Atenção: esta medição NÃO tem FPS.** Foi feita num servidor da nuvem, sem placa de vídeo e sem ligação com o PC do dono. O FPS de lá não teria nada a ver
+com a GTX 1070, então não foi anotado. O jogo salvo de verdade também não estava lá (fica só no PC): foi usado um salvo novo, com carro `uno`,
+personagem avatar, noite molhada e ULTRA nível 3, como na medição da 30e.
+
+### FPS: números antigos e o que falta
+| Lugar | 30e (PC) | 30f (PC) | 30g (PC) |
+|---|---|---|---|
+| Oficina, a pé: média / pior direção | 68 / 59 | não medido | **não medido** |
+| Rua, a pé na frente da Drops: média / pior direção | 85 / 77 | não medido | **não medido** |
+| Galpão, a pé: média / pior direção | 83 / 71 | não medido | **não medido** |
+| Passeio de carro | 54, 66 e 83 (trechos de 30 s) | 73 e 70 (volta inteira, depois da tela de carregamento) | **não medido** |
+
+### O que deu pra comparar: trabalho pedido pra placa (30e e 30g no mesmo servidor)
+Peças que a câmera precisa desenhar + peças redesenhadas pra fazer sombra. Mesmos pontos da medição antiga, média de 12 direções da câmera.
+
+| Lugar | 30e: câmera + sombra | 30g: câmera + sombra | Total | Pior direção (total) |
+|---|---|---|---|---|
+| Oficina | 965 + 804 = 1769 | 887 + 362 = 1249 | -29% | 2219 -> 1834 (-17%) |
+| Rua | 1162 + 288 = 1451 | 1179 + 130 = 1309 | -10% | 2865 -> 2432 (-15%) |
+| Galpão | 512 + 104 = 616 | 561 + 35 = 597 | -3% (empate) | 1454 -> 1045 (-28%) |
+| Passeio de carro (49 pontos) | 1530 + 284 = 1814 | 1443 + 124 = 1568 | -14% | 4025 -> 3605 (-10%) |
+
+- **O ganho certo é nas sombras das lâmpadas da oficina: 804 -> 362 peças (-55%).** Era o que mais pesava lá na 30e (4,1 ms).
+- Parede de rodas vista da oficina: 96 -> 13 peças em média, com 94 rodas (as 15 que só existem no PC não estavam lá). Triângulos na oficina: 2,10 -> 1,53 milhões.
+- A parte da câmera varia uns 10% de uma rodada pra outra, por causa do trânsito. Diferença menor que isso não prova nada.
+- Estes números não são os "desenhos" da tabela da 30e. Aqui não entra o que a parede tapa nem a versão simples dos modelos de longe,
+  e cada sombra conta uma vez só. Servem pra comparar 30e com 30g, não pra comparar com as linhas `md` de baixo.
+- No galpão, olhando pro lado da Drops, as lâmpadas de dentro da oficina ainda entram na conta (215 peças de sombra), a uns 670 m. Não foi conferido se isso custa FPS.
+
+### Passeio: travadas de script (sem desenho, relógio de verdade, 2 voltas de cada)
+Conta quadros acima de 25 ms. Sem placa, não aparece a travada de preparar efeito, que era a pior no PC.
+
+| | 30e | 30g |
+|---|---|---|
+| Passando pela tela de carregamento, como o jogador: quadros acima de 25 ms | 20 e 18 | 10 e 11 |
+| Desses, com carro ou lugar sendo montado | 12 e 11 | 1 e 3 |
+| Abrindo a rua direto: quadros acima de 25 ms | 18 e 15 | 13 e 15 |
+| Pior quadro (as 4 voltas) | 66 ms | 71 ms |
+
+- **O que sobrou:** nas duas versões, quadros de 30 a 71 ms sempre nos mesmos lugares e quase sempre sem dono no log ("nada nosso"): perto de (697, 571), (709, 534), (708, 458),
+  (658, 583), (712, 617), (713, 689) e (713, 587). O (713, 689) fica perto da travada de (713, 679) que a 30f deixou sem explicação. A causa não foi procurada.
+- Conta da lógica por quadro (script): de 2 a 3 ms nos três lugares, igual nas duas versões dentro da variação.
+- `SCRIPT ERROR` do jogo: nenhum nas 8 voltas.
+
+### Cuidado antes de medir no PC
+- **A 30g volta o gráfico de ULTRA pra ALTO sozinha** ao abrir um salvo de outra versão (`_resetar_carros`, no `dados.gd`), se o ajuste automático estiver ligado.
+  Antes de medir, ponha ULTRA nível 3, senão a comparação com a 30e sai boa demais. Vale medir no ALTO também, que é o que o dono vai ver.
+- Ao abrir um salvo de outra versão, o jogo volta os carros ao original e apaga o modo história. Faça a cópia da pasta antes.
+- O teste `passeio` abre a rua direto e não passa pelo `aquecer.gd`. Pra comparar com a 30f, entre pela tela de carregamento.
+
+### O que falta
+- Medir o FPS da 30g no PC (GTX 1070), com o mesmo programa da 30e, que está só no PC, e preencher a primeira tabela.
+
 ## 2026-12-30: versão 2026-12-30g (Claude do aplicativo)
 Junta a 30f feita aqui no PC (preparar os carros atrás da tela de carregamento) com o que foi feito no aplicativo na mesma hora:
 - Sombras de dentro da oficina, parede de rodas vista de longe, troca de carro na garagem, carros parados montados em 4 quadros e vigia do FPS. Detalhes no LEIA-ME.txt.
