@@ -8,6 +8,17 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+NOITE NO JOGO (30/12, versão 2026-12-30c)
+- O jogo abre na NOITE MOLHADA (o dono prefere a noite). No painel da música/gráficos tem o botão HORA: noite molhada, fim de tarde, noite.
+- scripts/hora.gd cuida de tudo por valor (globais "noite" e "molhado" do projeto): nenhum material troca de shader, então não trava.
+  Céu com lua, estrela e clarão da cidade: ceu_noite.gdshader. Chão molhado, poça, folha seca e óleo: molhado.gdshaderinc.
+  Postes: os 1.556 brilham (halo.gdshader); os 16 mais perto têm luz de verdade (12 no ALTO, 6 no LEVE) e até 3 fazem sombra.
+- Coisa que só existe à noite entra no grupo "so_noite" (Hora.so_noite): luz do galpão do encontro, do posto. Frente da Drops: Hora._fachada.
+- Neon: neon_chao.gdshader contorna o assoalho e espelha no molhado; pulsa com o grave (CarroVisual.pulsar_neon).
+- Se a noite pesar: baixar o número de luzes em Hora.Postes.montar e as sombras em Postes._process.
+- Testes: DROPS_TESTE=hora (troca no meio do jogo e confere que a tarde volta igual). DROPS_HORA=tarde|noite|molhada escolhe em qualquer teste.
+  Fotos: testes/teste_rua.tscn (DROPS_CARRO, DROPS_SONDA) e testes/teste_galpao.tscn.
+
 REVISÃO DAS RODAS E PNEU NOVO (30/12, versão 2026-12-30b)
 - 109 rodas. ferramentas/revisar_rodas.py confere todas (tamanho, centro, beirada, tambor, materiais). 20 rodas antigas ganharam aba e
   tambor torneados (ferramentas/consertar_rodas.py); GT3, Visão GT e Forged Line saíram (malha derretida).
