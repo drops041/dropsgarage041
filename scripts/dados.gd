@@ -56,7 +56,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["revu", "Rev
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-30c"
+const VERSAO_JOGO := "2026-12-30d"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -455,6 +455,8 @@ func _ready() -> void:
 			if not salvo.has("v46") and Graficos.placa_forte():
 				graficos = "ultra"   # (22/12) v46: placa boa (GTX 1060 pra cima) passa pro ULTRA uma vez; dá pra trocar no painel
 			graf_auto = bool(salvo.get("graf_auto", true))
+			if str(salvo.get("versao", "")) == VERSAO_JOGO:      # (30/12) nível que já pesou nesta versão: não tenta de novo toda vez que abre
+				_teto_vigia = int(salvo.get("teto_vigia", -1))
 			if not salvo.has("v49") and Graficos.placa_forte():
 				graficos = "ultra"   # (29/12) v49: o jogo ficou bem mais leve; recomeça do meio e o vigia acha o ponto dos 60 fps
 				nivel_ultra = 2
@@ -676,7 +678,7 @@ func salvar() -> void:
 	var lv := _livre if modo == "historia" else {"idx": idx, "configs": configs, "dinheiro": dinheiro}
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "v50": true, "v51": true, "graf_auto": graf_auto, "nivel_ultra": nivel_depois if nivel_depois >= 0 else nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": "ultra" if nivel_depois >= 0 else graficos, "sala_garagem": sala_garagem, "hora": hora, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
+		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "v50": true, "v51": true, "graf_auto": graf_auto, "teto_vigia": _teto_vigia, "nivel_ultra": nivel_depois if nivel_depois >= 0 else nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": "ultra" if nivel_depois >= 0 else graficos, "sala_garagem": sala_garagem, "hora": hora, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
 	if modo == "historia":
 		var h := FileAccess.open(ARQUIVO_HISTORIA, FileAccess.WRITE)
 		if h:

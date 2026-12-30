@@ -1074,7 +1074,14 @@ func rebaixo_eixo(frente: bool, reb_cm := -999.0) -> float:
 	var reb := reb_cm
 	if reb_cm < -998.0:
 		reb = float(c.get("rebaixo", 0.0)) if frente else float(c.get("rebaixo_tras", c.get("rebaixo", 0.0)))
-	return reb / 100.0 - sobe_arco(frente)
+	return reb / 100.0 - sobe_arco(frente) - nivel(frente)
+
+
+## (30/12) modelo que vinha com a lataria torta (o G4 de nariz pra baixo: o arco de trás 6 cm mais alto fazia a roda de trás parecer
+## maior): "nivel" na ficha sobe a frente e desce a traseira esse tanto (m)
+func nivel(frente: bool) -> float:
+	var n := float(d.get("nivel", 0.0))
+	return n if frente else -n
 
 
 ## quanto o carro precisa subir (m) pra roda escolhida caber no arco do para-lama na altura original
@@ -1082,7 +1089,7 @@ func sobe_arco(frente: bool) -> float:
 	var a = _arcos.get(str(d["id"]), {}).get(frente)
 	if a == null:
 		return 0.0
-	var topo0: float = float(a[0]) + raio() - float(d["wy"])
+	var topo0: float = float(a[0]) + raio() - float(d["wy"]) + nivel(frente)
 	return maxf(0.0, raio() * 2.0 + 0.015 - topo0)
 
 
@@ -1097,8 +1104,20 @@ func x_roda_eixo(frente: bool, reb_cm := -999.0) -> float:
 		return x
 	var desloc := raio() - float(d["wy"]) - rebaixo_eixo(frente, reb_cm)     # quanto o corpo fica acima/abaixo do eixo
 	var topo_arco: float = float(a[0]) + desloc
-	if raio() * 2.0 > topo_arco - 0.015:
-		x = minf(x, float(a[1]) - largura(frente) / 2.0 - 0.015)
+	var entra := raio() * 2.0 - topo_arco                 # quanto do pneu está acima do arco
+	if entra > -0.02:
+		# (30/12) a lataria afina pra cima do arco: a roda entra até o ponto mais estreito que o pneu alcança (perfil medido por
+		# ferramentas/medir_paralama.gd, de 2 em 2 cm). Antes só olhava a borda e, aterrado, o pneu atravessava o para-lama
+		var lim := float(a[1])
+		if a.size() > 2:
+			var prof: Array = a[2]
+			var antes := lim
+			for k in prof.size():
+				if entra <= 0.02 * k:
+					break
+				lim = minf(lim, lerpf(antes, float(prof[k]), clampf(entra / 0.02 - k, 0.0, 1.0)))
+				antes = float(prof[k])
+		x = lerpf(x, minf(x, lim - largura(frente) / 2.0 - 0.036), clampf((entra + 0.02) / 0.02, 0.0, 1.0))
 	return x
 
 
@@ -1777,9 +1796,9 @@ func luz_do_farol(n: float) -> void:
 ## lanterna traseira: apagada, posição (farol ligado) ou freio
 func _acender_lanternas() -> void:
 	for m in _lanternas:
-		m.set_shader_parameter("freio", 1.0 if _freando else 0.22 * maxf(_luz_farol, 0.0))
+		m.set_shader_parameter("freio", 1.0 if _freando else 0.13 * maxf(_luz_farol, 0.0))
 	for e in _lanternas_std:                      # (29/12) os outros carros também acendem a luz de freio
-		(e[0] as StandardMaterial3D).emission_energy_multiplier = float(e[1]) * (3.2 if _freando else 1.0 + 0.6 * maxf(_luz_farol, 0.0))
+		(e[0] as StandardMaterial3D).emission_energy_multiplier = float(e[1]) * (7.0 if _freando else 1.0 + 1.6 * maxf(_luz_farol, 0.0))
 
 
 ## (visual 2) luz de freio: as lanternas vermelhas acendem forte
@@ -1808,9 +1827,9 @@ func _lente_vermelha(sm: BaseMaterial3D) -> StandardMaterial3D:
 	l.metallic_specular = 0.6
 	l.emission_enabled = true
 	l.emission = Color(1.0, 0.4, 0.05) if laranja else Color(1.0, 0.05, 0.04)
-	l.emission_energy_multiplier = 0.06 if laranja else 0.4
+	l.emission_energy_multiplier = 0.06 if laranja else 0.2
 	if not laranja:
-		_lanternas_std.append([l, 0.4])
+		_lanternas_std.append([l, 0.2])
 	return l
 
 
@@ -1849,8 +1868,9 @@ func _material_para(cls: String, orig: Material) -> Material:
 			return _lente_cor(Color(1.0, 0.45, 0.02), Color(1.0, 0.5, 0.05), 0.04)
 		"re":
 			return _lente_cor(Color(0.9, 0.9, 0.92), Color(1.0, 1.0, 1.0), 0.0, 1.0)
-		"lanterna" when int(d.get("visual", 1)) >= 2:   # (só visual 2: os outros carros ficam como estavam)
-			var tl := _lente_cor(Color(0.75, 0.02, 0.03), Color(1.0, 0.06, 0.04), 0.35)
+		"lanterna" when int(d.get("visual", 1)) >= 2 or (sm != null and sm.albedo_texture == null and sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and sm.albedo_color.a > 0.95 and sm.albedo_color.g < 0.3):
+			# (30/12) lente vermelha com desenho por dentro em todo carro sem foto na lanterna (era uma chapa laranja)
+			var tl := _lente_cor(Color(0.75, 0.02, 0.03), Color(1.0, 0.06, 0.04), 0.10)
 			_lanternas.append(tl)
 			return tl
 		"vidro":
@@ -1899,7 +1919,8 @@ func _material_para(cls: String, orig: Material) -> Material:
 					l.metallic = 0.75
 					l.roughness = 0.16
 			if cls == "lanterna":
-				l.emission_energy_multiplier *= 0.6
+				l.emission = Color(1.0, 0.03, 0.03)
+				l.emission_energy_multiplier *= 0.22
 				_lanternas_std.append([l, l.emission_energy_multiplier])
 			return l
 	return null

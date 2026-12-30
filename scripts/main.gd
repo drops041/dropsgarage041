@@ -1783,6 +1783,8 @@ func _adaptar_olho(dt: float) -> void:
 		alvo = 0.62 if dentro else 0.88
 		if sol_luz != null:
 			sol_luz.light_energy = lerpf(sol_luz.light_energy, 0.12 if dentro else 1.15, 1.0 - exp(-dt * 1.8))
+	if Hora.noite() and sol_luz:       # a lua não faz sombra: dentro de casa ela apaga
+		sol_luz.light_energy = lerpf(sol_luz.light_energy, 0.0 if dentro else 0.10, 1.0 - exp(-dt * 1.8))
 	ambiente.tonemap_exposure = lerpf(ambiente.tonemap_exposure, alvo, 1.0 - exp(-dt * 1.8))
 
 

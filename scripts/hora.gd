@@ -5,6 +5,7 @@ class_name Hora
 ##   postes: os 1.500 do mapa brilham; os mais perto têm luz de verdade (e os 3 primeiros fazem sombra)
 const NOMES := {"tarde": "FIM DE TARDE", "noite": "NOITE", "molhada": "NOITE MOLHADA"}
 const COR_POSTE := Color(1.0, 0.74, 0.46)
+const MOVEL := 1 << 15           # camada do que se mexe (carro e gente): só ela faz sombra do poste
 
 static var _dia := {}            # valores do fim de tarde, pra voltar
 static var _ceu: Sky
@@ -80,7 +81,7 @@ static func ajustar(env: Environment, sol: DirectionalLight3D) -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 0.55
 	env.ambient_light_color = Color("4a5878")
-	env.ambient_light_energy = 0.42 if Dados.forward() else 0.62      # no LEVE cada peça só aceita 8 luzes: o chão pega o clarão desenhado
+	env.ambient_light_energy = 0.52 if Dados.forward() else 0.62      # no LEVE cada peça só aceita 8 luzes: o chão pega o clarão desenhado
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.glow_intensity = 0.55
 	env.glow_bloom = 0.10
@@ -101,6 +102,9 @@ static func ajustar(env: Environment, sol: DirectionalLight3D) -> void:
 		env.volumetric_fog_length = 90.0
 	if sol:                              # lua: no lugar do sol (o Leveza já separou o que fica na sombra do prédio nessa direção)
 		sol.light_volumetric_fog_energy = 0.0
+		# (30/12) medido no PC do dono (GTX 1070): com a sombra da lua e a dos postes a rua ia de 812 pra 3.800 desenhos por quadro e
+		# caía de 96 pra 42 fps. A lua é fraca demais pra sombra dela aparecer; dentro da oficina ela apaga (main._adaptar_olho)
+		sol.shadow_enabled = false
 		sol.light_color = Color("9db4e6")
 		sol.light_energy = 0.10
 
@@ -172,6 +176,7 @@ class Postes extends Node3D:
 			l.distance_fade_begin = 95.0
 			l.distance_fade_length = 30.0
 			l.shadow_blur = 1.6
+			l.shadow_caster_mask = Hora.MOVEL
 			l.visible = false
 			add_child(l)
 			luzes.append(l)
@@ -205,16 +210,33 @@ class Postes extends Node3D:
 			var k: int = livres.pop_back()
 			dono[k] = i
 			luzes[k].global_position = lampadas[i] + Vector3.DOWN * 0.12
-		var sombra := 0 if Dados.leve() or not Dados.grafico_alto() else (3 if Dados.grafico_ultra() else 1)
+		var sombra := 0 if Dados.leve() or not Dados.grafico_alto() else (3 if Dados.grafico_ultra() else 2)
 		var ordem := {}
 		for j in perto.size():
 			ordem[int(perto[j].y)] = j
-		var centro := mapa.drops_xf * Vector3(1.5, 2.0, 21.0)
 		for k in luzes.size():
 			luzes[k].visible = dono[k] >= 0
 			if dono[k] >= 0:
-				var na_drops := lampadas[dono[k]].distance_to(centro) < 26.0       # sem sombra a luz da rua atravessa a parede da oficina
-				luzes[k].shadow_enabled = int(ordem.get(dono[k], 99)) < sombra or (na_drops and Dados.grafico_alto())
+				# (os postes perto da Drops ficam a mais de 17 m do salão: não vazam pra dentro nem sem sombra da parede)
+				luzes[k].shadow_enabled = int(ordem.get(dono[k], 99)) < sombra
+		_marca -= 1
+		if _marca <= 0:
+			_marca = 5
+			var j := mapa.get_parent()
+			if j:
+				Hora.movel(j.get("carro"))
+				Hora.movel(j.get("pessoa"))
+
+	var _marca := 0
+
+
+## carro e gente entram na camada que faz sombra do poste
+static func movel(n) -> void:
+	if not (n is Node) or not is_instance_valid(n):
+		return
+	for g: GeometryInstance3D in (n as Node).find_children("*", "GeometryInstance3D", true, false):
+		if not (g.layers & MOVEL) and g.layers & 1:
+			g.layers |= MOVEL
 
 
 static func postes(mapa: MapaCIC) -> void:

@@ -67,6 +67,7 @@ func _ready() -> void:
 				cv.montar(Dados.carros[i], c, true)
 				cv.global_position = mapa.no_chao(Vector3(float(p[1]), 0, float(p[2])), 0.02)
 				cv.rotation.y = deg_to_rad(float(p[3]))
+				Hora.movel(cv)
 				if cv.luzes:
 					cv.luzes.farol = Hora.noite()
 				if cv.enfeite:
