@@ -9,7 +9,7 @@ func _ready() -> void:
 	mapa = MapaCIC.new()
 	mapa.luzes_dos_postes = false
 	mapa.sombras_cidade = true
-	mapa.raio_carregar = 90.0
+	mapa.raio_carregar = 260.0
 	cam = Camera3D.new()
 	cam.fov = 62.0
 	add_child(cam)
@@ -19,6 +19,7 @@ func _ready() -> void:
 	var gx := mapa.xf("hangar")
 	cam.global_position = gx * Vector3(6, 3, GALPAO_Z + 14)
 	cam.make_current()
+	mapa.carregar_perto(cam.global_position)      # o mapa nasceu com a câmera no zero
 	_galpao(gx)
 	Hora.postes(mapa)
 	ambiente.tonemap_exposure = Hora.expo_rua()
@@ -44,9 +45,12 @@ func _ready() -> void:
 		k += 1
 	if OS.has_environment("DROPS_SONDA"):
 		sonda.global_position = gx * Vector3(0, 2, 18)
-	var vistas := {"frente": [6, 2.0, GALPAO_Z + 13.0, 0, 2.6, 0], "dentro": [-13, 1.5, 29, 4, 1.0, 10], "fundo": [2, 2.2, 6, 0, 3.0, -30]}
+	var vistas := {"frente": [7, 1.7, GALPAO_Z + 17.0, 0, 3.4, 0], "dentro": [-13, 1.5, 29, 4, 1.0, 10], "fundo": [2, 2.2, 6, 0, 3.0, -30]}
 	for i in 14:
 		await get_tree().process_frame
+	if OS.has_environment("DROPS_SO"):
+		vistas = {OS.get_environment("DROPS_SO"): vistas[OS.get_environment("DROPS_SO")]}
+	print("blocos ", mapa._carregados.keys())
 	for q in vistas:
 		var v: Array = vistas[q]
 		cam.global_position = gx * Vector3(v[0], v[1], v[2])

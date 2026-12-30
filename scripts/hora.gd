@@ -287,13 +287,13 @@ static func festa(raiz: Node3D, gx: float, gz: float, beiral: float, piso: float
 			mi.position = Vector3(s * (gx - 0.30), beiral - 0.34, -gz + (k + 0.5) * gz * 2.0 / 3.0)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			no.add_child(mi)
-			var l := _spot(cores[(k + (1 if s > 0.0 else 0)) % 3], 9.0, 17.0, 62.0, 130.0)      # lava a parede e o carro de cor
-			l.position = Vector3(s * (gx - 9.0), beiral - 0.5, mi.position.z)
+			var l := _spot(cores[(k + (1 if s > 0.0 else 0)) % 3], 22.0, 19.0, 66.0, 130.0)      # lava a parede e o carro de cor
+			l.position = Vector3(s * (gx - 10.0), beiral - 0.5, mi.position.z)
 			no.add_child(l)
-			l.transform = _mira(l.position, Vector3(s * (gx - 1.5), piso + 0.6, mi.position.z))
-	for x: float in [-12.0, 0.0, 12.0]:                    # corredor do meio: branco, pra ver o carro
-		for z: float in [-gz * 0.55, gz * 0.35]:
-			var l2 := _spot(Color(1.0, 0.95, 0.86), 6.0, 14.0, 56.0, 120.0)
+			l.transform = _mira(l.position, Vector3(s * gx, piso + 2.6, mi.position.z))
+	for x: float in [-10.0, 10.0]:                         # em cima dos carros: branco, pra ver a pintura
+		for z: float in [-gz * 0.62, 0.0, gz * 0.62]:
+			var l2 := _spot(Color(0.96, 0.97, 1.0), 15.0, 15.0, 64.0, 120.0)
 			l2.position = Vector3(x, beiral - 0.3, z)
 			l2.rotation.x = -PI / 2.0
 			no.add_child(l2)
