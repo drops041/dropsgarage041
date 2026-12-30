@@ -7,6 +7,7 @@ var play: Button
 var vol_l: Label
 var barra: HSlider
 var graf: Button
+var hora_b: Button      # (30/12) fim de tarde, noite, noite molhada
 var sala_b: Button
 
 
@@ -52,6 +53,8 @@ func _init() -> void:
 	var mais := _botao(vlinha, "+", 52)
 	graf = _botao(col, "", 260)
 	graf.pressed.connect(_graficos)
+	hora_b = _botao(col, "", 260)
+	hora_b.pressed.connect(_hora)
 	sala_b = _botao(col, "", 260)
 	sala_b.pressed.connect(_sala)
 	if Dados.celular():               # (28/12) no celular não dá pra abrir a pasta do log: copia e cola na conversa
@@ -98,6 +101,15 @@ func _graficos() -> void:
 		cena.aplicar_graficos()
 
 
+func _hora() -> void:
+	Hora.proxima()
+	Dados.salvar()
+	atualiza()
+	var cena := get_tree().current_scene
+	if cena and cena.has_method("aplicar_graficos"):
+		cena.aplicar_graficos()
+
+
 ## (v41) troca a oficina da garagem: a nova (com textura) ou a antiga (sala escura); recarrega a garagem
 func _sala() -> void:
 	Dados.sala_garagem = "antiga" if Dados.sala_garagem != "antiga" else "nova"
@@ -113,6 +125,8 @@ func atualiza() -> void:
 		return
 	if sala_b:
 		sala_b.text = "OFICINA: " + ("ANTIGA" if Dados.sala_garagem == "antiga" else "NOVA")
+	if hora_b:
+		hora_b.text = "HORA: " + str(Hora.NOMES[Dados.hora])
 	if graf:
 		graf.text = "GRÁFICOS: " + str(Dados.graficos).to_upper()
 	nome.text = "♫ " + Dados.nome_musica()

@@ -933,8 +933,14 @@ func pulsar() -> void:
 	var s: String = c.get("som", "off")
 	var k := 0.012 if s == "off" else (0.045 if s == "deitado" else 0.032)
 	corpo.position.y = base_y - g * g * k
+	pulsar_neon(g)
+
+
+func pulsar_neon(g: float) -> void:
 	if neon_luz.visible:
 		neon_luz.light_energy = 1.6 + g * 3.0
+	if neon_chao.visible and neon_chao.material_override is ShaderMaterial:
+		(neon_chao.material_override as ShaderMaterial).set_shader_parameter("grave", g)
 
 
 func _process(dt: float) -> void:
@@ -1139,13 +1145,16 @@ func atualizar(cfg: Dictionary) -> void:
 	if n != "":
 		neon_luz.light_color = Color(n)
 		neon_luz.light_energy = 2.4
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.albedo_color = Color(n)
-		m.albedo_texture = _brilho()
-		neon_chao.material_override = m
+		neon_luz.light_specular = 0.12      # (30/12) o brilho no chão molhado é o do contorno, não uma bola no meio do carro
+		var m := neon_chao.material_override as ShaderMaterial
+		if m == null:
+			m = ShaderMaterial.new()
+			m.shader = load("res://scripts/shaders/neon_chao.gdshader")
+			neon_chao.material_override = m
+		var qd: Vector2 = (neon_chao.mesh as QuadMesh).size
+		m.set_shader_parameter("quadro", qd)
+		m.set_shader_parameter("tubo", Vector2(float(d["W"]) * 0.5 - 0.13, qd.y * 0.5 - 0.92))
+		m.set_shader_parameter("cor", Color(n))
 	if suspensao:
 		suspensao.atualizar()
 	_som()
@@ -1612,6 +1621,20 @@ static var forca_reflexo := 1.0
 static func usar_reflexo(arq: String, forca: float) -> void:
 	reflexo = load(arq) if ResourceLoader.exists(arq) else null
 	forca_reflexo = forca
+
+
+## (30/12) mudou a hora do dia com o carro já montado: a foto que ele reflete muda junto
+func trocar_reflexo() -> void:
+	mat_pintura.set_shader_parameter("reflexo", reflexo)
+	mat_pintura.set_shader_parameter("forca_reflexo", forca_reflexo)
+	for n: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if n.mesh == null:
+			continue
+		for i in n.mesh.get_surface_count():
+			var m := n.get_active_material(i) as ShaderMaterial
+			if m and m.get_shader_parameter("reflexo") is Texture2D:
+				m.set_shader_parameter("reflexo", reflexo)
+				m.set_shader_parameter("forca_reflexo", forca_reflexo)
 
 
 const _CHAVES := [

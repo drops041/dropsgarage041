@@ -209,6 +209,7 @@ func _ready() -> void:
 	role = load("res://scripts/role.gd").new()
 	add_child(role)
 	role.iniciar(self)
+	_farois_da_hora()
 	get_viewport().size_changed.connect(_posicionar_botoes)
 
 
@@ -262,7 +263,7 @@ func _montar_so_oficina() -> void:
 
 # ---------------------------------------------------------------- fim de tarde
 func _ambiente() -> void:
-	CarroVisual.usar_reflexo("res://imagens/reflexo/rua.png", 0.75)   # o carro reflete o céu de fim de tarde e as casas
+	CarroVisual.usar_reflexo(Hora.reflexo(), Hora.forca_reflexo())   # o carro reflete o céu de fim de tarde e as casas
 	var env := Environment.new()
 	# fim de tarde: céu alaranjado no horizonte, azul em cima, sol baixo
 	var ceu := ProceduralSkyMaterial.new()
@@ -361,6 +362,34 @@ func aplicar_graficos() -> void:
 		sol_luz.shadow_enabled = alto    # só carro, gente e árvore fazem sombra (a cidade não), até 45 m
 	CarroVisual.lod_extra = 2.5 if alto else 1.0
 	Graficos.ajustar(ambiente, sol_luz, false)
+	if is_instance_valid(mapa) and mapa.is_inside_tree():
+		_por_hora()
+
+
+## (30/12) o jogador trocou tarde/noite no painel (scripts/hora.gd): postes, farol, reflexo da lataria
+var _hora_posta := ""
+func _por_hora() -> void:
+	Hora.postes(mapa)
+	if _hora_posta == Dados.hora:
+		return
+	_hora_posta = Dados.hora
+	CarroVisual.usar_reflexo(Hora.reflexo(), Hora.forca_reflexo())
+	for cv: CarroVisual in find_children("*", "CarroVisual", true, false):
+		cv.trocar_reflexo()
+	_farois_da_hora()
+	if sonda and sonda.is_inside_tree() and carro:      # mudou de lugar = tira a foto do reflexo de novo
+		sonda.global_position = carro.global_position + Vector3.UP * (1.6 if is_equal_approx(sonda.global_position.y, carro.global_position.y + 1.5) else 1.5)
+
+
+func _farois_da_hora() -> void:
+	if not Hora.noite():
+		return
+	if visual and visual.luzes and not visual.luzes.acesa():
+		visual.luzes.farol = true
+		_cor_botao_luz()
+	if role:
+		for t in role.transito:
+			Hora.farois(t.cv)
 
 
 # ---------------------------------------------------------------- cidade + colisão
@@ -383,6 +412,8 @@ func _cidade() -> void:
 			mapa.max_luzes = 5
 	aplicar_graficos()
 	add_child(mapa)
+	Hora.postes(mapa)
+	_hora_posta = Dados.hora
 	rede.carregar("res://mapa_cic/ruas.json")
 	mapa.carregar_perto(mapa.posicao_spawn())
 
@@ -497,7 +528,12 @@ func _predios() -> void:
 					lp.light_energy = 2.4
 					lp.omni_range = 15.0
 					lp.position = px * Vector3(lx, 3.6, -0.7)
-					add_child(lp))
+					add_child(lp)
+					var ls := Hora._spot(Color("f4f8ff"), 9.0, 9.0, 66.0, 140.0)      # (30/12) à noite o posto é o lugar mais claro da rua
+					ls.position = px * Vector3(lx, 4.0, -0.7)
+					ls.rotation.x = -PI / 2.0
+					add_child(ls)
+					Hora.so_noite(ls))
 	# encontro: galpão aberto num terrenão de verdade, de frente pra rua
 	if mapa.tem("hangar"):
 		_galpao(mapa.xf("hangar"))
@@ -713,6 +749,7 @@ func _galpao(hx: Transform3D) -> void:
 		l.omni_attenuation = 0.8
 		l.position = Vector3(0, BEIRAL - 0.6, z)
 		raiz.add_child(l)
+	Hora.festa(raiz, GALPAO_X, GALPAO_Z, BEIRAL, topo_piso)
 	# letreiro na frente
 	var nome := Label3D.new()
 	nome.text = "ENCONTRO DROPS GARAGE"
@@ -1176,6 +1213,7 @@ func _criar_carro(pos: Vector3, giro: float) -> void:
 		rodas_vis.append(rv)
 		# (sem fumaça nas rodas: tirada a pedido)
 	visual.suspensao = SuspensaoCarro.montar(visual, rodas_vis)
+	_farois_da_hora()
 	som_raspa.reparent(carro, false)
 	som_raspa.position = Vector3.ZERO
 	for sp in [som_motor, som_pneu, som_partida, ronco]:
@@ -1669,7 +1707,7 @@ func _quique() -> float:
 	var g := Dados.grave
 	visual.bater(g)   # cone dos alto-falantes batendo
 	var forca := 0.012 if str(cfg.get("som", "off")) == "off" else (0.045 if str(cfg.get("som", "")) == "deitado" else 0.032)
-	visual.neon_luz.light_energy = 1.6 + g * 3.0
+	visual.pulsar_neon(g)
 	return -g * g * forca
 
 
@@ -1740,8 +1778,8 @@ func _adaptar_olho(dt: float) -> void:
 		return
 	var p := cam.global_position
 	var dentro: bool = (oficina != null and oficina.dentro(p, 6.0)) or (barracao != null and barracao.dentro(p))
-	var alvo := Graficos.EXPO_DENTRO if dentro else Graficos.EXPO_RUA
-	if not _ceu_real:   # (28/12) navegador e celular no gráfico LEVE: sem sombra, o sol atravessava o telhado e estourava a cabine
+	var alvo := Hora.expo_dentro() if dentro else Hora.expo_rua()
+	if not _ceu_real and not Hora.noite():   # (28/12) navegador e celular no gráfico LEVE: sem sombra, o sol atravessava o telhado e estourava a cabine
 		alvo = 0.62 if dentro else 0.88
 		if sol_luz != null:
 			sol_luz.light_energy = lerpf(sol_luz.light_energy, 0.12 if dentro else 1.15, 1.0 - exp(-dt * 1.8))
@@ -5088,7 +5126,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

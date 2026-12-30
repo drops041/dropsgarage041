@@ -55,6 +55,7 @@ static func borda(vp: Viewport) -> void:
 static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) -> void:
 	if env == null:
 		return
+	Hora.voltar(env, sol)      # (30/12) à noite: volta pro fim de tarde, ajusta a qualidade e põe a noite de novo por cima
 	var alto := Dados.grafico_alto()
 	var ultra := Dados.grafico_ultra()
 	var forward := Dados.forward()   # GI/SSR/SSIL só existem no Forward+
@@ -120,6 +121,10 @@ static func ajustar(env: Environment, sol: DirectionalLight3D, fechado: bool) ->
 			sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS   # (22/12) agora prédio e árvore fazem sombra
 			sol.directional_shadow_max_distance = 100.0
 			sol.shadow_blur = 1.1
+	if not fechado:
+		Hora.ajustar(env, sol)
+	else:
+		Hora.globais(false)
 	var vp := Engine.get_main_loop().root as Viewport if Engine.get_main_loop() else null
 	if vp and ultra and forward:
 		RenderingServer.gi_set_use_half_resolution(true)   # luz global calculada na metade: quase igual e bem mais leve

@@ -2,6 +2,7 @@ shader_type spatial;
 // (29/12) tinta de rua gasta (faixa de pedestre, PARE, linha do meio): some onde o pneu passa, racha com o asfalto
 // opaca com discard: com ALPHA a luz global da oficina (VoxelGI) apagava a luz do céu e a tinta ficava preta na sombra
 render_mode cull_back;
+#include "res://scripts/shaders/molhado.gdshaderinc"
 uniform sampler2D sujo : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asfalto : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D foto : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -21,6 +22,13 @@ void fragment() {
 	if (f.a * smoothstep(0.10, 0.30, fica) < 0.5) {
 		discard;
 	}
-	ROUGHNESS = 0.8;
-	SPECULAR = 0.3;
+	float asp = 0.8;
+	float esp = 0.3;
+	vec3 cm = ALBEDO;
+	vec3 n = NORMAL;
+	molhar(w.xz, 1.0, 0.6, normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), cm, asp, esp, n);
+	ALBEDO = cm;
+	NORMAL = n;
+	ROUGHNESS = asp;
+	SPECULAR = esp;
 }

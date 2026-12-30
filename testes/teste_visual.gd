@@ -73,6 +73,7 @@ func _ready() -> void:
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	Graficos.ajustar(amb.environment, sol, false)
+	Hora.postes(mapa)
 	cam.global_position = mapa.drops_ponto(Vector3(0, 1.7, 15))
 	await get_tree().create_timer(float(OS.get_environment("DROPS_ESPERA")) if OS.has_environment("DROPS_ESPERA") else 10.0).timeout
 	var vs := OS.get_environment("DROPS_V_VISTAS")
@@ -89,7 +90,7 @@ func _ready() -> void:
 		cam.look_at(mapa.drops_ponto(Vector3(b[0], b[1], b[2])))
 		cam.fov = 70.0
 		if Graficos.ceu_real(amb.environment.duplicate()):
-			amb.environment.tonemap_exposure = Graficos.EXPO_DENTRO if a[2] > 13.0 else Graficos.EXPO_RUA
+			amb.environment.tonemap_exposure = Hora.expo_dentro() if a[2] > 13.0 else Hora.expo_rua()
 		if nome.begins_with("interior"):   # mesma conta da câmera do INTERIOR da oficina (Oficina._camera_interior)
 			var d: Dictionary = Dados.carro()
 			var aF := float(d["axF"])

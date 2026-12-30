@@ -56,7 +56,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["revu", "Rev
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-30b"
+const VERSAO_JOGO := "2026-12-30c"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -135,6 +135,7 @@ var volume_musica := 0.8        # 0..1, só a música (os efeitos não mudam)
 var tutorial_feito := false     # (v36) dicas da primeira vez já vistas
 var dicas := {}                  # (v37) dicas da oficina já mostradas (elevador, rodas)
 var sala_garagem := "nova"   # (v41) "nova": oficina com textura (pneus, bancada vermelha); "antiga": a sala escura de antes
+var hora := "molhada"           # (30/12) "molhada" (padrão: o dono prefere a noite), "noite" ou "tarde" (scripts/hora.gd)
 var graficos := "alto"          # (v33) "alto": resolução cheia, antiserrilhado, sombra dos carros; "leve": o modo antigo do celular
 var nivel_ultra := 0         # (22/12) o vigia do FPS sobe isso até o jogo rodar liso: 0 cheio, 1/2 imagem menor, 3 sem luz global
 var nivel_depois := -1       # (29/12) nível mais alto que cabe, mas que só entra quando a cidade carregar
@@ -449,6 +450,7 @@ func _ready() -> void:
 			volume_musica = clampf(float(salvo.get("volume_musica", 0.8)), 0.0, 1.0)
 			musica_ligada = bool(salvo.get("musica_ligada", true))
 			graficos = str(salvo.get("graficos", "alto"))
+			hora = str(salvo.get("hora", "molhada")) if Hora.NOMES.has(str(salvo.get("hora", "molhada"))) else "molhada"
 			nivel_ultra = clampi(int(salvo.get("nivel_ultra", 0)), 0, 3)
 			if not salvo.has("v46") and Graficos.placa_forte():
 				graficos = "ultra"   # (22/12) v46: placa boa (GTX 1060 pra cima) passa pro ULTRA uma vez; dá pra trocar no painel
@@ -471,6 +473,8 @@ func _ready() -> void:
 		graficos = "ultra"
 	if not FileAccess.file_exists(ARQUIVO) and ResourceLoader.exists(AVATAR):
 		personagem = "avatar"
+	if OS.has_environment("DROPS_HORA"):     # testes: tarde, noite ou molhada
+		hora = OS.get_environment("DROPS_HORA")
 	if OS.has_environment("DROPS_VISUAL"):   # testes: visual do protagonista em JSON
 		visual = JSON.parse_string(OS.get_environment("DROPS_VISUAL"))
 	if OS.has_environment("DROPS_PERSONAGEM"):
@@ -672,7 +676,7 @@ func salvar() -> void:
 	var lv := _livre if modo == "historia" else {"idx": idx, "configs": configs, "dinheiro": dinheiro}
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "v50": true, "v51": true, "graf_auto": graf_auto, "nivel_ultra": nivel_depois if nivel_depois >= 0 else nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": "ultra" if nivel_depois >= 0 else graficos, "sala_garagem": sala_garagem, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
+		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "v50": true, "v51": true, "graf_auto": graf_auto, "nivel_ultra": nivel_depois if nivel_depois >= 0 else nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": "ultra" if nivel_depois >= 0 else graficos, "sala_garagem": sala_garagem, "hora": hora, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
 	if modo == "historia":
 		var h := FileAccess.open(ARQUIVO_HISTORIA, FileAccess.WRITE)
 		if h:

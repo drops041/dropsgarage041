@@ -73,6 +73,10 @@ static func material(nome: String) -> Material:
 		s2.set_shader_parameter("sujo", load(PASTA + "sujeira.png"))
 		for par in [["metros", 0], ["media", 1], ["contraste", 2], ["relevo", 3], ["rug", 4], ["brilho", 5], ["sujeira", 6], ["escorre", 7]]:
 			s2.set_shader_parameter(par[0], v[par[1]])
+		if nome in ["calcada", "calcada2", "paver", "ladrilho", "terra"]:
+			s2.set_shader_parameter("pisado", 1.0)
+		elif nome == "asfalto":
+			s2.set_shader_parameter("pisado", 2.0)
 		m = s2
 	m.resource_name = nome
 	_mats[nome] = m

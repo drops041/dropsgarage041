@@ -186,7 +186,7 @@ func _facho(q: Array, ld: float, cor: Color, alcance: float, abre: float, energi
 	s.spot_angle_attenuation = 0.9
 	s.light_energy = 0.0
 	s.set_meta("forca", energia)
-	s.light_specular = 0.5
+	s.light_specular = 0.28
 	s.light_volumetric_fog_energy = 0.0
 	s.shadow_enabled = false
 	s.visible = false

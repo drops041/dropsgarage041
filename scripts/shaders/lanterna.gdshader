@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, specular_schlick_ggx;
 #include "res://scripts/shaders/reflexo.gdshaderinc"
 
+global uniform float noite;
 uniform vec3 cor : source_color = vec3(0.75, 0.02, 0.03);       // cor do vidro
 uniform vec3 cor_luz : source_color = vec3(1.0, 0.06, 0.04);    // cor da luz acesa
 uniform float aceso : hint_range(0.0, 3.0) = 0.35;              // lanterna (posição) ligada
@@ -35,7 +36,7 @@ void fragment() {
 	float d = length(fract(uv) - 0.5);
 	float bolha = smoothstep(0.5, 0.1, d);
 	float bf = bolha * 0.55;   // as bolhas só insinuam (de perto); de longe a lente fica lisa
-	float luz = aceso + freio * 2.6;
+	float luz = aceso * (1.0 + noite * 2.2) + freio * 2.6;
 	vec3 vidro = cor * (0.26 + 0.3 * bf);
 	ALBEDO = mix(vidro, vec3(0.62 + 0.25 * bf), claro);
 	METALLIC = claro * 0.7;

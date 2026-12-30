@@ -2,6 +2,7 @@ shader_type spatial;
 // (28/12) casas das ruas reais: foto PBR tingida com a cor da tinta (vértice), sujeira subindo do chão, escorrido
 // descendo do topo do muro e manchas grandes. UV em metros; UV2 = (altura do chão, distância do topo).
 render_mode cull_back;
+#include "res://scripts/shaders/molhado.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nor : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D arm : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -18,6 +19,7 @@ uniform float escorre = 1.0;
 // casas do resto do mapa (não têm UV2): UV × uv_m = metros; a altura sai do próprio V da parede
 uniform bool antigo = false;
 uniform vec2 uv_m = vec2(1.0);
+uniform float pisado = 0.0;      // (30/12) 1 = calçada, 2 = asfalto: junta folha e óleo, e molha mais
 uniform bool mundo = false;      // peça sem UV: usa a posição no mundo
 uniform float vivo = 0.84;       // quanto da cor viva sobra (tinta de fachada desbota)
 uniform bool tem_janela = false;
@@ -73,13 +75,31 @@ void fragment() {
 		float lado = abs(fract(UV.x) - 0.5) * 5.0;
 		float cort = step(0.35, id) * smoothstep(id * 0.8, id * 0.8 + 0.05, lado);
 		c = mix(c, mix(vec3(0.02, 0.022, 0.026), vec3(0.20, 0.19, 0.165) * (0.75 + 0.25 * sin(UV.x * 160.0)), cort), vidro);
+		// (30/12) à noite, uma em cada três janelas com a luz acesa (amarela ou o azul da televisão)
+		float acesa = step(0.66, fract(id * 7.31)) * noite * vidro;
+		EMISSION = mix(vec3(1.0, 0.62, 0.30), vec3(0.42, 0.60, 1.0), step(0.8, fract(id * 3.7))) * acesa * mix(0.55, 1.1, cort) * (0.6 + 0.4 * fract(id * 13.0));
+	}
+	vec3 cima = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	float asp = mix(clamp(a.g * rug + 0.12 * pe, 0.08, 1.0), 0.08, vidro);
+	float esp = mix(brilho, 0.6, vidro);
+	float chao = smoothstep(0.95, 0.99, wnor.y);
+	if (chao > 0.01 && pisado > 0.0) {
+		sujar(wpos.xz, length(VERTEX), chao * pisado, chao * (pisado > 1.5 ? 1.0 : 0.0), c, asp);
 	}
 	ALBEDO = clamp(c, vec3(0.0), vec3(0.92));
 	NORMAL_MAP = texture(nor, uv).rgb;
 	NORMAL_MAP_DEPTH = mundo ? 0.0 : relevo * (1.0 - max(vidro, moldura * 0.7));
 	AO = mix(1.0, a.r, 0.8);
 	AO_LIGHT_AFFECT = 0.25;
-	ROUGHNESS = mix(clamp(a.g * rug + 0.12 * pe, 0.08, 1.0), 0.08, vidro);
+	if (molhado > 0.001) {
+		vec3 lisa = NORMAL;
+		vec3 cm = ALBEDO;
+		molhar(wpos.xz, chao * (pisado > 1.5 ? 1.0 : 0.8), pisado > 1.5 ? 0.8 : 0.45, cima, cm, asp, esp, lisa);
+		ALBEDO = cm * mix(1.0, 0.82, parede * molhado * (1.0 - smoothstep(0.0, 1.2, h)));      // pé do muro escuro de umidade
+		NORMAL_MAP_DEPTH *= mix(1.0, 0.45 * smoothstep(0.02, 0.3, asp), chao * molhado);
+		asp = mix(asp, asp * 0.78, parede * molhado);
+	}
+	ROUGHNESS = asp;
 	METALLIC = metal;
-	SPECULAR = mix(brilho, 0.6, vidro);
+	SPECULAR = esp;
 }

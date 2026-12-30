@@ -707,6 +707,7 @@ func _criar_shader() -> Shader:
 	s.code = """
 shader_type spatial;
 render_mode cull_back;
+#include "res://scripts/shaders/molhado.gdshaderinc"
 uniform sampler2D mapa : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D grao : filter_linear_mipmap, repeat_enable;
 uniform sampler2D detalhe : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -801,9 +802,14 @@ void fragment() {
 		// onde os pneus passam o asfalto é mais liso: com o sol baixo ele brilha de leve, como na rua de verdade
 		asp = mix(asp, clamp(pb.b * 0.95 - (d2.r - 0.5) * 0.35, 0.42, 0.95), some);
 	}
+	float esp = mix(0.25, 0.42, m_asf);
+	vec3 cima = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	float nivel = smoothstep(0.985, 0.997, abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), cima)));      // em ladeira a água escorre
+	sujar(wpos.xz, dist, max(m_asf, m_cal), m_asf, c, asp);
+	molhar(wpos.xz, (1.0 - m_gra) * mix(0.6, 1.0, m_asf), nivel * max(m_asf, 0.35), cima, c, asp, esp, NORMAL);
 	ALBEDO = c;
 	ROUGHNESS = asp;
-	SPECULAR = mix(0.25, 0.42, m_asf);
+	SPECULAR = esp;
 }
 """
 	return s

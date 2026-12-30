@@ -4,6 +4,8 @@ var cam: Camera3D
 var mapa: MapaCIC
 func _ready() -> void:
 	get_window().size = Vector2i(1280, 720)
+	if OS.has_environment("DROPS_GRAF"):
+		Dados.graficos = OS.get_environment("DROPS_GRAF")
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -46,6 +48,39 @@ func _ready() -> void:
 	mapa.alvo = cam
 	add_child(mapa)
 	cam.make_current()
+	Hora.postes(mapa)
+	CarroVisual.usar_reflexo(Hora.reflexo(), Hora.forca_reflexo())
+	env.tonemap_exposure = Hora.expo_rua()
+	if OS.has_environment("DROPS_CARRO"):      # "id,x,z,giro,neon;..." carro com as luzes do jogo
+		for q in OS.get_environment("DROPS_CARRO").split(";"):
+			var p := q.split(",")
+			for i in Dados.carros.size():
+				if Dados.carros[i]["id"] != p[0]:
+					continue
+				var c: Dictionary = Dados.cfg(i).duplicate()
+				c["neon"] = p[4] if p.size() > 4 else "off"
+				c["rebaixo"] = 9.0
+				c["rebaixo_tras"] = 9.0
+				var cv := CarroVisual.new()
+				cv.enfeite = p.size() > 5
+				add_child(cv)
+				cv.montar(Dados.carros[i], c, true)
+				cv.global_position = mapa.no_chao(Vector3(float(p[1]), 0, float(p[2])), 0.02)
+				cv.rotation.y = deg_to_rad(float(p[3]))
+				if cv.luzes:
+					cv.luzes.farol = Hora.noite()
+				if cv.enfeite:
+					cv.luz_do_farol(1.0)
+					Hora.farois(cv)
+	if OS.has_environment("DROPS_SONDA"):
+		var so := ReflectionProbe.new()
+		so.size = Vector3(60, 20, 60)
+		so.max_distance = 80.0
+		so.intensity = 0.9
+		so.update_mode = ReflectionProbe.UPDATE_ONCE
+		add_child(so)
+		var ps := OS.get_environment("DROPS_SONDA").split_floats(",")
+		so.global_position = mapa.no_chao(Vector3(ps[0], 0, ps[1]), 1.5)
 	if OS.has_environment("DROPS_LOJA"):      # o prédio do Drafael, sem os carros
 		var cc: Concessionaria = load("res://testes/loja_vazia.gd").new()
 		cc.m = self
