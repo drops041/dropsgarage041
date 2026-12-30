@@ -8,6 +8,15 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+CARROS BONITOS DE PERTO (30/12, versão 2026-12-30i)
+- Só saveirog5 e uno por enquanto, no ALTO/ULTRA do PC (lista CarroVisual.DE_PERTO). Os outros carros não mudam. Medidas no MUDANCAS_CODE.md.
+- Lâmpadas da Drops no verniz e no vidro: scripts/shaders/lampadas.gdshaderinc. Cada tubo é uma linha de A até B, na medida da Drops.
+  MUDOU LÂMPADA DE LUGAR? Mude lá também, senão o reflexo fica no lugar antigo. Força do reflexo: as duas linhas "EMISSION += " do bloco de_perto do pintura.gdshader.
+- Vidro: "pelicula" no shaders/vidro.gdshader (0 = sem película, 0.12 = agora, 0.5 = escuro).
+- Vãos: ferramentas/vaos.gd acha as emendas no modelo e grava modelos/carros/vaos/<id>.res (uma malha por peça). LARGURA muda a grossura.
+  Rodar: godot --headless --path . -s ferramentas/vaos.gd -- saveirog5 uno      Mudou o .glb do carro: rode de novo.
+- Amassado (campo_amassado_liso, campo_dentes_liso) e casca de laranja (onda_verniz) sem pontilhado: a conta é feita em cada ponto, não de 2 em 2.
+
 OFICINA MAIS LEVE (30/12, versão 2026-12-30h)
 - Medido no PC do dono, à noite, no ALTO: oficina a pé de 69 a 72 fps (30g) para 91 a 92. Tabela completa no MUDANCAS_CODE.md.
 - O Godot só refaz a sombra de uma lâmpada quando algo se mexe perto dela. O boneco respira e o carro parado tremia: as 5 lâmpadas com sombra

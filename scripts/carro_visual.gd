@@ -89,6 +89,7 @@ func _m3(cfg: Dictionary) -> void:
 	_montar_partes()
 	_ajustar_detalhe()
 	_sombra_simples()
+	_por_vaos()
 	_registrar_repouso()
 	_carregar_camada(cfg)
 	_carregar_lixa()
@@ -903,6 +904,8 @@ static func arquivos(dd: Dictionary, cfg: Dictionary) -> Array:
 		if str(i) != "" and not a in r:
 			r.append(a)
 	r.append("res://modelos/carros/sombra/%s.res" % dd["id"])
+	if de_perto(dd):
+		r.append("res://modelos/carros/vaos/%s.res" % dd["id"])
 	if str(cfg.get("som", "off")) != "off":        # (30f) o paredão era lido na hora de montar: 270 ms parado
 		r.append("res://modelos/extras/%s.glb" % ("paredao" if str(cfg["som"]) == "on" and dd.get("bed") != null else "caixa"))
 	for lado in ["t", "f", "r", "p"]:               # (30f) farol e lanterna desenhados: a imagem era aberta na hora de montar (20 ms)
@@ -994,6 +997,8 @@ func _process(dt: float) -> void:
 		var e := t * t * (3.0 - 2.0 * t)
 		for item in p["lista"]:
 			(item[0] as Node3D).quaternion = Quaternion.IDENTITY.slerp(item[1], e)
+	if not _vaos.is_empty():
+		_ver_vaos()
 
 
 # ---------------------------------------------------------------- medidas
@@ -1176,6 +1181,7 @@ func atualizar(cfg: Dictionary) -> void:
 	mat_pintura.set_shader_parameter("verniz", p[2])
 	mat_pintura.set_shader_parameter("flip", p[3])
 	mat_pintura.set_shader_parameter("pbr", usa_pbr(d))   # (19/12) PBR em todos os carros no ALTO/ULTRA (antes só visual 2)
+	_por_de_perto(mat_pintura)
 	_aplicar_cores_pecas()
 	# altura: o eixo do modelo encaixa no centro da roda e desce o quanto rebaixou
 	_arcos_medir()
@@ -1678,6 +1684,69 @@ static func usa_pbr(d: Dictionary) -> bool:
 	return int(d.get("visual", 1)) >= 2 or Dados.grafico_alto()
 static var forca_reflexo := 1.0
 
+## (30i) QUALIDADE DE PERTO: lâmpadas da oficina refletidas no verniz, vidro claro, vãos escuros e amassado sem pontilhado.
+## Só no PC (ALTO/ULTRA) e só nestes carros por enquanto; os outros continuam iguais
+const DE_PERTO := ["saveirog5", "uno"]
+
+static func de_perto(dd: Dictionary) -> bool:
+	return str(dd["id"]) in DE_PERTO and Dados.grafico_alto()
+
+
+## vãos de porta, capô e tampa: filete escuro em cima das emendas (ferramentas/vaos.gd grava em modelos/carros/vaos/; o .glb não muda)
+static var _mat_vao: ShaderMaterial
+var _vaos := []                  # [filete, [pivô das peças que encostam nele]]
+func _por_vaos() -> void:
+	var arq := "res://modelos/carros/vaos/%s.res" % d["id"]
+	if not de_perto(d) or not ResourceLoader.exists(arq):
+		return
+	if _mat_vao == null:
+		_mat_vao = ShaderMaterial.new()
+		_mat_vao.shader = load("res://scripts/shaders/plastico_frente.gdshader")
+		_mat_vao.set_shader_parameter("cor", Color(0.012, 0.012, 0.014))
+		_mat_vao.set_shader_parameter("aspereza", 0.95)
+		_mat_vao.set_shader_parameter("puxa", 0.004)
+	var sc := load(arq) as SombraCarro
+	if sc == null:
+		return
+	for k: String in sc.malhas:
+		# MultiMesh de um só, como a sombra: tinta, espuma e medida do carro não enxergam o filete
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = sc.malhas[k]
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D.IDENTITY)
+		var m := MultiMeshInstance3D.new()
+		m.name = "Vao"
+		m.multimesh = mm
+		m.material_override = _mat_vao
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		m.visibility_range_end = 14.0            # de longe o filete fica mais fino que um ponto da tela e só pisca
+		modelo.add_child(m)
+		if k != "corpo":
+			_vaos.append([m, Array(k.split("+")).filter(func(i): return pecas.has(i)).map(func(i): return pecas[i])])
+	_ver_vaos()
+
+
+## porta aberta ou peça tirada: o vão dela some junto
+func _ver_vaos() -> void:
+	for v in _vaos:
+		var ver := true
+		for pv: Node3D in v[1]:
+			if not pv.visible or absf(pv.quaternion.w) < 0.99995:
+				ver = false
+		(v[0] as Node3D).visible = ver
+
+
+func _por_de_perto(m: ShaderMaterial) -> void:
+	if not de_perto(d):
+		return
+	var x := OficinaLuz.pra_dentro
+	m.set_shader_parameter("de_perto", true)
+	m.set_shader_parameter("drops0", Vector4(x.basis.x.x, x.basis.y.x, x.basis.z.x, x.origin.x))
+	m.set_shader_parameter("drops1", Vector4(x.basis.x.y, x.basis.y.y, x.basis.z.y, x.origin.y))
+	m.set_shader_parameter("drops2", Vector4(x.basis.x.z, x.basis.y.z, x.basis.z.z, x.origin.z))
+
 static func usar_reflexo(arq: String, forca: float) -> void:
 	reflexo = load(arq) if ResourceLoader.exists(arq) else null
 	forca_reflexo = forca
@@ -1793,6 +1862,15 @@ func _materiais(raiz: Node) -> void:
 				# material original (texturas PBR do modelo) fica como veio — só o "espelho preto" é corrigido:
 				# vários modelos vêm com plástico/banco de aspereza 0 (painel e banco viravam espelho com o reflexo novo)
 				var sm0 := mat as StandardMaterial3D
+				if sm0 and cls == "interior" and de_perto(d) and sm0.albedo_color.get_luminance() < 0.3 and sm0.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+					# (30i) interior preto some dentro do carro fechado, mesmo com o vidro claro: vira cinza-chumbo
+					if not cache.has([mat, "claro"]):
+						var cz := sm0.duplicate() as StandardMaterial3D
+						cz.albedo_color = sm0.albedo_color.lightened(0.2)
+						cz.roughness = maxf(sm0.roughness, 0.6)
+						cache[[mat, "claro"]] = cz
+					m.set_surface_override_material(i, cache[[mat, "claro"]])
+					continue
 				if sm0 and sm0.metallic < 0.5 and sm0.roughness < 0.3 and sm0.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 					if not cache.has([mat, "fosco"]):
 						var fz := sm0.duplicate() as StandardMaterial3D
@@ -1950,6 +2028,7 @@ func _material_para(cls: String, orig: Material) -> Material:
 				var c := sm.albedo_color
 				v.set_shader_parameter("tinta", Color(c.r, c.g, c.b) * 0.35)
 				v.set_shader_parameter("opacidade", clampf(c.a, 0.4, 0.82))
+			_por_de_perto(v)
 			return v
 		"cromo":
 			var cr := _shader("res://scripts/shaders/cromo.gdshader")

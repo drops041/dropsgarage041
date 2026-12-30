@@ -2,6 +2,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back;
 #include "res://scripts/shaders/reflexo.gdshaderinc"
+#include "res://scripts/shaders/lampadas.gdshaderinc"
 
 uniform vec3 cor : source_color = vec3(0.9);
 uniform vec3 cor2 : source_color = vec3(0.6, 0.4, 0.9);
@@ -115,16 +116,75 @@ float campo_dentes(vec3 p, out float anel) {
 	return h;
 }
 
+// (30i) a mesma cova, lisa por dentro e com a beirada um pouco levantada, já com a inclinação dela (g) em cada ponto.
+// Antes a inclinação vinha da diferença entre pontos vizinhos da tela: saía em quadradinhos, a tinta pontilhada nos amassados
+float campo_dentes_liso(vec3 p, out float anel, out vec3 g) {
+	float h = 0.0;
+	anel = 0.0;
+	g = vec3(0.0);
+	for (int i = 0; i < 12; i++) {
+		if (i >= n_dentes) break;
+		float r = dentes[i].w;
+		vec3 v = p - dentes[i].xyz;
+		float d = length(v) / r;
+		if (d < 1.0) {
+			float k = 1.0 - d * d;
+			float c = (d - 0.74) / 0.16;
+			float b = 0.16 * exp(-c * c);
+			h += (k * k - b * k) * dentes_fundo[i];
+			float df = -4.0 * d * k + b * (2.0 * c / 0.16 * k + 2.0 * d);
+			g += v * (df * dentes_fundo[i] / max(d * r * r, 1e-5));
+			anel = max(anel, smoothstep(0.8, 0.9, d) * (1.0 - smoothstep(0.96, 1.0, d)) * step(0.002, dentes_fundo[i]));
+		}
+	}
+	return h;
+}
+
+// (30i) ruído com conta de número inteiro: o ruido() de cima erra um tiquinho na divisa de cada quadradinho, e na inclinação
+// isso vira uma risca (desenho de tijolinho). Este dá sempre o mesmo valor dos dois lados
+float hi(ivec3 c) {
+	uvec3 v = uvec3(c + ivec3(4096)) * 1664525u + 1013904223u;
+	v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+	v ^= v >> 16u;
+	v.x += v.y * v.z;
+	return float(v.x >> 8u) / 16777215.0;
+}
+
+float ruido_liso(vec3 p) {
+	ivec3 i = ivec3(floor(p));
+	vec3 f = fract(p);
+	f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	return mix(mix(mix(hi(i), hi(i + ivec3(1, 0, 0)), f.x), mix(hi(i + ivec3(0, 1, 0)), hi(i + ivec3(1, 1, 0)), f.x), f.y),
+		mix(mix(hi(i + ivec3(0, 0, 1)), hi(i + ivec3(1, 0, 1)), f.x), mix(hi(i + ivec3(0, 1, 1)), hi(i + ivec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+// amassado geral nos carros de perto: ondas largas de lata batida (30 a 60 cm)
+float campo_amassado_liso(vec3 p) {
+	vec3 q = p * 2.1 + semente * 3.7;
+	mat3 gira = mat3(vec3(0.8, 0.36, -0.48), vec3(-0.6, 0.48, -0.64), vec3(0.0, 0.8, 0.6));      // torce o desenho: sem linha reta
+	return smoothstep(0.42, 0.8, ruido_liso(gira * q) * 0.7 + ruido_liso(gira * gira * q * 1.9 + vec3(5.3)) * 0.3);
+}
+
+// (30i) casca de laranja nos carros de perto: só a onda maior (a fina dava menos de 3 pontos da tela e virava quadriculado)
+float onda_verniz(vec3 p, float fraca, float forte) {
+	float h = fraca > 0.001 ? ruido_liso(p * 150.0) * fraca : 0.0;
+	if (forte > 0.001) h += (ruido_liso(p * 85.0) + 0.45 * ruido_liso(p * 190.0 + vec3(1.7))) * forte;
+	return h;
+}
+
 void vertex() {
-	p_local = VERTEX;
 	vec4 v4 = vec4(VERTEX, 1.0);
 	p_carro = vec3(dot(rep0, v4), dot(rep1, v4), dot(rep2, v4));
+	// (30i) a medida de dentro de alguns modelos não é metro (Saveiro G5): as manchas saíam miudinhas e o amassado virava um pontilhado
+	p_local = de_perto ? p_carro : VERTEX;
 	if (amassado > 0.001) {
-		VERTEX -= NORMAL * campo_amassado(VERTEX) * amassado * 0.045;   // até 4,5 cm pra dentro
+		if (de_perto) VERTEX -= NORMAL * campo_amassado_liso(p_local) * amassado * 0.008 / max(length(vec3(rep0.x, rep1.x, rep2.x)), 1e-4);   // 8 mm: mais que isso abre a emenda das chapas
+		else VERTEX -= NORMAL * campo_amassado(p_local) * amassado * 0.045;   // até 4,5 cm pra dentro
 	}
 	if (n_dentes > 0) {
 		float an;
-		VERTEX -= NORMAL * campo_dentes(p_carro, an);
+		vec3 g;
+		VERTEX -= NORMAL * (de_perto ? campo_dentes_liso(p_carro, an, g) : campo_dentes(p_carro, an));
 	}
 }
 
@@ -138,14 +198,16 @@ void fragment() {
 	if (dot(NORMAL, ng) < -0.05) NORMAL = -NORMAL;
 	// amassado: entorta a normal (a luz mostra o amassado mesmo onde a malha é pouco detalhada)
 	if (amassado > 0.001) {
-		float h = campo_amassado(p_local) * amassado;
+		float h = (de_perto ? campo_amassado_liso(p_local) * 0.16 : campo_amassado(p_local)) * amassado;
 		vec3 dpdx = dFdx(VERTEX);
 		vec3 dpdy = dFdy(VERTEX);
 		vec3 r1 = cross(dpdy, NORMAL);
 		vec3 r2 = cross(NORMAL, dpdx);
 		float det = dot(dpdx, r1);
 		if (abs(det) > 1e-9) {
-			vec3 grad = (dFdx(h) * r1 + dFdy(h) * r2) / det;
+			float hx = de_perto ? campo_amassado_liso(p_local + dFdx(p_local)) * 0.16 * amassado - h : dFdx(h);
+			float hy = de_perto ? campo_amassado_liso(p_local + dFdy(p_local)) * 0.16 * amassado - h : dFdy(h);
+			vec3 grad = (hx * r1 + hy * r2) / det;
 			NORMAL = normalize(NORMAL - grad * 0.22);
 		}
 	}
@@ -153,14 +215,18 @@ void fragment() {
 	float anel_dente = 0.0;
 	float h_dente = 0.0;
 	if (n_dentes > 0) {
-		h_dente = campo_dentes(p_carro, anel_dente);
+		vec3 g_dente = vec3(0.0);
+		if (de_perto) h_dente = campo_dentes_liso(p_carro, anel_dente, g_dente);
+		else h_dente = campo_dentes(p_carro, anel_dente);
 		vec3 dpdx = dFdx(VERTEX);
 		vec3 dpdy = dFdy(VERTEX);
 		vec3 r1 = cross(dpdy, NORMAL);
 		vec3 r2 = cross(NORMAL, dpdx);
 		float det = dot(dpdx, r1);
 		if (abs(det) > 1e-12) {
-			vec3 grad = (dFdx(-h_dente) * r1 + dFdy(-h_dente) * r2) / det;
+			float hx = de_perto ? -dot(g_dente, dFdx(p_carro)) : dFdx(-h_dente);
+			float hy = de_perto ? -dot(g_dente, dFdy(p_carro)) : dFdy(-h_dente);
+			vec3 grad = (hx * r1 + hy * r2) / det;
 			NORMAL = normalize(NORMAL - grad * 2.5);   // exagera um pouco: amassado de 1-2 cm aparece bem
 		}
 	}
@@ -218,7 +284,9 @@ void fragment() {
 	}
 	// amassado: a tinta trinca e esfola no fundo da cova
 	if (h_dente > 0.004) {
-		float esf = smoothstep(0.004, 0.02, h_dente) * smoothstep(0.45, 0.7, ruido(p_carro * 160.0));
+		// (30i) nos carros de perto o esfolado é risco comprido, não bolinha
+		float esf = smoothstep(0.004, 0.02, h_dente) * (de_perto ? 0.6 * smoothstep(0.5, 0.75, fbm(p_carro * vec3(16.0, 85.0, 16.0)))
+			: smoothstep(0.45, 0.7, ruido(p_carro * 160.0)));
 		base = mix(base, base * 0.55 + vec3(0.06), esf * 0.6);
 	}
 	// lixa: tira o brilho e a tinta velha; onde tinha ferrugem chega no metal
@@ -282,16 +350,30 @@ void fragment() {
 		float perto2 = 1.0 - smoothstep(0.0008, 0.003, length(fwidth(p_local)));
 		// (23/12) sem polir: ondas maiores e bem mais fortes (o reflexo da lâmpada fica todo tremido); polida: espelho
 		float perto3 = 1.0 - smoothstep(0.0022, 0.008, length(fwidth(p_carro)));
+		if (de_perto) perto2 = 1.0 - smoothstep(0.0005, 0.0014, length(fwidth(p_carro)));
 		if ((perto2 > 0.001 || pele * perto3 > 0.001) && verniz > 0.0) {
-			float hc = (ruido(p_local * 150.0) + 0.5 * ruido(p_local * 310.0 + vec3(3.1))) * perto2 * (1.0 - pol)
-				+ (ruido(p_carro * 85.0) + 0.45 * ruido(p_carro * 190.0 + vec3(1.7))) * pele * perto3 * 13.0;
+			float hcx = 0.0;
+			float hcy = 0.0;
+			if (de_perto) {
+				// diferença medida em cada ponto, não de 2 em 2: era isso que desenhava o quadriculado na porta do uno
+				float fr = perto2 * (1.0 - pol);
+				float fo = pele * perto3 * 13.0;
+				float h0 = onda_verniz(p_carro, fr, fo);
+				hcx = onda_verniz(p_carro + dFdx(p_carro), fr, fo) - h0;
+				hcy = onda_verniz(p_carro + dFdy(p_carro), fr, fo) - h0;
+			} else {
+				float hc = (ruido(p_local * 150.0) + 0.5 * ruido(p_local * 310.0 + vec3(3.1))) * perto2 * (1.0 - pol)
+					+ (ruido(p_carro * 85.0) + 0.45 * ruido(p_carro * 190.0 + vec3(1.7))) * pele * perto3 * 13.0;
+				hcx = dFdx(hc);
+				hcy = dFdy(hc);
+			}
 			vec3 dx2 = dFdx(VERTEX);
 			vec3 dy2 = dFdy(VERTEX);
 			vec3 q1 = cross(dy2, NORMAL);
 			vec3 q2 = cross(NORMAL, dx2);
 			float dt2 = dot(dx2, q1);
 			if (abs(dt2) > 1e-12) {
-				vec3 g2 = (dFdx(hc) * q1 + dFdy(hc) * q2) / dt2;
+				vec3 g2 = (hcx * q1 + hcy * q2) / dt2;
 				NORMAL = normalize(NORMAL - g2 * 0.00006 * verniz * lisa);
 			}
 		}
@@ -312,6 +394,16 @@ void fragment() {
 		CLEARCOAT = verniz * lisa * (1.0 - suj * 0.6) * (1.0 - gasta) * (1.0 - casca) * (1.0 - pele * 0.45);
 		CLEARCOAT_ROUGHNESS = clamp((0.02 + aspereza * 0.15) * (1.0 - pol * 0.85) + suj * 0.3 + pele * 0.3, 0.0, 1.0);
 		EMISSION = vec3(1.0, 0.82, 0.1) * anel_dente * (mostrar_dentes ? 1.5 : 0.0);
+		if (de_perto) {
+			// (30i) as lâmpadas da oficina no verniz: risco nítido (verniz) + clarão macio (tinta por baixo)
+			vec3 n_v = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+			vec3 r_v = reflect(-v_m, n_v);
+			float abre = 0.004 + CLEARCOAT_ROUGHNESS * 0.10 + pele * 0.05 + length(fwidth(r_v)) * 0.6;
+			vec2 lamp = reflexo_lampadas((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, r_v, abre);
+			float fv = fresnel(0.045, dot(NORMAL, VIEW));
+			EMISSION += vec3(0.95, 0.98, 1.0) * lamp.x * (0.75 + fv * 9.0) * CLEARCOAT;
+			EMISSION += mix(base, vec3(1.0), 0.25) * lamp.y * (0.10 + 0.5 * fv) * lisa * (1.0 - gasta * 0.6);
+		}
 	} else {
 #endif
 	// a luz da cena faz o difuso e o brilho das lâmpadas; o "metal" de verdade vem do reflexo (EMISSION)

@@ -1,5 +1,45 @@
 # Mudanças feitas pelo Claude Code (PC)
 
+## 2026-12-30: versão 2026-12-30i, qualidade de perto (só `saveirog5` e `uno`)
+
+**Aprovada pelo dono em 30/12, pelas fotos de antes e depois.** Ainda não foi enviada pro GitHub.
+
+**O que mudou na tela** (só no ALTO/ULTRA do PC e só nesses dois carros; a lista é `CarroVisual.DE_PERTO`):
+- **Pintura:** as lâmpadas da Drops aparecem refletidas no verniz, cada uma no lugar e no formato dela. A sonda de reflexo do salão tira a foto de 3,35 m de altura, acima
+  das lâmpadas penduradas (2,5 a 3 m), e por isso elas quase não apareciam. A sonda não foi mexida, porque mudaria todos os carros: o shader calcula o reflexo de cada tubo.
+- **Vidro:** claro de frente (dá pra ver banco, volante e painel), com reflexo de lado. Interior quase preto (uno) virou cinza-chumbo.
+- **Vãos:** filete escuro de 3,6 mm em cima das emendas de porta, capô e tampa. Some com a porta aberta ou a peça tirada. O `.glb` não mudou.
+- **Pintura pontilhada nos amassados:** corrigida. A mancha era calculada na medida interna do modelo, que na G5 não é metro. O amassado virou onda larga e as covas ficaram redondas.
+- **Quadriculado na porta do uno:** corrigido. Era a "casca de laranja" do verniz calculada em blocos de 2x2 pontos da tela. Não era sombra: com mais amostras na sombra continuava igual.
+
+**Arquivos mexidos:** `scripts/pintura.gdshader`, `scripts/shaders/vidro.gdshader`, `scripts/shaders/lampadas.gdshaderinc` (novo), `scripts/carro_visual.gd`, `scripts/oficina_luz.gd`,
+`scripts/dados.gd` (só a versão), `ferramentas/vaos.gd` (novo), `modelos/carros/vaos/saveirog5.res` e `uno.res` (novos, podem ir pro GitHub), `LEIA-ME.txt`, `MUDANCAS_CODE.md`.
+Cópia dos scripts da 30h e do jogo salvo em Documentos: "Drops Garage Racha - antes da 30i". Fotos em `Downloads\fotos-drops\antes` e `depois` (as de antes foram tiradas com uma cópia da 30h, depois que a mudança já tinha começado).
+
+### FPS à noite (noite molhada, 1360x768, avatar): médio / pior direção
+| Lugar | 30h Saveiro ALTO | **30i Saveiro ALTO** | **30i Saveiro ULTRA 3** | 30h uno ALTO | **30i uno ALTO** |
+|---|---|---|---|---|---|
+| Oficina a pé | 90 / 78 | 87 / 77 | 84 / 70 | 90 / 77 | 90 / 80 |
+| Carro no elevador | 73 / 59 | 73 / 58 | 76 / 69 | 75 / 70 | 72 / 64 |
+| Rua a pé | 92 / 71 | 90 / 69 | 92 / 73 | 93 / 62 | 97 / 76 |
+| Galpão a pé | 79 / 61 | 79 / 64 | 75 / 63 | 73 / 58 | 79 / 61 |
+| Passeio de carro | não medido de novo | 75, pior quadro 142 ms | 69, pior quadro 127 ms | não medido | não medido |
+
+- As duas versões foram medidas no mesmo dia, com o editor do Godot aberto no PC. A 30h saiu mais baixa que na tabela dela; o editor aberto pode ser o motivo, mas isso não foi testado.
+- **O elevador deu 58 na pior direção.** Repetido 3 vezes, alternando as versões: 30i 62, 68 e 75; 30h 64, 69 e 74. É empate, mas esse lugar anda perto do limite.
+- Diferença de uns 5 fps não prova nada.
+
+### Conferido
+- Corsa fotografado na 30h e na 30i, 4 vistas na oficina e 4 na rua: oficina igual, rua com diferença de no máximo 0,6 de 255 (trânsito). Os outros carros não foram fotografados um por um.
+- Porta aberta, peça tirada, amassado no máximo, piseira e cabine de pintura: olhado em foto.
+- Roteiros `revisao` (saveirog5, uno, corsa), `12`, `13`, `21` e `porta` sem erro. O jogo salvo não foi usado: os testes rodaram numa cópia.
+
+### O que falta
+- As travadas do passeio perto de (604 a 633, 469) continuam.
+- A tampa da caçamba da Saveiro tem vão só em parte: o resto encosta na lanterna. Sem a porta, o retrovisor e o vidro dela ficam no ar: no modelo eles não fazem parte da porta. Não foi conferido se na 30h já era assim.
+- Não testado: modo história, celular, tarde (só a noite molhada).
+- Pra pôr outro carro: id em `DE_PERTO`, rodar `ferramentas/vaos.gd` com ele e olhar as fotos.
+
 ## 2026-12-30: versão 2026-12-30h, oficina mais leve (medido no PC, GTX 1070)
 
 **O que mudou:** as lâmpadas da oficina refaziam a sombra de tudo a cada quadro, porque o boneco respira e o carro parado tremia um tiquinho.

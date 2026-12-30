@@ -27,6 +27,7 @@ const TUBO_Y := [1.25, 2.85]   # de onde até onde vai a lâmpada
 
 static var sondas: Array[ReflectionProbe] = []
 static var _vez := 0
+static var pra_dentro := Transform3D(Basis(), Vector3(100000, 0, 0))   # (30i) mundo -> Drops: a lataria usa pra refletir as lâmpadas (shaders/lampadas.gdshaderinc)
 
 
 static func montar(drops: Node3D) -> void:
@@ -35,6 +36,7 @@ static func montar(drops: Node3D) -> void:
 	_tubos(drops, Dados.grafico_alto())
 	if not Dados.grafico_alto():
 		return
+	pra_dentro = drops.global_transform.affine_inverse()
 	_lampadas_mais_fortes(drops)
 	_cabine(drops)
 	if not OS.has_environment("DROPS_SEM_SONDA"):
