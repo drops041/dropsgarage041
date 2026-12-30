@@ -92,6 +92,12 @@ Pingo D'Água (pingo)      AleArts3D / CC BY 4.0 / sketchfab.com/3d-models/82384
 Turbina Drops (turbina)   st.angelo / CC BY 4.0 / sketchfab.com/3d-models/05b60b26be0345dcb4bb7ceac4bf9b57
 Campo Longo (campo)       dermaks / CC BY 4.0 / sketchfab.com/3d-models/6b3cc8dc828b4e319d625ef3318a26ff
 Mestre S1 (mestre)        alexanderlyreo / CC BY 4.0 / sketchfab.com/3d-models/7205c04f3cb24a7dbdaf6a304fb31f21
+SUSPENSÃO E FREIO (30/12/2026, modelos/carros/suspensao; montadas por ferramentas/suspensao_ar.py, sem marca)
+Bolsa de ar (ar.glb)          Raceland Air Ride System, Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models (coleção air springs)   OK (crédito)
+Mola comum (mola.glb)         MacPherson Suspension, VR DESIGNER (vr.designer_09) / CC BY 4.0 / sketchfab.com/3d-models/bd202ee134454402bf398ca906c8e2f5   OK (crédito)
+Bandeja (braco.glb)           Whishbone, VR DESIGNER (vr.designer_09) / CC BY 4.0 / sketchfab.com/3d-models/612c22b426b54aca8f5552d61bb64aac   OK (crédito)
+Disco e pinça (freio.glb)     Brake Disk and Caliper, Vladi (vladivpg) / CC BY 4.0 / sketchfab.com/3d-models/5feda9dbf20a49cf9fd29d550e55e4b9   OK (crédito)
+
 RODAS DA 2ª LEVA (29/12/2026) — Sketchfab, OK (crédito). Mudanças: formato do jogo, simplificadas, nome e logotipo de marca trocados pela gota da Drops.
 Bávaro 5 (bav5)           Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/f7de3582fdd44d039ca926f03f859dd1
 Bávaro Aço 12 (bav12)     Alborz Darian / Sketchfab Standard / sketchfab.com/3d-models/ca0fb892d1764e279b82f721fe51206a

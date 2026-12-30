@@ -9,6 +9,7 @@ var corpo := Node3D.new()        # tudo que desce quando rebaixa
 var modelo: Node3D
 var rodas: Array[Node3D] = []    # rodas da garagem
 var com_rodas := true
+var suspensao: SuspensaoCarro = null   # (30/12) disco, bolsa de ar e bandeja atrás de cada roda (só no carro do jogador)
 var enfeite := false             # (29/12) carro que só enfeita (loja, rua, encontro): o motor só é montado se abrir o capô
 var mat_pintura := ShaderMaterial.new()
 var neon_luz: OmniLight3D
@@ -95,6 +96,8 @@ func montar(dados: Dictionary, cfg: Dictionary, rodas_paradas := true) -> void:
 	luz_do_farol(0.0)
 	if not enfeite:
 		luzes = LuzesCarro.montar(self)
+		if com_rodas:                             # na rua as rodas são do jogo (main.gd): ele monta depois de pôr as rodas
+			suspensao = SuspensaoCarro.montar(self, rodas)
 
 
 ## (24/12) SOMBRA SIMPLES: a sombra do carro sai de uma malha só por parte (ferramentas/sombra_carros.py), em vez de cada
@@ -1143,6 +1146,8 @@ func atualizar(cfg: Dictionary) -> void:
 		m.albedo_color = Color(n)
 		m.albedo_texture = _brilho()
 		neon_chao.material_override = m
+	if suspensao:
+		suspensao.atualizar()
 	_som()
 	_aplicar_interior()
 	if Acessorios.LIGADO:

@@ -8,6 +8,14 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+SUSPENSÃO A AR COM BOLSA, FREIO E RODA QUE SAI (30/12, versão 2026-12-30a)
+- scripts/suspensao_carro.gd: atrás de cada roda do carro do jogador tem disco, pinça, amortecedor e bandeja. Com a suspensão a ar
+  instalada o amortecedor leva a bolsa, que enche e murcha com a altura (app DROPS AIR); sem ela, é a mola comum.
+- Carro no elevador, de mão vazia do lado da roda: E tira a roda (fica no chão) e E põe de volta. Trocando de roda, a velha sai e a
+  nova entra girando. A cor da pinça escolhe em RODAS (garagem e oficina).
+- Peças: ferramentas/suspensao_ar.py. Roda nova: rodar ferramentas/fundo_rodas.py (pro freio não encostar no raio). Carro novo:
+  ferramentas/medir_caixa_roda.gd. Fotos: testes/teste_suspensao.tscn; roteiro: DROPS_TESTE=roda.
+
 66 RODAS NOVAS (30/12, versão 2026-12-30a)
 - ferramentas/rodas_3012.py converte (tabela RODAS: arquivo, partes, tampa); ferramentas/roda_do_carro.py separa a roda original de um
   carro baixado. A parede da oficina tem 5 linhas. Dados.rodas() só lista a roda que tem o .glb na pasta.

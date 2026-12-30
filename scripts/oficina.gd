@@ -25,7 +25,7 @@ const AREAS := {"funilaria": [Vector3(1.45, 0.0, 7.5), Vector2(3.0, 5.6), "FUNIL
 	"polimento": [Vector3(2.8, 0.0, 20.3), Vector2(3.1, 5.6), "POLIMENTO"]}                   # embaixo da bolinha e do triângulo
 const AREA_DE := {"lixa": "funilaria", "martelo": "funilaria", "politriz": "polimento", "pistola": "cabine", "wap": "cabine"}
 const SUBIDA := 0.85                             # quanto o carro sobe
-const T_INSTALAR := 1.5
+const T_INSTALAR := 2.4           # (30/12) era 1,5: agora a velha sai, aparece a suspensão, e a nova entra
 
 var m: Node                                      # main.gd
 var xf := Transform3D.IDENTITY
@@ -44,6 +44,10 @@ var _mao: Node3D
 var instaladas := ["", "", "", ""]
 var _instalando := -1
 var _t_inst := 0.0
+var fora := [false, false, false, false]         # (30/12) roda tirada: fica deitada no chão do lado, e dá pra ver a bolsa e o freio
+var _no_chao: Array = [null, null, null, null]
+var _prev: Node3D                                # a roda nova entrando no lugar
+var _mexendo_roda := false
 var _acao := ""                                  # o que o botão faz agora
 var _alvo_rack := -1
 var _alvo_roda := -1
@@ -722,6 +726,7 @@ func _altura_sapata_carro() -> float:
 
 ## (23/12) trocou de carro com o outro lá em cima: o elevador volta vazio pro chão
 func baixar_ja() -> void:
+	rodas_no_lugar()
 	if not carro_alto and subindo == 0:
 		return
 	subindo = 0
@@ -738,6 +743,10 @@ func _alternar_elevador() -> void:
 	if subindo != 0:
 		return
 	if carro_alto:
+		if _mexendo_roda:
+			return
+		if rodas_no_lugar() > 0:
+			m.toast("RODAS DE VOLTA NO LUGAR", 1.6)
 		subindo = -1
 	else:
 		if not carro_no_elevador():
@@ -802,6 +811,18 @@ func _escolher_acao() -> void:
 		var no_botao := Vector2(l.x - BOTOEIRA.x, l.z - BOTOEIRA.z).length() < 0.9
 		if l.x > PAREDE_X - 1.4 and l.z > RACK_Z0 - 0.8 and l.z < RACK_Z1 + 0.8 and not no_botao:
 			_acao = "DEVOLVER RODA"
+			return
+	# 1a) (30/12) de mão vazia, do lado de uma roda com o carro no alto: tirar pra ver a suspensão, ou pôr de volta
+	if segurando == "" and carro_alto and subindo == 0 and not _mexendo_roda and not (desm and desm.carregando != "") and absf(local(_centro_carro()).y - l.y) < 2.5:
+		var perto := 1.0
+		for i in 4:
+			var q: Vector3 = m.rodas_vis[i].global_position
+			var dq := Vector2(p.x - q.x, p.z - q.z).length()
+			if dq < perto:
+				perto = dq
+				_alvo_roda = i
+		if _alvo_roda >= 0:
+			_acao = "COLOCAR RODA" if fora[_alvo_roda] else "TIRAR RODA"
 			return
 	# 1b) (fase 2) perto de uma porta / capô / porta-malas do carro no elevador, ou do cavalete: tirar, guardar, pegar, colocar
 	var mesmo_andar: bool = m.carro == null or absf(local(_centro_carro()).y - l.y) < 2.5       # (24/12) o carro pode estar no segundo andar, bem em cima
@@ -911,6 +932,10 @@ func interagir() -> void:
 		return
 	if _acao == "COLOCAR BANCO":
 		banco.colocar()
+	elif _acao == "TIRAR RODA":
+		tirar_roda(_alvo_roda)
+	elif _acao == "COLOCAR RODA":
+		por_roda(_alvo_roda)
 	elif cima and cima.e_minha(_acao):
 		cima.fazer(_acao)
 	elif posto and posto.e_minha(_acao):
@@ -974,9 +999,11 @@ func _instalar(dt: float) -> void:
 		_instalando = -1
 		_som_chave.stop()
 		barra.visible = false
+		_desfazer_troca(i)
 		m.toast("SAIU DE PERTO: NÃO INSTALOU")
 		return
 	_t_inst += dt
+	_mostrar_troca(i, _t_inst / T_INSTALAR)
 	barra.visible = true
 	barra.value = _t_inst / T_INSTALAR * 100.0
 	var tela := m.get_viewport().get_visible_rect().size
@@ -987,9 +1014,14 @@ func _instalar(dt: float) -> void:
 		if not Dados.pagar(custo_r):
 			_instalando = -1
 			barra.visible = false
+			_desfazer_troca(i)
 			m.toast("SEM DINHEIRO: a roda custa " + Dados.reais(custo_r), 2.0)
 			return
+		_desfazer_troca(i)
 		_trocar_roda(i, segurando)
+		_tirar_do_chao(i)
+		if _na_mao:
+			_na_mao.visible = true
 		instaladas[i] = segurando
 		_instalando = -1
 		barra.visible = false
@@ -1024,6 +1056,112 @@ func _instalar(dt: float) -> void:
 			m.toast("JOGO %s INSTALADO! PODE DESCER O ELEVADOR" % nome.to_upper(), 3.0)
 		else:
 			m.toast("RODA %d DE 4 INSTALADA (JÁ FICA SALVA)" % feitas, 1.6)
+
+
+## (30/12) TROCA QUE DÁ PRA VER: a roda velha escorrega pra fora, sobra o cubo com a bolsa e o freio, e a nova entra girando
+func _lado(i: int) -> float:
+	return -1.0 if i % 2 == 0 else 1.0
+
+
+func _mostrar_troca(i: int, k: float) -> void:
+	var velha: Node3D = m.rodas_vis[i]
+	var d := velha.get_child(0) as Node3D
+	if not fora[i]:
+		var sai := clampf(k / 0.32, 0.0, 1.0)
+		d.position.x = _lado(i) * 0.42 * sai * sai
+		velha.visible = k < 0.34
+	if k > 0.46:
+		if _prev == null:
+			var c_antes: Dictionary = m.visual.c
+			var c2: Dictionary = c_antes.duplicate()
+			c2["roda"] = segurando
+			m.visual.c = c2
+			_prev = m.visual.nova_roda(_lado(i), -1, i < 2)
+			m.visual.c = c_antes
+			m.corpo_vis.add_child(_prev)
+			if _na_mao:
+				_na_mao.visible = false
+		_prev.transform = velha.transform
+		var entra := 1.0 - clampf((k - 0.46) / 0.34, 0.0, 1.0)
+		var dp := _prev.get_child(0) as Node3D
+		dp.position.x = _lado(i) * 0.42 * entra * entra
+		(dp.get_child(0) as Node3D).rotation.x = entra * 2.2
+
+
+func _desfazer_troca(i: int) -> void:
+	if is_instance_valid(_prev):
+		_prev.queue_free()
+	_prev = null
+	if _na_mao:
+		_na_mao.visible = true
+	var velha: Node3D = m.rodas_vis[i]
+	(velha.get_child(0) as Node3D).position.x = 0.0
+	velha.visible = not fora[i]
+
+
+## tira a roda e deita ela no chão, do lado do carro
+func tirar_roda(i: int) -> void:
+	if i < 0 or fora[i] or _mexendo_roda:
+		return
+	_mexendo_roda = true
+	var r: Node3D = m.rodas_vis[i]
+	_som_chave.global_position = r.global_position
+	_som_chave.play()
+	var tw := create_tween()
+	tw.tween_interval(0.7)
+	tw.tween_property(r.get_child(0), "position:x", _lado(i) * 0.45, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		_mexendo_roda = false
+		if not is_instance_valid(r) or m.rodas_vis[i] != r:
+			return
+		(r.get_child(0) as Node3D).position.x = 0.0
+		r.visible = false
+		fora[i] = true
+		var n: Node3D = m.visual.nova_roda(_lado(i), i)
+		var q := local(r.global_position + m.carro.global_basis.x.normalized() * _lado(i) * 0.62)
+		raiz.add_child(n)
+		n.position = Vector3(q.x, m.visual.largura(i < 2) * 0.5 + 0.03, q.z)
+		n.rotation.z = PI / 2.0 * _lado(i)              # deitada, de face pra cima
+		(n.get_child(0) as Node3D).rotation = Vector3.ZERO
+		(n.get_child(0) as Node3D).position = Vector3.ZERO
+		_no_chao[i] = n
+		_dica("suspensao", "Olha a SUSPENSÃO: com a bolsa de ar instalada dá pra abrir o app DROPS AIR daqui mesmo e ver ela encher e murchar."))
+
+
+func por_roda(i: int) -> void:
+	if i < 0 or not fora[i] or _mexendo_roda:
+		return
+	_mexendo_roda = true
+	var r: Node3D = m.rodas_vis[i]
+	_tirar_do_chao(i)
+	r.visible = true
+	var d := r.get_child(0) as Node3D
+	d.position.x = _lado(i) * 0.45
+	_som_chave.global_position = r.global_position
+	_som_chave.play()
+	var tw := create_tween()
+	tw.tween_property(d, "position:x", 0.0, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.5)
+	tw.tween_callback(func(): _mexendo_roda = false)
+
+
+func _tirar_do_chao(i: int) -> void:
+	fora[i] = false
+	if is_instance_valid(_no_chao[i]):
+		_no_chao[i].queue_free()
+	_no_chao[i] = null
+
+
+## vai descer o carro (ou trocou de carro): nenhuma roda fica pra trás
+func rodas_no_lugar() -> int:
+	var n := 0
+	for i in 4:
+		if fora[i]:
+			n += 1
+			if i < m.rodas_vis.size() and is_instance_valid(m.rodas_vis[i]):
+				m.rodas_vis[i].visible = true
+		_tirar_do_chao(i)
+	return n
 
 
 ## troca o aro de uma roda só (as outras ficam como estão até terminar o jogo)
@@ -1389,6 +1527,8 @@ func _encher_rodas(c: Dictionary) -> void:
 		bb.add_theme_color_override("font_color", Color.BLACK if mb else Color.WHITE)
 		bb.pressed.connect(_mudar.bind("borda", o[0]))
 		gb.add_child(bb)
+	_titulo("Pinça de freio")
+	_cores(Dados.CORES_PINCA, "cor_pinca", SuspensaoCarro.cor_pinca(m.dados, c))
 	var dica := Label.new()
 	dica.text = "Trocar o jogo de rodas: suba o carro no elevador, pegue as rodas na parede preta e instale uma por uma."
 	dica.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

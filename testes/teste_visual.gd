@@ -105,6 +105,39 @@ func _ready() -> void:
 		await get_tree().create_timer(2.0).timeout
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO") % nome)
 		print("vram MB ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, " texturas ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, " malhas ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576)
+	if OS.has_environment("DROPS_SUSP"):     # (30/12) "0,8,20": carro no alto, uma roda no chão e a bolsa em cada altura
+		visual.position.y += 1.25
+		of.altura = 1.35
+		of._posicionar_elevador()
+		var i := int(OS.get_environment("DROPS_SUSP_RODA")) if OS.has_environment("DROPS_SUSP_RODA") else 1
+		var lado := -1.0 if i % 2 == 0 else 1.0
+		var fora := visual.global_basis.x.normalized() * lado
+		visual.c["ar"] = not OS.has_environment("DROPS_MOLA")
+		for reb in OS.get_environment("DROPS_SUSP").split(","):
+			var c2: Dictionary = visual.c.duplicate()
+			c2["rebaixo"] = float(reb)
+			c2["rebaixo_tras"] = float(reb)
+			visual.atualizar(c2)
+			for r in visual.rodas:
+				r.position.y -= 0.07
+			var r: Node3D = visual.rodas[i]
+			r.visible = false
+			var n := visual.nova_roda(lado, i)
+			add_child(n)
+			n.global_position = Vector3(r.global_position.x, mapa.drops_ponto(Vector3.ZERO).y + visual.largura() * 0.5 + 0.03, r.global_position.z) + fora * 0.62
+			n.global_basis = visual.global_basis.orthonormalized() * Basis(Vector3.BACK, PI / 2.0 * lado)
+			cam.fov = 42.0
+			cam.global_position = r.global_position + fora * 1.75 + visual.global_basis.z * 0.6 * (1.0 if i < 2 else -1.0) + Vector3.UP * 0.12
+			cam.look_at(r.global_position + Vector3.DOWN * 0.02)
+			await get_tree().create_timer(2.0).timeout
+			get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO") % ("susp_" + reb))
+			if reb == OS.get_environment("DROPS_SUSP").split(",")[0]:
+				cam.global_position = r.global_position + fora * 2.6 + visual.global_basis.z * 1.3 * (1.0 if i < 2 else -1.0) + Vector3.UP * 0.35
+				cam.look_at(r.global_position + Vector3.DOWN * 0.45 + fora * 0.3)
+				cam.fov = 60.0
+				await get_tree().create_timer(2.0).timeout
+				get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO") % "susp_longe")
+			n.queue_free()
 	get_tree().quit()
 
 

@@ -1107,6 +1107,8 @@ func _ruido(dur: float, decai: float, corte: float, laco := false) -> AudioStrea
 
 # ---------------------------------------------------------------- carro
 func _criar_carro(pos: Vector3, giro: float) -> void:
+	if oficina:
+		oficina.rodas_no_lugar()   # (30/12) roda tirada fica no chão da oficina: carro novo vem com as dele
 	if carro:
 		for sp in [som_raspa, som_motor, som_pneu, som_partida, ronco]:
 			if sp and sp.get_parent() == carro:
@@ -1173,6 +1175,7 @@ func _criar_carro(pos: Vector3, giro: float) -> void:
 		rv.position = w.position
 		rodas_vis.append(rv)
 		# (sem fumaça nas rodas: tirada a pedido)
+	visual.suspensao = SuspensaoCarro.montar(visual, rodas_vis)
 	som_raspa.reparent(carro, false)
 	som_raspa.position = Vector3.ZERO
 	for sp in [som_motor, som_pneu, som_partida, ronco]:
@@ -5085,7 +5088,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

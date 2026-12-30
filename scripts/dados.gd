@@ -26,6 +26,8 @@ const RODA_CROMO := "#dfe2e6"         # (19/12) cores especiais: a roda fica cro
 const RODA_CROMO_PRETO := "#3b3d42"
 const CORES_RODA := [["Cromado", RODA_CROMO], ["Cromo Preto", RODA_CROMO_PRETO], ["Prata", "#c9ccd1"], ["Grafite", "#4a4d52"], ["Preto fosco", "#16171a"], ["Branco fosco", "#f2f2ef"],
 	["Dourado", "#c9a14a"], ["Bronze", "#7a5a36"], ["Roxo", "#7650cf"], ["Vermelho", "#b5121b"], ["Azul", "#2f64d8"]]
+const CORES_PINCA := [["Ferro", "#6a6d71"], ["Amarela", "#f2b705"], ["Vermelha", "#c4161c"], ["Preta", "#1b1c1e"], ["Azul", "#1f5fd0"],
+	["Laranja", "#e8641b"], ["Verde Limão", "#76cc2a"], ["Rosa", "#e45a9c"], ["Roxa", "#7650cf"], ["Branca", "#eeeeea"]]
 const NEONS := {"off": "", "roxo": "#9b4dff", "azul": "#2b8cff", "ciano": "#2be7ff", "verde": "#3dff7a", "rosa": "#ff3bd4", "vermelho": "#ff2a3a", "amarelo": "#ffd400"}
 const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["vgt", "Visão GT"], ["revu", "Revolto"], ["lambo", "Touro SDC"],
 	["magn", "Magnésio"], ["audi", "Argolas"], ["vwrim", "Original de Fábrica"], ["gt3", "Forged GT3"], ["fline", "Forged Line"], ["sfn", "Tramada RS"],

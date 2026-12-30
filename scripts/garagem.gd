@@ -327,6 +327,7 @@ func _esperar_carro() -> bool:
 ## Na história dá pra mexer em tudo igual ao modo livre; o que mudou desde a última conta vira ORÇAMENTO.
 ## Paga na hora (PAGAR) ou volta como estava (DESFAZER). Trocar de carro / sair com conta aberta pergunta.
 const PRECO_COR_RODA := 600
+const PRECO_COR_PINCA := 400
 const PRECO_PNEUS := 1200
 const PRECO_CAMBER := 300
 const PRECO_RECUO := 400
@@ -372,6 +373,8 @@ func _orcamento() -> Array:
 		out.append(["Rodas aro %d" % int(agora.get("aro", 0)), Dados.custo_roda(int(agora.get("aro", 0)))])
 	elif mudou.call(["cor_roda", "borda"]):
 		out.append(["Pintura das rodas", PRECO_COR_RODA])
+	if mudou.call(["cor_pinca"]):
+		out.append(["Pintura das pinças", PRECO_COR_PINCA])
 	if mudou.call(["tala", "tala_tras", "flanco"]):
 		out.append(["Pneus", PRECO_PNEUS])
 	if bool(agora.get("ar", false)) and not bool(antes.get("ar", false)):
@@ -1244,6 +1247,8 @@ func _montar_aba() -> void:
 			_cores(Dados.CORES_RODA, "cor_roda", str(c.get("cor_roda", "")))
 			_titulo("Borda")
 			_opcoes([["polida", "Polida"], ["cor", "Da cor da roda"]], "borda", str(c.get("borda", "polida")), 2)
+			_titulo("Pinça de freio")
+			_cores(Dados.CORES_PINCA, "cor_pinca", SuspensaoCarro.cor_pinca(Dados.carro(), c))
 		"neon":
 			_titulo("Neon embaixo do carro")
 			var lista := []
