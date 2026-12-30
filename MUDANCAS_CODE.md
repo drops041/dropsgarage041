@@ -1,5 +1,11 @@
 # Mudanças feitas pelo Claude Code (PC)
 
+## 2026-12-30, 17h30: conferência da medição da nuvem (Claude do aplicativo)
+- Nada do jogo mudou, continua 30g. Anotação da nuvem conferida e juntada no `fase-1`. O `CLAUDE.md` ganhou a parte "PC ou nuvem".
+- Lateral de trás da Saveiro G5 mais branca que a porta na foto do elevador: **não é defeito.** Foto de lado, com luz igual no carro todo, deu porta 170 a 177 e lateral 168 a 175
+  (de 255). Era a luz da cena.
+- Falta o FPS no PC. Falta também achar a causa das sete travadinhas (30 a 71 ms) nos pontos fixos da rua, listados abaixo.
+
 ## 2026-12-30: medição da 30g na nuvem (versão do jogo 2026-12-30g) — FALTA O FPS NO PC
 
 **Nenhum arquivo do jogo foi mudado.** `VERSAO_JOGO` continua 2026-12-30g. Só este arquivo foi editado.

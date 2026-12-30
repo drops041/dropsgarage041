@@ -2,7 +2,7 @@
 
 Jogo 3D de carro rebaixado e oficina de funilaria/pintura, em **Godot 4.8** (GDScript, Forward+), só pra PC por enquanto.
 O dono do projeto tem uma oficina de verdade, a Drops Garage, em Curitiba (CIC). A cidade do jogo é o bairro dele.
-Versão deste arquivo: 2026-12-30g. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
+Versão deste arquivo: 2026-12-30g, revisão 2. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
 
 ## Como falar com o dono
 - Português do Brasil, simples e direto. Ele não é programador: diga o que mudou na tela, não no código. Se ele precisar fazer algo, passo a passo.
@@ -29,7 +29,7 @@ Versão deste arquivo: 2026-12-30g. A versão do jogo está em `VERSAO_JOGO`, no
 4. Peça pra ele fechar e abrir o jogo de novo.
 
 ## Esta pasta e o GitHub
-- Esta pasta veio do ZIP do GitHub (`drops041/dropsgarage041`, ramo `fase-1`) e **não é um repositório git**. Não rode `git init` nem envie nada sem ele pedir.
+- No PC, esta pasta veio do ZIP do GitHub (`drops041/dropsgarage041`, ramo `fase-1`) e **não é um repositório git**. Não rode `git init` nem envie nada sem ele pedir.
 - O dono também trabalha com o Claude no aplicativo (celular). É esse Claude que envia pro GitHub e escreve nesta pasta.
   Só um dos dois mexe por vez. O `MUDANCAS_CODE.md` serve pra um saber o que o outro fez.
 - **O repositório é PÚBLICO.** Nunca escreva senha, chave ou dado pessoal em arquivo do projeto. A chave de assinatura do Android fica fora daqui.
@@ -37,6 +37,13 @@ Versão deste arquivo: 2026-12-30g. A versão do jogo está em `VERSAO_JOGO`, no
   e `fiosolto`, mais `longe_pc.res`, em `modelos/rodas/` (com o ícone em `modelos/rodas/icones/`) e `modelos/carros/suspensao/ar.glb`. **Não apague.**
 - Não apague a pasta `.godot` à toa: importar tudo de novo demora.
 - `project.godot`: mude só a linha necessária, nunca troque o arquivo inteiro.
+
+## Primeiro de tudo: você está no PC ou na nuvem?
+Confira antes de começar (Windows com a GTX 1070 = PC; Linux sem placa de vídeo = nuvem) e **diga ao dono na primeira frase da resposta**.
+- **No PC:** pode tudo que está aqui: medir FPS, tirar foto de verdade, usar o jogo salvo dele (com cópia).
+- **Na nuvem:** não existe FPS, nem o jogo salvo, nem as rodas que só ficam no PC. Se a tarefa for medir FPS ou olhar o jogo no PC, avise logo e pare:
+  ele precisa abrir a conversa do Code no aplicativo do computador. Serve pra mexer em código, contar peças e rodar os roteiros sem tela.
+  O trabalho sai num ramo separado (`claude/...`): diga o nome do ramo no final, que o Claude do aplicativo confere e junta no `fase-1`.
 
 ## Rodar o jogo (PowerShell, dentro desta pasta)
 ```powershell
@@ -98,7 +105,8 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 - Modelo do CGTrader só depois que o repositório for privado.
 
 ## O que falta (na ordem)
-1. Medir de novo a noite na versão 30g (mesmos testes do `MUDANCAS_CODE.md`) e comparar com a 30e. O limite é o processador (i7-4770), não a placa: menos pedidos de desenho e menos conta por quadro.
+1. Medir o FPS da noite na 30g **no PC**. O que vale é o ajuste que ele usa (a 30g começa no ALTO): tem que ficar em 60 ou mais na oficina, na rua a pé, no galpão e dirigindo.
+   Medir também no ULTRA 3 só pra comparar com a 30e. O limite é o processador (i7-4770), não a placa: menos pedidos de desenho e menos conta por quadro.
 2. Carros novos do Sketchfab que ele escolheu: Peugeot 206, 207 e 308 (com para-choque, farol e saia trocáveis), Punto, Uno Turbo, C10, Equinox, Cruze, Virtus, Monza, S5.
 3. Saveiro G4 Surf (corpo da G3 com frente do G4) e Caravan (ver foto antes). Santana e Omega se achar modelo bom.
 4. Peças de modificação: motores, volantes e bancos.
