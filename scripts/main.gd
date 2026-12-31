@@ -67,6 +67,7 @@ var toast_l: Label
 var toast_t := 0.0
 var raspa_msg_t := -99.0
 var faisca: Node3D                   # (30/12) scripts/faiscas.gd: ferro no chão (faísca, clarão e rangido)
+var direcao: RefCounted = load("res://scripts/direcao.gd").new()      # (31/12) volante, aderência e estabilidade
 var queima: Node3D                   # (31/12) scripts/burnout.gd: freio de mão + acelerador parado = burnout
 var fumaca: Array[CPUParticles3D] = []
 var som_ar: AudioStreamPlayer
@@ -1013,6 +1014,7 @@ func _efeitos() -> void:
 	faisca.name = "Faiscas"
 	add_child(faisca)
 	faisca.iniciar(self)
+	direcao.iniciar(self)
 	queima = load("res://scripts/burnout.gd").new()
 	queima.name = "Burnout"
 	add_child(queima)
@@ -1365,15 +1367,13 @@ func _physics_process(dt: float) -> void:
 	var curva := Input.get_action_strength("esquerda") - Input.get_action_strength("direita")
 	if _vira_teste != 0.0:
 		curva = _vira_teste
-	for w in rodas:
-		if not w.use_as_steering:
-			w.brake = 40.0 if mao else 0.0
-			w.wheel_friction_slip = 0.9 if mao else (1.5 if absf(curva) > 0.5 and acel > 0.0 and vel > 8.0 else 2.1)
+	direcao.passo(dt, vel, acel, mao, curva)                          # (31/12) volante, aderência e ajuda: scripts/direcao.gd
+	carro.engine_force *= direcao.divide()
+	if ronco and vel > 1.0:
+		carro.engine_force *= 1.07 * ronco.embreagem()                  # trocando de marcha o carro para de empurrar um instante
 	carro.engine_force *= queima.passo(dt, vel, acel, mao, curva)      # (31/12) parado, de freio de mão e pé embaixo: burnout
 	if mao and absf(vel) > 6.0:
 		carro.apply_torque(Vector3.UP * curva * 2600.0)
-	var max_curva := lerpf(0.55, 0.16, clampf(absf(vel) / 32.0, 0.0, 1.0))
-	carro.steering = move_toward(carro.steering, curva * max_curva, dt * 2.6)
 	# caiu fora do mapa (bloco ainda carregando): volta pro chão
 	if carro.global_position.y < mapa.altura(carro.global_position.x, carro.global_position.z) - 4.0:
 		mapa.carregar_perto(carro.global_position)
@@ -5175,7 +5175,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora", "sombras", "faisca", "dentro", "turbina", "burnout"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora", "sombras", "faisca", "dentro", "turbina", "burnout", "estrada"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

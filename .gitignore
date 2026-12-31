@@ -6,3 +6,8 @@ __pycache__/
 # builds exportados
 build/
 exportado/
+# gravacoes de motor (Sonniss): a licenca nao deixa publicar o som solto
+audio/motor/real/quatro.res
+audio/motor/real/v8.res
+audio/motor/real/seis.res
+audio/motor/real/diesel.res

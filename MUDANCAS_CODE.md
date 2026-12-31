@@ -1,5 +1,18 @@
 # Mudanças feitas pelo Claude Code (PC)
 
+## 2026-12-31: versão 2026-12-31d, carro firme em alta e motor de verdade (Claude do aplicativo, nuvem)
+
+**O que mudou na tela e no som:** o carro não roda mais em ultrapassagem e curva em alta velocidade, e o volante fica mais pesado. Som do motor novo, gravado de carro de verdade,
+com câmbio de 5 marchas. Flutter só na troca de marcha, uma vez. Sem estouros soltos.
+**Arquivos novos:** `scripts/direcao.gd`, `audio/motor/real/*.res` (quatro, v8, seis e diesel só no PC; eletrico no GitHub), `ferramentas/som/motor_real/`,
+`testes/passos_estrada.gd`, `testes/teste_ronco.*`.
+**Mexidos:** `ronco_motor.gd` (quase todo), `main.gd` (chama `direcao.passo` e `ronco.embreagem`), `burnout.gd` (não mexe mais no pneu da frente), `dados.gd` (só a versão).
+**Conferido na nuvem:** roteiro `estrada`: antes 24 de 32 manobras rodavam na G5, agora 0 (e 0 de 160 em 10 carros; 0 de 120 com freada e tirada de pé no meio da curva).
+Arrancada, burnout, drift, dinamômetro, porta, 13, 19 e 21 sem erro.
+**O dono ouviu** a gravação do som ("melhorou bastante, já tamo no caminho") e pediu o flutter um pouco mais baixo: baixado 3 dB.
+**Não conferido:** o som e o jeito de dirigir no PC do dono, e o FPS.
+**Falta:** conjunto próprio pro Joaninha (motor boxer) e pra carros turbo de fábrica, se achar gravação boa.
+
 ## 2026-12-31: versão 2026-12-31c, drift com fumaça e marca (Claude do aplicativo, nuvem)
 
 **O que mudou na tela:** andando de freio de mão puxado, a roda de trás trava, solta um rastro de fumaça e risca o asfalto. O dono escolheu ter os dois.

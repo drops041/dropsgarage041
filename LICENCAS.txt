@@ -241,6 +241,14 @@ MARCAS DE USO DA OFICINA
 - imagens/decais/*.png (óleo, pneu, sujeira de canto) — geradas por ferramentas/decais_oficina.py (ruído, sem foto de terceiros).
 - mapa_cic/blocos/drops_gi.res — luz global da oficina assada pelo testes/teste_visual.tscn (DROPS_ASSAR=1).
 
+MOTORES DE VERDADE (31/12) — audio/motor/real/quatro.res, v8.res, seis.res, diesel.res
+Sonniss.com GameAudioGDC Bundle (2016, 2019 e 2020), gravações da Pole Position Production, baixadas em 31/12/2026 do espelho oficial listado em
+sonniss.com/gameaudiogdc (ftpmirror.your.org). Licença: sonniss.com/gdc-bundle-license — livre de royalties, PODE em jogo vendido e pode editar, sem crédito
+obrigatório. NÃO PODE: publicar ou repassar o som solto (nem editado), dizer que gravou, nem usar pra treinar IA. Por isso ficam FORA do GitHub.
+- quatro: Toyota Corolla de rali 1998 (t9, escape, DPA4062), marcha lenta de um Skoda Octavia 1.6 (t1, escape) · v8: Jeep SRT8 2014 (t11, escape, DPA4062)
+- seis: Datsun 240Z 1973 (t8, escape)
+- diesel: Iveco Daily 2.3 2012 (t2, motor) · eletrico.res: feito no computador (ferramentas/som/motor_real/salva.py)
+
 SONS (23/12) — ronco esportivo e abertura. Todos CC0 (domínio público, sem crédito obrigatório), do freesound.org:
 - audio/motor/on_*.wav, off_*.wav (0900 a 4700), partida.wav: "Lotus Elise start rev idle" — victormalloy (sons/113205)
 - audio/motor/on_*.wav, off_*.wav (6000 e 7500): "Import car revs on Chassis Dyno with Turbo" — editboy23 (sons/496171)

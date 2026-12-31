@@ -8,6 +8,22 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+CARRO FIRME EM ALTA E MOTOR DE VERDADE (31/12, versão 2026-12-31d)
+- DIREÇÃO (scripts/direcao.gd): o carro rodava em toda ultrapassagem acima de 100 km/h, porque acelerar virando tirava a aderência da traseira em qualquer
+  velocidade. Agora o volante só vira até onde o pneu aguenta naquela velocidade (CURVA_G = 1,45 g), fica mais pesado em alta, a traseira segura mais que a
+  dianteira e uma ajuda tira o giro que sobra. Devagar (até uns 45 km/h) carro de tração traseira ainda solta a traseira no acelerador.
+  Freio de mão continua igual (drift). A força do motor agora vai na roda que puxa de verdade (MotorDados.TRACAO).
+  Mais solto ou mais grudado: CURVA_G e os números do pneu em direcao.gd. Teste: DROPS_TESTE=estrada, rodar com --fixed-fps 60.
+- SOM (scripts/ronco_motor.gd): gravações profissionais com microfone no escape, uma por tipo de motor: 4 cilindros, V8 (Monarca, Fortão, Perua),
+  6 cilindros (Canecão, B,emi 36, Polar) e diesel (picapes e SUV a diesel). Quem é quem: VOZES. O elétrico tem só um apito baixinho.
+  O giro vem da velocidade e da marcha (REL = relações do câmbio). Na troca o motor alivia por 0,24 s e o carro para de empurrar um instante.
+  Flutter só na troca de marcha, uma vez. Sem estouro solto. Os tempos da arrancada foram conferidos (teste 18): iguais aos de antes, diferença de 0,1 s.
+  A primeira versão (não foi pro jogo) ficou soprada, "parecia áudio de zap": a gravação de 4 cilindros tinha mais vento que motor. Trocada por um carro de rali,
+  e o 6 cilindros por um 6 em linha de escape aberto. O que não bate junto com o motor (vento, chiado) é tirado em vozes.py (limpa).
+  Flutter 3 dB mais baixo a pedido do dono: o volume é o lerpf(-24.0, -17.0) em ronco_motor.gd (perto de zero = mais alto).
+- Os 4 arquivos de audio/motor/real NÃO vão pro GitHub (licença). Sem eles toca o conjunto antigo. Como foram feitos: ferramentas/som/motor_real/
+  (baixa do espelho oficial, mede o giro, corta as faixas, acerta o timbre, empacota). Ouvir: testes/teste_ronco.tscn com --write-movie /tmp/mov/x.png.
+
 DRIFT COM FUMAÇA E MARCA (31/12, versão 2026-12-31c)
 - Andando e puxando o freio de mão (Espaço), as rodas de trás soltam um rastro de fumaça e riscam o asfalto, e a roda de trás trava (para de girar). Carro de
   tração traseira com o pé embaixo gira em vez de travar. Soltou o freio de mão e ainda está de lado: a fumaça vai acabando sozinha. Curva normal não fumaça.

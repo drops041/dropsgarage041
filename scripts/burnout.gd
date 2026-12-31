@@ -21,7 +21,6 @@ var _carro: Node
 var _piv := Vector3.ZERO             # o ponto do carro que fica parado no chão
 var _yaw := 0.0
 var _w := 0.0
-var _atrito_f := 2.1
 var _fum: Array[GPUParticles3D] = []
 var _fum_d: Array[GPUParticles3D] = []      # a do drift: mais fina e espalhada, um rastro em vez de nuvem
 var _jeito: ParticleProcessMaterial
@@ -160,7 +159,6 @@ func passo(dt: float, vel: float, acel: float, mao: bool, curva: float) -> float
 		desliza = 0.0
 		extra = [0.0, 0.0]
 		_ult.clear()
-		_atrito_f = m.rodas[0].wheel_friction_slip
 		tracao = MotorDados.tracao(m.dados)
 		_mat.set_shader_parameter("forte", 1.3 if tracao == "D" else 0.9)      # na frente o carro esconde metade: mais cheia
 	var no_chao: bool = not c.freeze and m.elev_y < 0.02 and m.rolo_vel == 0.0 and c.global_basis.y.y > 0.7 and m.rodas.any(func(w): return w.is_in_contact())
@@ -193,9 +191,7 @@ func passo(dt: float, vel: float, acel: float, mao: bool, curva: float) -> float
 		if queimando:
 			w.wheel_friction_slip = 0.25
 			w.brake = 0.0
-		elif i < 2:
-			w.wheel_friction_slip = _atrito_f
-		elif _larga > 0.0 and tracao == "T":
+		elif _larga > 0.0 and tracao == "T" and i >= 2:
 			w.wheel_friction_slip = 1.25                       # a traseira dá aquela rebolada na saída
 	if queimando or _larga > 0.0:
 		c.sleeping = false                                # parado muito tempo a física "dorme" e não sente o motor
