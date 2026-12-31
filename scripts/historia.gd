@@ -843,6 +843,8 @@ func _atualizar_botao() -> void:
 			_acao = "entregar"
 			botao.text = "ENTREGAR O CARRO PRO DRAFAEL"
 	botao.visible = _acao != ""
+	if botao.visible and not m._com_toque():      # (31/12e) no PC fica em cima, embaixo dos outros: no meio ele cobria a pessoa e o carro
+		botao.position = Vector2(m.x_fileira() - botao.size.x, m.y_fileira(m.linha_livre()))
 
 
 # ---------------------------------------------------------------- PC da oficina
@@ -1112,7 +1114,7 @@ func _aba_carro(d: Dictionary, c: Dictionary) -> void:
 		_pc_conteudo.add_child(b)
 		_texto("Sem a suspensão a ar o carro fica na altura de fábrica.", 14, Color("9aa0aa"))
 	else:
-		var rmax := CarroVisual.rebaixo_max(d)
+		var rmax := CarroVisual.rebaixo_max(d, c)
 		for par in [["rebaixo", "Frente"], ["rebaixo_tras", "Trás"]]:
 			var lh := HBoxContainer.new()
 			lh.add_theme_constant_override("separation", 10)

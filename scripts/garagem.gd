@@ -1238,7 +1238,7 @@ func _montar_aba() -> void:
 	var c := Dados.cfg()
 	match aba:
 		"medidas":
-			var rmax := CarroVisual.rebaixo_max(Dados.carro())
+			var rmax := CarroVisual.rebaixo_max(Dados.carro(), c)
 			if Dados.modo == "historia" and not bool(c.get("ar", false)):
 				# (história) sem suspensão a ar o carro fica na altura de fábrica
 				var bar := _botao("INSTALAR SUSPENSÃO A AR · " + Dados.reais(Dados.CUSTO_SUSPENSAO))

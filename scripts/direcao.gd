@@ -1,9 +1,12 @@
 extends RefCounted
 ## (31/12) DIREÇÃO: quanto o volante vira, quanto o pneu segura e a ajuda pra não rodar. O teclado é tudo ou nada, então quem
-## dosa é aqui: o volante só vira até onde o pneu aguenta naquela velocidade (CURVA_G) e fica mais pesado quanto mais rápido.
+## dosa é aqui: o volante só vira até onde o pneu aguenta naquela velocidade (CURVA_G) e fica um pouco mais pesado quanto mais rápido.
 ## Antes, acelerar virando soltava a traseira em QUALQUER velocidade: toda ultrapassagem acima de 100 km/h rodava o carro.
 ## Freio de mão continua soltando a traseira (drift). Teste: DROPS_TESTE=estrada.
-const CURVA_G := 1.45                # força da curva com o volante todo virado, em g (arcade: carro de rua de verdade faz ~0,9)
+## força da curva com o volante todo virado, em g (arcade: carro de rua de verdade faz ~0,9): na cidade e em alta (acima de 130 km/h).
+## (31/12e) era 1,45 em qualquer velocidade: o dono achou duro demais. Maior = vira mais
+const CURVA_G := 2.0
+const CURVA_G_ALTA := 1.65
 const VOLTA := {"T": 1.0, "4": 0.55, "D": 0.0}         # quanto a traseira solta acelerando na curva, só DEVAGAR
 var m: Node
 var _solto := 0.0                    # depois do freio de mão a ajuda volta aos poucos: dá pra emendar o drift
@@ -41,10 +44,11 @@ func passo(dt: float, vel: float, acel: float, mao: bool, curva: float) -> void:
 	# volante
 	var eixos := float(m.dados["axF"]) - float(m.dados["axR"])
 	var antigo := lerpf(0.55, 0.16, clampf(v / 32.0, 0.0, 1.0))
-	var cabe := atan(eixos * CURVA_G * 9.8 / maxf(v * v, 1.0))
+	var g := lerpf(CURVA_G, CURVA_G_ALTA, smoothstep(15.0, 36.0, v))
+	var cabe := atan(eixos * g * 9.8 / maxf(v * v, 1.0))
 	var teto := lerpf(minf(antigo, cabe * 1.25), minf(antigo, cabe), rapido)
 	teto = lerpf(teto, antigo, maxf(_solto, smoothstep(0.16, 0.4, torto)))      # de lado precisa de volante pra consertar
-	var tempo := lerpf(0.20, 0.40, rapido) if curva != 0.0 else 0.22            # do centro até o fim: mais pesado em alta
+	var tempo := lerpf(0.18, 0.30, rapido) if curva != 0.0 else 0.22            # do centro até o fim: mais pesado em alta
 	c.steering = move_toward(c.steering, curva * teto, dt * maxf(teto, 0.02) / tempo)
 	# pneu
 	var solta: float = VOLTA[MotorDados.tracao(m.dados)] * smoothstep(0.5, 0.8, absf(curva)) * (1.0 if acel > 0.0 and vel > 8.0 else 0.0) * (1.0 - rapido)
@@ -62,7 +66,7 @@ func passo(dt: float, vel: float, acel: float, mao: bool, curva: float) -> void:
 		if iv.y > 0.0:
 			_inercia = 1.0 / iv.y
 		var quer := vel * tan(c.steering) / eixos
-		var limite := CURVA_G * 9.8 / maxf(plano.length(), 5.0)
+		var limite := g * 9.8 / maxf(plano.length(), 5.0)
 		quer = clampf(quer, -limite, limite)
 		var sobra := c.angular_velocity.y - quer
 		c.apply_torque_impulse(Vector3.UP * -sobra * _inercia * (1.0 - exp(-dt * 7.0 * ajuda)))

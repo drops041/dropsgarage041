@@ -2,7 +2,7 @@
 
 Jogo 3D de carro rebaixado e oficina de funilaria/pintura, em **Godot 4.8** (GDScript, Forward+), só pra PC por enquanto.
 O dono do projeto tem uma oficina de verdade, a Drops Garage, em Curitiba (CIC). A cidade do jogo é o bairro dele.
-Versão deste arquivo: 2026-12-31d. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
+Versão deste arquivo: 2026-12-31f. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
 
 ## Como falar com o dono
 - Português do Brasil, simples e direto. Ele não é programador: diga o que mudou na tela, não no código. Se ele precisar fazer algo, passo a passo.
@@ -22,8 +22,10 @@ Versão deste arquivo: 2026-12-31d. A versão do jogo está em `VERSAO_JOGO`, no
 - No modo livre dá pra escolher carro novo ou "piseira" (batido, pra reformar).
 - Meta: 60 fps no PC dele (GTX 1070, tela 1360x768), sem engasgo. Leve sempre ganha de bonito que trava.
 - Com a música, só o cone do sub se mexe. O carro não pula.
+- No PC, botão não fica em cima do carro: os de quem está a pé vão na 2ª fileira de cima, embaixo do FOTO (`_alinhar_pe` no `main.gd`).
+- Caminhonete (`estribo` na ficha) baixa até o estribo encostar no chão.
 - Fumaça na roda só no burnout e no drift de freio de mão. Em curva e arrancada normal não: ele pediu pra tirar.
-- Flutter ("stu-tu-tu") só na TROCA DE MARCHA, uma vez por troca (no dinamômetro, quando tira o pé no fim). Nada de estouro solto na rua.
+- Flutter ("stu-tu-tu") na TROCA DE MARCHA e quando SOLTA O ACELERADOR com a turbina cheia, uma vez só cada (nunca dois seguidos, nunca em toquinho no pedal). Nada de estouro solto na rua.
 - O agente que caça bugs sozinho está guardado: só fazer quando ele pedir.
 
 ## Toda vez que mudar o jogo
@@ -69,7 +71,7 @@ $env:DROPS_TESTE = "hora"; $env:DROPS_PERSONAGEM = "avatar"
 & $godot --headless --path . cenas/main.tscn
 Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 ```
-  Roteiros: `hora roda porta luz revisao macaco dina andar rolo guia passeio chao chapa desce ladeira afunda turbina burnout estrada` (`testes/passos_*.gd`) e
+  Roteiros: `hora roda porta luz revisao macaco dina andar rolo guia passeio chao chapa desce ladeira afunda turbina burnout estrada tela` (`testes/passos_*.gd`) e
   `12 13 19 21 posto banco polir areas nivel` (dentro do código). `revisao` aceita `DROPS_SO=saveirog5,corsa` pra olhar só alguns carros.
   Certo é terminar sem `SCRIPT ERROR`. Se passar de 10 minutos, pare e leia o que saiu.
 - Fotos (sem `--headless`): `DROPS_FOTO` é o caminho com `%s`, por exemplo `C:/temp/%s.png`.
@@ -95,7 +97,7 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 | `scripts/turbo_carro.gd`, `motor_generico.gd`, `motor_dados.gd` | Turbina e motor no cofre; potência e preço de cada preparação |
 | `scripts/painel_carro.gd` | Mostrador, rádio e saída de ar dos carros que vieram com o painel vazio |
 | `scripts/camera_dentro.gd`, `faiscas.gd` | Primeira pessoa dirigindo; faísca e som quando raspa |
-| `scripts/direcao.gd` | Volante, aderência dos pneus e ajuda pra não rodar em alta. `CURVA_G` = quanto o carro aguenta de curva |
+| `scripts/direcao.gd` | Volante, aderência dos pneus e ajuda pra não rodar em alta. `CURVA_G` / `CURVA_G_ALTA` = quanto o carro vira na cidade e em alta |
 | `scripts/ronco_motor.gd` | Som do motor: gravação de verdade por tipo de motor (4 cilindros, V8, 6 cilindros, diesel) + câmbio de 5 marchas |
 | `scripts/burnout.gd` | Burnout (freio de mão + acelerador parado) e drift: fumaça, marca de pneu, zerinho e saída patinando; tração em `MotorDados.TRACAO` |
 | `scripts/historia*.gd`, `clandestina.gd` | Modo história e arrancada |

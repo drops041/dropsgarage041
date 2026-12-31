@@ -1574,7 +1574,7 @@ func _atualizar_barra_pos() -> void:
 	var pb: Control = m.pe_botoes
 	if pb and pb.visible:
 		var r := pb.get_global_rect()
-		if r.size.x > 1.0 and x + w > r.position.x - 12.0 and y + h > r.position.y:
+		if r.size.x > 1.0 and x + w > r.position.x - 12.0 and y + h > r.position.y and y < r.end.y:      # no PC eles ficam em cima: não bate
 			x = t.x - mg - w
 			y = r.position.y - h - 12.0
 	barra_elev.position = Vector2(x, y)

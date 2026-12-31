@@ -62,3 +62,24 @@ func _flutter() -> void:
 				txt.append("%.1fs %d km/h" % [q / 60.0, int(v * 3.6)])
 		print("fa flutter %-10s estágio %d turbo=%s tamanho %.2f: %s" % [par[0], par[1], r.turbo, r.turbina, ", ".join(txt)])
 		r.queue_free()
+	# (31/12f) soltar o pé: [nome, velocidade, lista de (segundos, pé)], quantos flutters tem que dar
+	for c in [["acelera 3 s e solta", 18.0, [[3.0, 1.0], [2.0, 0.0]], 1], ["toquinhos de 0,25 s", 18.0, [[1.0, 0.0], [0.25, 1.0], [0.4, 0.0], [0.25, 1.0], [0.4, 0.0], [0.25, 1.0], [0.4, 0.0], [0.25, 1.0], [1.0, 0.0]], 0],
+			["solta e pisa 3 vezes", 18.0, [[2.0, 1.0], [1.5, 0.0], [2.0, 1.0], [1.5, 0.0], [2.0, 1.0], [2.0, 0.0]], 3], ["solta 0,3 s depois da troca", -1.0, [], 1], ["parado sem andar", 0.0, [[2.0, 1.0], [2.0, 0.0]], 0]]:
+		var r := RoncoMotor.new()
+		m.add_child(r)
+		r.do_carro(Dados.carros[Dados.indice_de("saveirog5")], 3)
+		r.ligar(false)
+		var v: float = c[1]
+		if v < 0.0:                              # acelera até trocar, segura 0,3 s e solta
+			v = 8.0
+			while r.flutters == 0 and v < 40.0:
+				v += 3.4 / 60.0
+				r.atualizar(1.0 / 60.0, v, 45.0, 1.0)
+			for q in 18: r.atualizar(1.0 / 60.0, v, 45.0, 1.0)
+			for q in 90: r.atualizar(1.0 / 60.0, v, 45.0, 0.0)
+		else:
+			for q in 30: r.atualizar(1.0 / 60.0, v, 45.0, 0.0)
+			for p in c[2]:
+				for q in int(p[0] * 60.0): r.atualizar(1.0 / 60.0, v, 45.0, p[1])
+		print("fa soltar %-28s flutters %d (certo %d) %s" % [c[0], r.flutters, c[3], "ok" if r.flutters == c[3] else "RUIM"])
+		r.queue_free()

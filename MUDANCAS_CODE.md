@@ -1,5 +1,21 @@
 # Mudanças feitas pelo Claude Code (PC)
 
+## 2026-12-31: versão 2026-12-31f, flutter quando solta o pé (Claude do aplicativo, nuvem)
+
+**O que mudou no som:** carro com turbina faz o flutter também quando solta o acelerador (antes só na troca de marcha). Pedido do dono.
+**Mexidos:** `ronco_motor.gd` (`_soltou_o_pe`), `testes/passos_faisca.gd`, `dados.gd` (só a versão).
+**Não conferido:** de ouvido, dirigindo no PC.
+
+## 2026-12-31: versão 2026-12-31e, botões em cima, caminhonete no chão e direção mais leve (Claude do aplicativo, nuvem)
+
+**O que mudou na tela:** a pé, os botões (entrar, abrir tampa, pegar...) ficam na 2ª fileira de cima, sem cobrir o carro. As caminhonetes baixam até o estribo
+encostar no chão e engolem a roda. O volante ficou mais leve.
+**Mexidos:** `main.gd` (`_alinhar_pe`, `y_fileira`, `x_fileira`, `_aterrar`), `carro_visual.gd` (`rebaixo_max` com `estribo`, `_reb_lim`, `fundo`), `carros.json` (arcos da
+hilux e da ranger, `estribo` em 6 carros), `direcao.gd` (`CURVA_G`, `CURVA_G_ALTA`), `faiscas.gd`, `historia.gd`, `garagem.gd`, `oficina.gd`, `dinamometro.gd`, `elevador_carro.gd`,
+`dados.gd` (só a versão), `testes/passos_tela.gd` (novo), `testes/teste_lado.gd`.
+**Não conferido:** no PC do dono (jeito de dirigir no teclado e FPS).
+**Falta decidir com o dono:** tirar da tela do PC o volante e os pedais de toque; fazer os outros carros que param longe do chão (Viagem, Cliô, Canecão, Donas) encostarem também.
+
 ## 2026-12-31: versão 2026-12-31d, carro firme em alta e motor de verdade (Claude do aplicativo, nuvem)
 
 **O que mudou na tela e no som:** o carro não roda mais em ultrapassagem e curva em alta velocidade, e o volante fica mais pesado. Som do motor novo, gravado de carro de verdade,

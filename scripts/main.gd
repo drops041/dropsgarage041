@@ -1145,7 +1145,7 @@ func _criar_carro(pos: Vector3, giro: float) -> void:
 	fumaca.clear()
 	dados = Dados.carro()
 	cfg = Dados.cfg()
-	AR_MAX = CarroVisual.rebaixo_max(dados)
+	AR_MAX = CarroVisual.rebaixo_max(dados, cfg)
 	rebaixo = float(cfg.get("rebaixo", 10.0))
 	ar_alvo = rebaixo
 	rebaixo_t = float(cfg.get("rebaixo_tras", rebaixo))
@@ -1569,6 +1569,7 @@ func _por_suspensao(f: float) -> void:
 
 func _suspensao(dt: float) -> void:
 	if ar_dir != 0:
+		AR_MAX = CarroVisual.rebaixo_max(dados, visual.c)
 		if eixo != 2:
 			ar_alvo = clampf(ar_alvo + ar_dir * dt * 14.0, AR_MIN, AR_MAX)
 		if eixo != 1:
@@ -2379,8 +2380,8 @@ func _montar_partes_ui() -> void:
 			var bc := Button.new()
 			bc.text = "COLOCAR " + visual.nome_peca(id)
 			bc.focus_mode = Control.FOCUS_NONE
-			bc.custom_minimum_size = Vector2(0, 56)
-			bc.add_theme_font_size_override("font_size", 18)
+			bc.custom_minimum_size = Vector2(0, 44)
+			bc.add_theme_font_size_override("font_size", 17)
 			var nc := _estilo(Color(0.1, 0.32, 0.12, 0.75), Color(0.6, 1, 0.6, 0.6))
 			bc.add_theme_stylebox_override("normal", nc)
 			bc.add_theme_stylebox_override("hover", nc)
@@ -2393,8 +2394,8 @@ func _montar_partes_ui() -> void:
 		var b := Button.new()
 		b.text = "ABRIR " + str(visual.partes[k]["nome"]).to_upper()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(0, 56)
-		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(0, 44)
+		b.add_theme_font_size_override("font_size", 17)
 		var n := _estilo(Color(0.05, 0.05, 0.07, 0.6), Color(1, 1, 1, 0.35))
 		b.add_theme_stylebox_override("normal", n)
 		b.add_theme_stylebox_override("hover", n)
@@ -2806,7 +2807,7 @@ func _hud() -> void:
 	aterrar.focus_mode = Control.FOCUS_NONE
 	aterrar.custom_minimum_size = Vector2(0, 52)
 	aterrar.add_theme_font_size_override("font_size", 20)
-	aterrar.pressed.connect(func(): _ar_para(AR_MAX))
+	aterrar.pressed.connect(_aterrar)
 	col.add_child(aterrar)
 	var subir := Button.new()
 	subir.text = "ALTURA DE RUA"
@@ -2878,7 +2879,16 @@ func _hud() -> void:
 	partes_box = HBoxContainer.new()
 	partes_box.add_theme_constant_override("separation", 10)
 	partes_box.visible = false
+	partes_box.minimum_size_changed.connect(func(): _alinhar_pe.call_deferred())
+	partes_box.visibility_changed.connect(func(): _alinhar_pe.call_deferred())
 	hud.add_child(partes_box)
+	for p: Control in [painel_som, painel_cam]:               # abriu o painel: a fileira sai da frente dele
+		p.visibility_changed.connect(func(): _alinhar_pe.call_deferred())
+	if not _com_toque():                                      # no PC os botões a pé são menores e ficam em cima
+		for b: Button in [dancar, acao, b_banco, b_serv, b_linha, entrar]:
+			b.custom_minimum_size = Vector2(0, 44)
+			b.add_theme_font_size_override("font_size", 17)
+		pe_botoes.add_theme_constant_override("separation", 10)
 	# aviso no meio da tela
 	toast_l = Label.new()
 	toast_l.add_theme_font_size_override("font_size", 34)
@@ -2905,9 +2915,15 @@ func _ar_texto() -> void:
 	if ar_label == null or visual == null:
 		return
 	# assoalho = centro da roda (no chão fica a 'raio' do asfalto) + quanto a lataria desce
-	var cf := maxf(0.0, (visual.raio() + (-float(dados["wy"]) - ar_alvo / 100.0) + visual.piso) * 100.0)
-	var ct := maxf(0.0, (visual.raio() + (-float(dados["wy"]) - ar_alvo_t / 100.0) + visual.piso) * 100.0)
+	var fundo: float = float(dados.get("estribo", visual.piso)) + visual.raio() - float(dados["wy"])
+	var cf := maxf(0.0, (fundo - (visual.rebaixo_eixo(true, ar_alvo) if dados.has("estribo") else ar_alvo / 100.0)) * 100.0)
+	var ct := maxf(0.0, (fundo - (visual.rebaixo_eixo(false, ar_alvo_t) if dados.has("estribo") else ar_alvo_t / 100.0)) * 100.0)
 	ar_label.text = "FRENTE %d cm · TRÁS %d cm" % [roundi(cf), roundi(ct)]
+
+
+func _aterrar() -> void:
+	AR_MAX = CarroVisual.rebaixo_max(dados, visual.c)      # o limite muda com a roda (caminhonete)
+	_ar_para(AR_MAX)
 
 
 func _ar_para(v: float) -> void:
@@ -2922,14 +2938,50 @@ func _salvar_ar() -> void:
 	Dados.mudar("rebaixo_tras", roundf(rebaixo_t))
 
 
-## (23/12) os botões de baixo (a pé) sempre encostados no canto direito, por dentro da tela
+## (31/12e) no PC os botões de quem está a pé (entrar, abrir tampa, pegar...) ficam em cima, embaixo da fileira do FOTO: embaixo eles
+## cobriam o carro. No celular os de ação continuam no canto de baixo, na mão do polegar; só os de abrir porta subiram
+const FILEIRA := 58.0            # quanto a 2ª fileira fica abaixo da primeira
+const LINHA := 50.0
+func y_fileira(linha := 0) -> float:
+	return 26.0 + _margem_segura() + FILEIRA + LINHA * linha
+
+
+## beirada direita da 2ª fileira: do lado do GARAGEM, ou do lado do painel SOM / CÂMERA aberto
+func x_fileira() -> float:
+	var x := get_viewport().get_visible_rect().size.x - 26.0 - _margem_segura() - 162.0
+	for p in [painel_som, painel_cam]:
+		if p and (p as Control).is_visible_in_tree():
+			x = minf(x, (p as Control).get_global_rect().position.x - 12.0)
+	return x
+
+
+## primeira linha livre pra outro botão (o da história)
+func linha_livre() -> int:
+	if not pe or _com_toque():
+		return 0
+	if partes_box.visible and partes_box.position.y > y_fileira() + 1.0:
+		return 2
+	return 1
+
+
 func _alinhar_pe() -> void:
-	if pe_botoes == null or not pe_botoes.is_inside_tree():
+	if pe_botoes == null or partes_box == null or not pe_botoes.is_inside_tree():
 		return
 	var t := get_viewport().get_visible_rect().size
 	var m := 26.0 + _margem_segura()
 	pe_botoes.reset_size()
-	pe_botoes.position = Vector2(t.x - m - pe_botoes.size.x, t.y - m - 80)
+	partes_box.reset_size()
+	var x := x_fileira()
+	if _com_toque():
+		pe_botoes.position = Vector2(t.x - m - pe_botoes.size.x, t.y - m - 80)
+		partes_box.position = Vector2(x - partes_box.size.x, y_fileira())
+		return
+	pe_botoes.position = Vector2(x - pe_botoes.size.x, y_fileira())
+	var usa := pe_botoes.size.x + 10.0 if pe_botoes.get_children().any(func(b): return (b as Control).visible) else 0.0
+	if usa + partes_box.size.x > x - m - 214.0 - 190.0:      # não cabe do lado (o mapa e o dinheiro ficam à esquerda): vai pra linha de baixo
+		partes_box.position = Vector2(x - partes_box.size.x, y_fileira(1))
+	else:
+		partes_box.position = Vector2(x - usa - partes_box.size.x, y_fileira())
 
 
 ## (23/12) ferramenta na mão: some o que não dá pra clicar com o mouse preso na mira (mapa, garagem, foto...);
@@ -2940,7 +2992,7 @@ func tela_trabalho(sim: bool) -> void:
 		if is_instance_valid(c):
 			(c as CanvasItem).visible = true
 	_escondidos.clear()
-	toast_l.position.y = get_viewport().get_visible_rect().size.y * (0.28 if sim else 0.2)   # embaixo do painel da ferramenta
+	toast_l.position.y = get_viewport().get_visible_rect().size.y * (0.28 if sim else 0.27)   # embaixo do painel da ferramenta
 	if not sim:
 		return
 	toast_t = minf(toast_t, 0.3)
@@ -2992,9 +3044,8 @@ func _posicionar_botoes() -> void:
 	botoes["descer"].position = Vector2(t.x - m - bw, m + 198)
 	stick.position = Vector2(m + 10, t.y - m - 210)
 	_alinhar_pe()
-	partes_box.position = Vector2(t.x * 0.5 - 200, t.y - m - 160)
 	toast_l.size = Vector2(t.x, 60)
-	toast_l.position = Vector2(0, t.y * 0.2)
+	toast_l.position = Vector2(0, t.y * 0.27)      # embaixo da 2ª fileira de botões
 	if minimapa:
 		minimapa.position = Vector2(m, m)          # (v36) mapa no canto de cima, à esquerda
 		rua_label.size = Vector2(520, 30)
@@ -5175,7 +5226,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora", "sombras", "faisca", "dentro", "turbina", "burnout", "estrada"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora", "sombras", "faisca", "dentro", "turbina", "burnout", "estrada", "tela"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

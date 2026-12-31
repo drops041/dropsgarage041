@@ -8,6 +8,21 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+FLUTTER QUANDO SOLTA O PÉ (31/12, versão 2026-12-31f)
+- Carro com turbina: acelerou, a turbina encheu (_carga > 0,6) e soltou o acelerador, faz o "stu-tu-tu" (ronco_motor.gd: _soltou_o_pe). Pisou de novo no meio,
+  ele para. Toquinho no pedal não toca, e até 1,1 s depois de uma troca de marcha também não, pra não repetir. Teste: DROPS_TESTE=faisca ("fa soltar").
+
+BOTÕES EM CIMA, CAMINHONETE NO CHÃO E DIREÇÃO MAIS LEVE (31/12, versão 2026-12-31e)
+- BOTÕES (scripts/main.gd: _alinhar_pe, y_fileira, x_fileira): a pé, ENTRAR, ABRIR TAMPA/PORTAS/CAPÔ, o amarelo de ação, SERVIÇOS e BANCO ficam na 2ª
+  fileira de cima, embaixo do FOTO e do lado do GARAGEM. Não coube? A de abrir portas desce uma linha. Abriu o painel SOM ou CÂMERA? A fileira anda pro lado.
+  DINAMÔMETRO, SUBIR PRO 2º ANDAR e o botão da história (falar, ver carro) também subiram. No celular os de ação continuam embaixo, no polegar.
+  Teste: DROPS_TESTE=tela (confere se botão cobre outro, o mapa ou o meio da tela).
+- CAMINHONETES (Railucão, Rangido, Esse Dez, Fortão 150, Santa Clara e a SaborSW): "estribo" no carros.json é a altura do estribo no modelo, e
+  CarroVisual.rebaixo_max baixa até ele encostar no chão com a roda que estiver usando. A Railucão e a Rangido estavam com o arco do para-lama medido
+  errado (0,58 em vez de 0,87): o jogo achava que a roda não cabia e levantava a caminhonete até 16 cm. O Fortão fazia o contrário, entrava 11 cm no chão.
+  Conferir: testes/teste_lado.tscn com DROPS_SO=hilux DROPS_REB=max DROPS_ARO=24 (DROPS_FURA=1 acusa pneu atravessando a lata; DROPS_CAM=x,y,z foto normal).
+- DIREÇÃO: vira mais e responde mais rápido (CURVA_G 2,0 na cidade, CURVA_G_ALTA 1,65; era 1,45 em tudo). Teste estrada: 0 rodada em 144 manobras.
+
 CARRO FIRME EM ALTA E MOTOR DE VERDADE (31/12, versão 2026-12-31d)
 - DIREÇÃO (scripts/direcao.gd): o carro rodava em toda ultrapassagem acima de 100 km/h, porque acelerar virando tirava a aderência da traseira em qualquer
   velocidade. Agora o volante só vira até onde o pneu aguenta naquela velocidade (CURVA_G = 1,45 g), fica mais pesado em alta, a traseira segura mais que a

@@ -221,7 +221,7 @@ func _medir() -> void:
 	tras_z = lo.z
 	comprimento = hi.z - lo.z
 	# assoalho: um pouco acima do ponto mais baixo (para-choque/saia)
-	piso = lo.y + 0.02
+	piso = float(d.get("fundo", lo.y + 0.02))      # "fundo" na ficha: modelo com pecinha perdida no chão enganava a conta
 
 
 # ---------------------------------------------------------------- portas, capô e porta-malas
@@ -1115,7 +1115,17 @@ const POS_MOTORISTA := Vector3(0, 0.24, -0.12)   # altura do quadril acima da sa
 
 ## (v38) quanto cada carro pode baixar (cm): até a saia lateral ficar a 5 cm do chão (nunca menos que 18).
 ## Caminhonete e SUV saem de fábrica bem mais altas, então baixam bem mais que um Gol.
-static func rebaixo_max(dd: Dictionary) -> float:
+## (31/12e) caminhonete ("estribo" na ficha = altura do estribo no modelo): baixa até o estribo encostar no chão DE VERDADE, com a roda
+## que ela está usando. 'cc' = configuração do carro (sem ela, a roda de fábrica)
+static func rebaixo_max(dd: Dictionary, cc := {}) -> float:
+	if dd.has("estribo"):
+		var pd: Dictionary = dd["padrao"]
+		var r := float(cc.get("aro", pd["aro"])) * 0.0127 + float(cc.get("flanco", minf(float(pd["flanco"]), 5.5))) / 100.0
+		var sobe := 0.0
+		var a = dd.get("arcos")
+		if a is Dictionary and a.get("f") != null and a.get("t") != null:      # roda que não cabe no arco levanta o carro: desconta
+			sobe = maxf(0.0, r + 0.015 + float(dd["wy"]) - maxf(float(a["f"][0]), float(a["t"][0])))
+		return maxf(5.0, floorf((float(dd["estribo"]) + r - float(dd["wy"]) + sobe) * 200.0) / 2.0)
 	return maxf(18.0, roundf((float(dd.get("saia", 0.23)) - 0.05) * 100.0))
 
 
@@ -1123,8 +1133,8 @@ static func rebaixo_max(dd: Dictionary) -> float:
 static func socar(dd: Dictionary, cc: Dictionary) -> Dictionary:
 	cc["flanco"] = 3.0
 	cc["aro"] = aro_maximo(dd, 3.0)
-	cc["rebaixo"] = rebaixo_max(dd)
-	cc["rebaixo_tras"] = rebaixo_max(dd)
+	cc["rebaixo"] = rebaixo_max(dd, cc)
+	cc["rebaixo_tras"] = cc["rebaixo"]
 	cc["tala"] = 8.5 if int(cc["aro"]) >= 19 else 8.0
 	cc["tala_tras"] = cc["tala"]
 	return cc
@@ -1173,11 +1183,12 @@ func _arcos_medir() -> void:
 
 ## rebaixo de verdade do eixo (m): roda grande num carro de para-lama baixo primeiro sobe o carro até o pneu caber
 ## no arco (na altura 0), e daí o rebaixo desce a partir disso
+var _reb_lim := 999.0            # caminhonete não entra no chão (trocou pra roda menor com ela aterrada)
 func rebaixo_eixo(frente: bool, reb_cm := -999.0) -> float:
 	var reb := reb_cm
 	if reb_cm < -998.0:
 		reb = float(c.get("rebaixo", 0.0)) if frente else float(c.get("rebaixo_tras", c.get("rebaixo", 0.0)))
-	return reb / 100.0 - sobe_arco(frente) - nivel(frente)
+	return minf(reb, _reb_lim) / 100.0 - sobe_arco(frente) - nivel(frente)
 
 
 ## (30/12) modelo que vinha com a lataria torta (o G4 de nariz pra baixo: o arco de trás 6 cm mais alto fazia a roda de trás parecer
@@ -1244,6 +1255,7 @@ func atualizar(cfg: Dictionary) -> void:
 	_aplicar_cores_pecas()
 	# altura: o eixo do modelo encaixa no centro da roda e desce o quanto rebaixou
 	_arcos_medir()
+	_reb_lim = rebaixo_max(d, c) if d.has("estribo") else 999.0
 	var rf := rebaixo_eixo(true)
 	var rr := rebaixo_eixo(false)
 	corpo.position.y = raio() - float(d["wy"]) - (rf + rr) / 2.0

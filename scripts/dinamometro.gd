@@ -771,7 +771,7 @@ func _process(_dt: float) -> void:
 		if mostra:
 			var t := get_viewport().get_visible_rect().size
 			_botao_carro.reset_size()
-			_botao_carro.position = Vector2(t.x / 2.0 - _botao_carro.size.x - 8.0, t.y - _botao_carro.size.y - 28.0)
+			_botao_carro.position = Vector2(t.x / 2.0 - _botao_carro.size.x - 8.0, t.y - _botao_carro.size.y - 28.0 if m._com_toque() else m.y_fileira())
 		return
 	_botao_carro.visible = false
 	if _painel.visible:

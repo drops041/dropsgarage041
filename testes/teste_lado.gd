@@ -20,6 +20,20 @@ func _ready() -> void:
 	add_child(cam)
 	cam.global_position = Vector3(8, 0.72, 0)
 	cam.rotation_degrees.y = 90
+	if OS.has_environment("DROPS_CAM"):      # "x,y,z": câmera normal olhando pro carro, com chão (31/12e)
+		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+		cam.fov = 40.0
+		var pc := OS.get_environment("DROPS_CAM").split_floats(",")
+		cam.look_at_from_position(Vector3(pc[0], pc[1], pc[2]), Vector3(0, 0.55, pc[3] if pc.size() > 3 else 0.0))
+		var chao := MeshInstance3D.new()
+		chao.mesh = PlaneMesh.new()
+		(chao.mesh as PlaneMesh).size = Vector2(40, 40)
+		var mc := StandardMaterial3D.new()
+		mc.albedo_color = Color(0.32, 0.32, 0.34)
+		mc.roughness = 0.9
+		chao.material_override = mc
+		add_child(chao)
+		sol.shadow_enabled = true
 	var ids := Array(OS.get_environment("DROPS_SO").split(","))
 	if ids == ["todos"]:
 		ids = Dados.carros.map(func(q): return q["id"])
@@ -31,9 +45,11 @@ func _ready() -> void:
 				continue
 			for r in OS.get_environment("DROPS_REB").split(","):
 				var c: Dictionary = Dados.cfg(i).duplicate()
-				c["rebaixo"] = float(r) if r != "max" else CarroVisual.rebaixo_max(Dados.carros[i]); c["rebaixo_tras"] = c["rebaixo"]
 				if OS.has_environment("DROPS_FLANCO"): c["flanco"] = float(OS.get_environment("DROPS_FLANCO"))
 				if OS.has_environment("DROPS_ARO"): c["aro"] = float(OS.get_environment("DROPS_ARO"))
+				c["rebaixo"] = float(r) if r != "max" else CarroVisual.rebaixo_max(Dados.carros[i], c); c["rebaixo_tras"] = c["rebaixo"]
+				if OS.has_environment("DROPS_SOM"): c["som"] = OS.get_environment("DROPS_SOM")
+				if OS.has_environment("DROPS_COR"): c["cor"] = OS.get_environment("DROPS_COR"); c["desgaste"] = {}; c["estado"] = "novo"
 				var cv := CarroVisual.new()
 				add_child(cv)
 				cv.montar(Dados.carros[i], c, true)

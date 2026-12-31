@@ -35,6 +35,8 @@ var _gas := 0.0                    # pé suave 0..1
 var _t_troca := 0.0                # >0: no meio da troca (embreagem)
 var _t_partida := 0.0
 var _carga := 0.0                  # quanto a turbina encheu (0..1)
+var _pisando := false              # pé embaixo (pra saber a hora que ele solta)
+var _tu_solto := false             # o flutter tocando é de quando soltou o pé: pisou de novo, ele para
 var _vol := -60.0
 var _voz := ""
 var _pedida := ""                  # voz carregando em segundo plano (trocou de carro)
@@ -225,6 +227,7 @@ func atualizar(dt: float, vel: float, vmax: float, pe_gas: float, mao := false, 
 	if not _motor.playing:
 		_motor.play()
 	var v := absf(vel)
+	_soltou_o_pe(pe_gas)
 	_gas = move_toward(_gas, pe_gas, dt * (6.0 if pe_gas > _gas else 7.0))
 	_f = clampf(v / maxf(vmax, 5.0), 0.0, 1.05)
 	if _voz == "eletrico":
@@ -259,6 +262,25 @@ func atualizar(dt: float, vel: float, vmax: float, pe_gas: float, mao := false, 
 	_vol = move_toward(_vol, _volume_do_giro(), dt * (60.0 if _vol < -25.0 else 45.0))
 	_brilho(dt)
 	_misturar()
+
+
+## (31/12f) a turbina encheu e ele tirou o pé: o ar volta e faz o "stu-tu-tu". Toquinho no acelerador não enche a turbina, então não toca;
+## logo depois de uma troca de marcha também não (já tocou ali)
+func _soltou_o_pe(pe_gas: float) -> void:
+	if pe_gas > 0.5:
+		if _tu_solto and _espirro.playing and not _pisando:      # fechou de novo: o ar para de voltar
+			if _tw_tus:
+				_tw_tus.kill()
+			_tw_tus = create_tween()
+			_tw_tus.tween_property(_espirro, "volume_db", -50.0, 0.16)
+			_tw_tus.tween_callback(_espirro.stop)
+			_tu_solto = false
+		_pisando = true
+	elif pe_gas < 0.2 and _pisando:
+		_pisando = false
+		if _carga > 0.6 and _calma_tus <= -0.3:
+			_soltar_espirro(-1.0)                                # com o pé fora o motor abaixa: 1 dB a menos pra parecer igual
+			_tu_solto = true
 
 
 func _volume_do_giro() -> float:
@@ -346,8 +368,9 @@ func _giro_da_roda(m: int) -> float:
 
 
 func _trocar(m: int) -> void:
-	if m > marcha and _gas > 0.6:                        # o flutter é SÓ aqui: subiu marcha com o pé embaixo
+	if m > marcha and _gas > 0.6:                        # flutter: aqui (subiu marcha com o pé embaixo) e quando solta o pé (_soltou_o_pe)
 		_soltar_espirro(0.0, 0.42)
+		_tu_solto = false
 	marcha = m
 	_t_troca = T_TROCA
 	_calma = 0.55

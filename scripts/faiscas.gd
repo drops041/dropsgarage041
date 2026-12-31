@@ -126,7 +126,7 @@ func passo(dt: float, vel: float, lomb: float, onde_l: float) -> void:
 		# o que sobra entre o ferro mais baixo (uns 2,5 cm pra baixo da saia) e o chão, em cada ponta do carro
 		var axf := float(d["axF"])
 		var axr := float(d["axR"])
-		var base: float = float(d.get("saia", 0.23)) - 0.025 + vis.raio() - float(d["wy"])
+		var base: float = float(d.get("estribo", d.get("saia", 0.23))) - 0.025 + vis.raio() - float(d["wy"])
 		var ff: float = base - vis.rebaixo_eixo(true, m.rebaixo)
 		var ft: float = base - vis.rebaixo_eixo(false, m.rebaixo_t)
 		var zf: float = vis.frente_z - 0.3
