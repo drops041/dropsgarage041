@@ -4,12 +4,13 @@ extends Node
 func _ready() -> void:
 	await get_tree().create_timer(3.0).timeout
 	Dados.volume_musica = 0.8
-	Dados.faixa = 0
+	Dados.faixa = 1
 	Dados._carregar_faixa()
+	await get_tree().create_timer(1.0).timeout
 	var ruim := false
 	for som: String in ["off", "trio"]:
 		Dados.timbre_do_som(som)
-		Dados.musica.play(60.0)
+		Dados.musica.play(20.0)
 		var g := []
 		var t0 := Time.get_ticks_msec()
 		while Time.get_ticks_msec() - t0 < 6000:
@@ -29,7 +30,7 @@ func _ready() -> void:
 	Dados.musica.stop()
 	await get_tree().create_timer(1.5).timeout
 	Dados.musica.volume_db = -80.0
-	Dados.musica.play(60.0)
+	Dados.musica.play(20.0)
 	var p := AudioStreamPlayer.new()
 	p.stream = load("res://audio/raspa_chao.wav")
 	p.bus = &"Efeitos"

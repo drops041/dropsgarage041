@@ -96,7 +96,7 @@ func _ready() -> void:
 ## (30/12) o carro tem turbina? 'nivel' é a preparação do motor (0 a 3)
 func do_carro(d: Dictionary, nivel: int) -> void:
 	var tipo := str(MotorDados.ficha(d)["tipo"])
-	turbo = tipo in ["turbo", "diesel"] or (tipo == "aspirado" and nivel >= 3)
+	turbo = MotorDados.tem_turbina(d, nivel)
 	turbina = 0.75 if nivel == 0 else 1.0
 	if nivel >= 3 and tipo != "aspirado":
 		turbina = 1.3
@@ -226,8 +226,13 @@ func no_rolo(dt: float, giro: float, pe_gas: float, f: float) -> void:
 		_motor.play()
 	rpm = clampf(maxf(giro, 600.0), 600.0, CORTE)
 	_giro = [rpm, 0.0]
+	var gas_antes := _gas
 	_gas = pe_gas
 	_f = f
+	# (31/12) no rolo a turbina também canta quando ele tira o pé
+	_carga = move_toward(_carga, _gas * smoothstep(1700.0, 3000.0, rpm), dt * (1.1 if _gas > 0.3 else 0.6))
+	if gas_antes > 0.45 and _gas <= 0.45:
+		_soltar_espirro()
 	var forte := smoothstep(0.1, 0.9, f)
 	var quer := -13.0 + 7.0 * forte * pe_gas + 2.0 * forte
 	_vol = move_toward(_vol, quer, dt * (60.0 if _vol < -25.0 else 16.0))
@@ -265,7 +270,7 @@ func _soltar_espirro(menos := 0.0) -> void:
 		var lista: Array = _tus["b" if turbina > 1.1 else "a"]
 		_ultimo = (_ultimo + randi_range(1, maxi(1, lista.size() - 1))) % lista.size()      # nunca o mesmo duas vezes seguidas
 		_espirro.stream = lista[_ultimo]
-		_espirro.volume_db = lerpf(-15.0, -5.0, clampf(_carga, 0.0, 1.0)) + menos + volume + (-3.0 if turbina < 0.9 else 0.0)
+		_espirro.volume_db = lerpf(-15.0, -5.0, clampf(_carga, 0.0, 1.0)) + menos + volume + (-1.5 if turbina < 0.9 else 0.0)
 		_espirro.pitch_scale = randf_range(0.97, 1.03)               # quase sem mexer: é o som que o dono aprovou
 		_espirro.play()
 		flutters += 1

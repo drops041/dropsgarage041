@@ -562,9 +562,7 @@ func _caixa_som() -> void:
 		cx.add_child(mi)
 	_caixa(cx, Vector3(0.12, 0.03, 0.01), Vector3(0.12, 0.57, 0.19), amarelo)   # led
 	var som := AudioStreamPlayer3D.new()             # música: fica fora do canal dos efeitos
-	som.stream = load(Dados.SOM_FESTA)
-	if som.stream is AudioStreamMP3:
-		(som.stream as AudioStreamMP3).loop = true
+	som.stream = Dados.som_festa()
 	som.volume_db = -27.0      # (21/11) bem baixinho, de fundo (antes -9 dB)
 	som.unit_size = 3.0
 	som.max_distance = 25.0

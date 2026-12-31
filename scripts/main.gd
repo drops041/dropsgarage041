@@ -775,9 +775,7 @@ func _galpao(hx: Transform3D) -> void:
 	raiz.add_child(nome)
 	# o som do encontro: música tocando dentro do galpão (chegando perto você escuta)
 	som_galpao = AudioStreamPlayer3D.new()
-	som_galpao.stream = load(Dados.SOM_FESTA)
-	if som_galpao.stream is AudioStreamMP3:
-		(som_galpao.stream as AudioStreamMP3).loop = true
+	som_galpao.stream = Dados.som_festa()
 	som_galpao.unit_size = 14.0
 	som_galpao.max_distance = 110.0
 	som_galpao.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
@@ -5155,7 +5153,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora", "sombras", "faisca", "dentro"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora", "sombras", "faisca", "dentro", "turbina"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

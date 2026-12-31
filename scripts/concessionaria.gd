@@ -334,7 +334,8 @@ func _parede_invisivel(pos: Vector3, tam: Vector3) -> void:
 ## pátio apareciam em cima de quem já tinha parado ali). Agora o térreo (10 carros) começa a ser lido a 320 m, vários
 ## arquivos ao mesmo tempo, e os andares de cima vêm depois, com você já na loja.
 const COMECA := 170.0          # (30f) os carros só aparecem a 90 m: começar a 320 montava 40 carros, com engasgo, pra quem só passava na rua
-const PERTO := 60.0            # daqui pra dentro: o Drafael aparece e os andares de cima carregam
+const PERTO := 60.0            # daqui pra dentro o Drafael aparece
+const PERTO_CIMA := 32.0       # (30j) os andares de cima só carregam com você aqui dentro, a pé ou com o carro parado (ver _quer_cima)
 const LONGE := 560.0
 var vagas: Array = []          # [{id, i, pos (local), andar, cv}]
 var _lendo: Array = []         # vagas com o arquivo sendo lido agora
@@ -426,6 +427,14 @@ func _ver_andares() -> void:
 			_andar[k].visible = sala
 
 
+## (30j) ENGASGO: passar de carro na frente da loja montava os 35 carros do 2º e do 3º andar, que da rua nem aparecem (o vidro é
+## fumê), e depois tirava todos. Agora só pra quem veio à loja: a pé ali perto ou com o carro parado no pátio
+func _quer_cima(dist: float) -> bool:
+	if dist > PERTO_CIMA:
+		return false
+	return m.pe or m.carro == null or m.carro.linear_velocity.length() < 1.0
+
+
 func _carregar_perto() -> void:
 	if vagas.is_empty():
 		return
@@ -435,7 +444,8 @@ func _carregar_perto() -> void:
 			if v["cv"] and (dist > LONGE or int(v["andar"]) > 0):   # os de cima saem da memória antes
 				(v["cv"] as Node).queue_free()
 				v["cv"] = null
-		if drafael:
+				break                    # (30j) um por vez: tirar os 35 no mesmo quadro parava o jogo 0,1 s
+		if drafael and Dados.celular():      # (30j) no PC ele fica guardado, só escondido (_andar_drafael): refazer parava o jogo 0,1 s
 			drafael.queue_free()
 			drafael = null
 	if dist > COMECA:
@@ -462,7 +472,7 @@ func _carregar_perto() -> void:
 	# arquivos ao mesmo tempo, pra não atrasar a cidade
 	var juntos := 4 if m.pe or dist < 40.0 else 2
 	for k in ANDARES:
-		if k > 0 and dist > PERTO:
+		if k > 0 and not _quer_cima(dist):
 			return
 		var falta := false
 		for v in vagas:
@@ -619,8 +629,11 @@ func _andar_drafael(dt: float) -> void:
 	if drafael == null:
 		return
 	# (história) quando ele está lá na Drops te esperando com um serviço, não está na loja
-	var fora: bool = m.historia != null and m.historia.drafael != null
+	var fora: bool = (m.historia != null and m.historia.drafael != null) or _voce().distance_to(xf.origin) > PERTO * 2.0      # (30j) longe da loja ele descansa
 	drafael.visible = not fora
+	var modo := Node.PROCESS_MODE_DISABLED if fora else Node.PROCESS_MODE_INHERIT
+	if drafael.process_mode != modo:
+		drafael.process_mode = modo
 	if fora:
 		return
 	if _falando_com and is_instance_valid(_falando_com) and _falando_com.global_position.distance_to(drafael.global_position) < 4.0:

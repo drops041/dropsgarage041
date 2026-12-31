@@ -1,11 +1,13 @@
 class_name PainelMusica
 extends PanelContainer
 ## (30/12) SOM: música liga/desliga e três volumes (música, efeitos, motor). O gráfico e a hora saíram daqui: na rua ficam no
-## botão CÂMERA (painel_camera.gd). Pequeno na rua; na garagem ('completo') também troca a faixa.
+## botão CÂMERA (painel_camera.gd). Troca de faixa na rua e na garagem.
+## PASTA abre a pasta das músicas do jogador (scripts/minhas_musicas.gd): o que ele puser lá entra na lista.
 const LINHAS := [["musica", "MÚSICA"], ["efeitos", "EFEITOS"], ["motor", "MOTOR"]]
 
 var play: Button
 var nome: Label
+var conta: Label
 var barras := {}
 var numeros := {}
 var _completo := false
@@ -18,21 +20,29 @@ func _init(completo := false) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	add_child(col)
-	if completo:
-		nome = Label.new()
-		nome.add_theme_font_size_override("font_size", 17)
-		nome.add_theme_color_override("font_color", Color("ffd400"))
-		nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		col.add_child(nome)
-		var linha := HBoxContainer.new()
-		linha.add_theme_constant_override("separation", 6)
-		col.add_child(linha)
-		botao(linha, "<<", 54, 40).pressed.connect(func(): Dados.proxima_musica(-1); atualiza())
-		play = botao(linha, "", 150, 40)
-		play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		botao(linha, ">>", 54, 40).pressed.connect(func(): Dados.proxima_musica(1); atualiza())
-	else:
-		play = botao(col, "", 200, 34)
+	nome = Label.new()
+	nome.add_theme_font_size_override("font_size", 17 if completo else 15)
+	nome.add_theme_color_override("font_color", Color("ffd400"))
+	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS      # nome de arquivo pode ser enorme
+	nome.custom_minimum_size = Vector2(230, 0)
+	col.add_child(nome)
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 6)
+	col.add_child(linha)
+	var alto := 40 if completo else 34
+	botao(linha, "<<", 54 if completo else 40, alto).pressed.connect(func(): Dados.proxima_musica(-1); atualiza())
+	play = botao(linha, "", 150 if completo else 130, alto)
+	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	botao(linha, ">>", 54 if completo else 40, alto).pressed.connect(func(): Dados.proxima_musica(1); atualiza())
+	if Dados.MINHAS.vale():
+		var pb := botao(col, "PÔR MINHAS MÚSICAS", 200, 32)
+		pb.pressed.connect(func(): Dados.MINHAS.abrir_pasta())
+		conta = Label.new()
+		conta.add_theme_font_size_override("font_size", 13)
+		conta.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+		conta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(conta)
 	play.pressed.connect(func(): Dados.tocar_musica(not Dados.som_ligado()); atualiza())
 	for par in LINHAS:
 		var qual: String = par[0]
@@ -63,7 +73,7 @@ func _init(completo := false) -> void:
 		n.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
 		l.add_child(n)
 		numeros[qual] = n
-	visibility_changed.connect(atualiza)
+	visibility_changed.connect(_abriu)
 
 
 static func estilo() -> StyleBoxFlat:
@@ -109,12 +119,26 @@ func _ready() -> void:
 	atualiza()
 
 
+func _abriu() -> void:
+	if is_visible_in_tree():
+		Dados.achar_minhas()
+	atualiza()
+
+
+## voltou pro jogo depois de pôr música na pasta: olha de novo
+func _notification(q: int) -> void:
+	if q == NOTIFICATION_APPLICATION_FOCUS_IN and is_visible_in_tree():
+		_abriu()
+
+
 func atualiza() -> void:
 	if play == null:
 		return
 	if nome:
 		nome.text = "♫ " + Dados.nome_musica()
-	play.text = "MÚSICA LIGADA" if Dados.som_ligado() else "MÚSICA DESLIGADA"
+	if conta:
+		conta.text = "nenhuma sua ainda" if Dados.minhas.is_empty() else ("1 música sua" if Dados.minhas.size() == 1 else "%d músicas suas" % Dados.minhas.size())
+	play.text = ("MÚSICA LIGADA" if Dados.som_ligado() else "MÚSICA DESLIGADA") if _completo else ("LIGADA" if Dados.som_ligado() else "DESLIGADA")
 	marcar(play, Dados.som_ligado())
 	for q in barras:
 		var v := roundf(Dados.volume_de(q) * 100.0)

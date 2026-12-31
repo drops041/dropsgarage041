@@ -886,15 +886,59 @@ func centro_peca(id: String) -> Vector3:
 ## (29/12) procurar motor no cofre lê o carro inteiro de volta da placa e montar um leva 30 ms: a resposta de cada carro já vem
 ## pronta no carros.json ("cofre_vazio", feito por ferramentas/medir_cofre.gd) e carro de enfeite só monta se abrir
 var _falta_motor := false
+var _motor_no: Node3D = null         # motor da Drops no cofre (null = o carro veio com motor)
+var _com_turbina := false            # (31/12) o que está montado agora no cofre
+
+
+## (31/12) turbina no cofre: Estágio 3, ou carro que já sai de fábrica com turbo
+func tem_turbina() -> bool:
+	return MotorDados.tem_turbina(d, int(c.get("motor", 0)))
+
+
 func _por_motor() -> void:
 	if not _falta_motor:
 		return
 	_falta_motor = false
 	var capo: Node3D = pecas[MotorGenerico.ID_CAPO]
+	_com_turbina = tem_turbina()
 	if bool(d["cofre_vazio"]) if d.has("cofre_vazio") else MotorGenerico.cofre_vazio(modelo, capo):
-		MotorGenerico.montar(modelo, capo)
-	elif OS.has_environment("DROPS_TEMPO"):
-		print("cofre com motor: ", d.get("id", "?"))
+		_motor_no = MotorGenerico.montar(modelo, capo, _com_turbina, load("res://scripts/turbo_carro.gd").LUGAR.has(str(d["id"])))
+	else:
+		if OS.has_environment("DROPS_TEMPO"):
+			print("cofre com motor: ", d.get("id", "?"))
+	_por_turbina_avulsa()
+
+
+func _por_turbina_avulsa() -> void:
+	var velha := modelo.get_node_or_null("Turbina")
+	if velha:
+		modelo.remove_child(velha)
+		velha.queue_free()
+	var TC := load("res://scripts/turbo_carro.gd")
+	if _com_turbina and TC.LUGAR.has(str(d["id"])):
+		TC.avulsa(modelo, str(d["id"]), MotorGenerico._pontos(pecas[MotorGenerico.ID_CAPO], modelo))
+
+
+## trocou só a preparação do motor (balcão, dinamômetro, computador): mexe no cofre e no ronco, sem montar as rodas de novo
+func por_preparacao(cfg: Dictionary) -> void:
+	c = cfg
+	_conferir_turbina()
+
+
+## trocou a preparação com o motor já montado: refaz só o cofre
+func _conferir_turbina() -> void:
+	if _falta_motor or not pecas.has(MotorGenerico.ID_CAPO) or _com_turbina == tem_turbina():
+		return
+	_com_turbina = tem_turbina()
+	var capo: Node3D = pecas[MotorGenerico.ID_CAPO]
+	var giro := capo.quaternion
+	capo.quaternion = Quaternion.IDENTITY          # as medidas do cofre são com o capô fechado
+	if _motor_no and is_instance_valid(_motor_no):
+		modelo.remove_child(_motor_no)
+		_motor_no.queue_free()
+		_motor_no = MotorGenerico.montar(modelo, capo, _com_turbina, load("res://scripts/turbo_carro.gd").LUGAR.has(str(d["id"])))
+	_por_turbina_avulsa()
+	capo.quaternion = giro
 
 
 ## tudo que montar() vai ler do disco: quem monta com o jogo rodando pede antes, em segundo plano
@@ -924,6 +968,7 @@ static func arquivos(dd: Dictionary, cfg: Dictionary) -> Array:
 
 func abrir(k: String) -> void:
 	if partes.has(k):
+		_conferir_turbina()
 		if _falta_motor and (partes[k]["lista"] as Array).any(func(i): return i[0] == pecas[MotorGenerico.ID_CAPO]):
 			_por_motor()
 		partes[k]["quer"] = 0.0 if float(partes[k]["quer"]) > 0.5 else 1.0
@@ -1236,6 +1281,7 @@ func atualizar(cfg: Dictionary) -> void:
 	if suspensao:
 		suspensao.atualizar()
 	_som()
+	_conferir_turbina()
 	_aplicar_interior()
 	if Acessorios.LIGADO:
 		Acessorios.montar(self)   # body kit e acessórios (lip, saias, aerofólio, santo antônio, capota, rack)

@@ -2,7 +2,7 @@
 
 Jogo 3D de carro rebaixado e oficina de funilaria/pintura, em **Godot 4.8** (GDScript, Forward+), só pra PC por enquanto.
 O dono do projeto tem uma oficina de verdade, a Drops Garage, em Curitiba (CIC). A cidade do jogo é o bairro dele.
-Versão deste arquivo: 2026-12-30j. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
+Versão deste arquivo: 2026-12-31a. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
 
 ## Como falar com o dono
 - Português do Brasil, simples e direto. Ele não é programador: diga o que mudou na tela, não no código. Se ele precisar fazer algo, passo a passo.
@@ -67,7 +67,7 @@ $env:DROPS_TESTE = "hora"; $env:DROPS_PERSONAGEM = "avatar"
 & $godot --headless --path . cenas/main.tscn
 Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 ```
-  Roteiros: `hora roda porta luz revisao macaco dina andar rolo guia passeio chao chapa desce ladeira afunda` (`testes/passos_*.gd`) e
+  Roteiros: `hora roda porta luz revisao macaco dina andar rolo guia passeio chao chapa desce ladeira afunda turbina` (`testes/passos_*.gd`) e
   `12 13 19 21 posto banco polir areas nivel` (dentro do código). `revisao` aceita `DROPS_SO=saveirog5,corsa` pra olhar só alguns carros.
   Certo é terminar sem `SCRIPT ERROR`. Se passar de 10 minutos, pare e leia o que saiu.
 - Fotos (sem `--headless`): `DROPS_FOTO` é o caminho com `%s`, por exemplo `C:/temp/%s.png`.
@@ -88,7 +88,9 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 | `scripts/sombra_leve.gd` | Dentro da oficina: prende o carro parado e troca a sombra do boneco por uma mancha macia, pra não refazer sombra todo quadro |
 | `scripts/carregando.gd`, `aquecer.gd` | Tela de carregamento; prepara os carros atrás dela pra não travar na rua |
 | `scripts/trio_goiano.gd`, `tampao_som.gd` | Som na caçamba, no porta-malas e nas portas; cor das tábuas em `Dados.SOM_TABUAS` |
+| `scripts/minhas_musicas.gd`, `painel_musica.gd` | Rádio; o jogador põe as músicas dele em `Músicas\Drops Garage` |
 | `scripts/pistola_hvlp.gd` | Pistola de pintura (modelo do dono, `modelos/pecas/pistola.glb`) |
+| `scripts/turbo_carro.gd`, `motor_generico.gd`, `motor_dados.gd` | Turbina e motor no cofre; potência e preço de cada preparação |
 | `scripts/painel_carro.gd` | Mostrador, rádio e saída de ar dos carros que vieram com o painel vazio |
 | `scripts/camera_dentro.gd`, `faiscas.gd` | Primeira pessoa dirigindo; faísca e som quando raspa |
 | `scripts/historia*.gd`, `clandestina.gd` | Modo história e arrancada |
@@ -113,7 +115,7 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 
 ## O que falta (na ordem)
 1. Gráfico dos carros de perto: feito em `saveirog5` e `uno` (30i). Falta levar pros outros carros, poucos por vez, com foto de antes e depois, sem cair de 60 fps
-   (a tabela está no `MUDANCAS_CODE.md`). Medir a 30j no PC antes.
+   (a tabela está no `MUDANCAS_CODE.md`). Medir a 31a no PC antes.
    O limite é o processador (i7-4770), não a placa: menos pedidos de desenho e menos conta por quadro. Falta também a travada do passeio perto de (582 a 632, 469) e (614, 572).
 2. Carros novos do Sketchfab que ele escolheu: Peugeot 206, 207 e 308 (com para-choque, farol e saia trocáveis), Punto, Uno Turbo, C10, Equinox, Cruze, Virtus, Monza, S5.
 3. Saveiro G4 Surf (corpo da G3 com frente do G4) e Caravan (ver foto antes). Santana e Omega se achar modelo bom.

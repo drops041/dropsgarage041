@@ -208,6 +208,9 @@ Jack, Steve, Henry (.blend "Rigged" que o dono mandou)                          
 
 ------------------------------------------------------------------ MÚSICA E SOM
 "Drops Garage" (trilha)    composição do dono da Drops                           OK
+"Paredão da Drops"         composta pra Drops (ferramentas/eletrofunk.py), sem amostra de ninguém      OK
+"Cowbell Phonk Rush"       BudgetPixel AI / CC BY 4.0 / budgetpixel.com/background-music/cowbell-phonk-rush-8cf90b90   OK (crédito). Volume igualado e MP3.
+"Epic - Trap Beat"         migfus20 / CC BY 4.0 / opengameart.org/content/epic-trap-beat                OK (crédito). Volume igualado e MP3.
 "Mega Funk" (Xhakinha)     SAIU DO JOGO em 30/12/2026: não tinha autorização.
 Sons do elevador, parafusadeira, motor: gerados no próprio jogo                  OK
 

@@ -1021,6 +1021,8 @@ func _encher_pc() -> void:
 							return
 						Dados.mudar("motor", kk)
 						m.cfg = Dados.cfg()
+						if m.visual:
+							m.visual.por_preparacao(m.cfg)
 						m.toast("MOTOR PREPARADO: " + str(Dados.MOTOR[kk][0]).get_slice(" ·", 0).to_upper() + "!", 2.5)
 						_encher_pc())
 					linha.add_child(b)

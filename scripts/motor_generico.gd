@@ -11,7 +11,8 @@ const ID_CAPO := "PCA"
 
 
 ## coloca o motor no carro se ele tiver capô removível e nada dentro do cofre. Chamado pelo CarroVisual.
-static func montar(modelo: Node3D, capo: Node3D) -> Node3D:
+## turbo = o carro tem turbina (scripts/turbo_carro.gd); tampado = o modelo tem uma tampa por cima do cofre, a turbina vai avulsa
+static func montar(modelo: Node3D, capo: Node3D, turbo := false, tampado := false) -> Node3D:
 	var pts := _pontos(capo, modelo)
 	if pts.size() < 8:
 		return null
@@ -120,15 +121,19 @@ static func montar(modelo: Node3D, capo: Node3D) -> Node3D:
 		du.rotation.x = PI / 2.0 + 0.5
 	_cil(mot, 0.045, 0.4, Vector3(0, 0.24, -0.24), Vector3.RIGHT, mats.aluminio)
 	_cil(mot, 0.032, 0.05, Vector3(0.22, 0.24, -0.24), Vector3.RIGHT, mats.aco)
-	# mangueira até o filtro de ar
-	var mg := _cil(mot, 0.035, 0.18, Vector3(0.29, 0.25, -0.17), Vector3.BACK, mats.borracha)
-	mg.rotation.y = 0.9
+	# mangueira até o filtro de ar (com turbina o filtro vai na boca do caracol e a pressurização ocupa esse lugar)
+	if not turbo:
+		var mg := _cil(mot, 0.035, 0.18, Vector3(0.29, 0.25, -0.17), Vector3.BACK, mats.borracha)
+		mg.rotation.y = 0.9
 	# coletor de escape (na frente, virado pro radiador) com a capa de calor
-	for k in 4:
-		var bx := -0.135 + k * 0.09
-		var es := _cil(mot, 0.016, 0.12, Vector3(bx, 0.2, 0.17), Vector3.BACK, mats.escape)
-		es.rotation.x = PI / 2.0 - 0.6
-	_caixa(mot, Vector3(0.38, 0.11, 0.012), Vector3(0, 0.2, 0.215), mats.aluminio_fosco)
+	if turbo and not tampado:
+		load("res://scripts/turbo_carro.gd").no_motor(mot, (_teto_em(pts, cx, zc + 0.33 * s, 0.17, teto_frente) - 0.02 - base) / s, (rz - 0.05 - zc) / s)
+	elif not turbo:
+		for k in 4:
+			var bx := -0.135 + k * 0.09
+			var es := _cil(mot, 0.016, 0.12, Vector3(bx, 0.2, 0.17), Vector3.BACK, mats.escape)
+			es.rotation.x = PI / 2.0 - 0.6
+		_caixa(mot, Vector3(0.38, 0.11, 0.012), Vector3(0, 0.2, 0.215), mats.aluminio_fosco)
 	# lado da correia: polias, alternador e tensor
 	var lx := -0.235
 	_cil(mot, 0.07, 0.03, Vector3(lx, 0.06, 0.03), Vector3.RIGHT, mats.preto)          # polia do virabrequim
@@ -151,8 +156,9 @@ static func montar(modelo: Node3D, capo: Node3D) -> Node3D:
 	# cada peça fica embaixo do capô no lugar dela (o capô é mais baixo nos cantos)
 	var ax := cx + W * 0.27
 	var at := minf(_teto_em(pts, ax, zc - 0.02, 0.16, teto) - 0.05, topo)
-	_caixa(m, Vector3(0.18 * s, 0.11 * s, 0.26 * s), Vector3(ax, at - 0.06 * s, zc - 0.02), mats.preto_fosco)
-	_caixa(m, Vector3(0.19 * s, 0.015, 0.27 * s), Vector3(ax, at - 0.004, zc - 0.02), mats.preto)
+	if not turbo:
+		_caixa(m, Vector3(0.18 * s, 0.11 * s, 0.26 * s), Vector3(ax, at - 0.06 * s, zc - 0.02), mats.preto_fosco)
+		_caixa(m, Vector3(0.19 * s, 0.015, 0.27 * s), Vector3(ax, at - 0.004, zc - 0.02), mats.preto)
 	var bx2 := cx - W * 0.27
 	var bz := mx.z - L * 0.34
 	var bt := minf(_teto_em(pts, bx2, bz, 0.16, teto) - 0.05, topo)
@@ -171,8 +177,9 @@ static func montar(modelo: Node3D, capo: Node3D) -> Node3D:
 	_cil(m, 0.02 * s, 0.02, Vector3(cx + W * 0.2, ft - 0.01, fz0 + 0.06), Vector3.UP, mats.amarelo)
 	var lz := mx.z - L * 0.3
 	var lt := minf(_teto_em(pts, cx + W * 0.27, lz, 0.12, teto) - 0.05, topo)
-	_caixa(m, Vector3(0.09 * s, 0.1 * s, 0.09 * s), Vector3(cx + W * 0.27, lt - 0.06 * s, lz), mats.plastico_branco)
-	_cil(m, 0.02 * s, 0.02, Vector3(cx + W * 0.27, lt - 0.01, lz), Vector3.UP, mats.azul)
+	if not turbo:                           # com turbina o cano da pressurização passa ali
+		_caixa(m, Vector3(0.09 * s, 0.1 * s, 0.09 * s), Vector3(cx + W * 0.27, lt - 0.06 * s, lz), mats.plastico_branco)
+		_cil(m, 0.02 * s, 0.02, Vector3(cx + W * 0.27, lt - 0.01, lz), Vector3.UP, mats.azul)
 	for mi in m.find_children("*", "GeometryInstance3D", true, false):
 		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m

@@ -24,10 +24,13 @@ var m: Node
 var subindo := false                              # no meio da escada
 var na_mao := ""                                  # modelo da peça que o boneco leva
 var _nivel_mao := 0
+var _pago := 0                                     # quanto saiu do bolso (volta se parar no meio)
 var _pecas: Node3D
 var _mostra: Node3D                               # a próxima peça, na prateleira
 var _mostra_id := "-"
 var _etiqueta: Label3D
+var _mostra2: Node3D                              # (31/12) a turbina, do lado: dá pra pegar direto
+var _etiqueta2: Label3D
 var _braco: Node3D
 var _inst := -1.0
 var _t_chave := 0.0
@@ -216,6 +219,8 @@ func _moveis() -> void:
 	_etiqueta.rotation.y = PI
 	_etiqueta.visibility_range_end = 14.0
 	add_child(_etiqueta)
+	_etiqueta2 = _etiqueta.duplicate()
+	add_child(_etiqueta2)
 	var foco := SpotLight3D.new()                     # luzinha em cima do balcão
 	foco.position = BALCAO + Vector3(0.0, 2.75, -1.1)
 	foco.rotation_degrees = Vector3(-62, 180, 0)
@@ -320,6 +325,16 @@ func _modelo(k: int) -> String:
 	return ["", "escape", "comando", "turbina"][k]
 
 
+## (31/12, pedido do dono) turbina direto, sem passar pelas outras duas: 3, ou 0 se não tem atalho (já é a próxima, já tem ou é elétrico)
+func _atalho() -> int:
+	return 0 if _nivel() >= Dados.MOTOR.size() - 2 or MotorDados.eletrico(m.dados) else Dados.MOTOR.size() - 1
+
+
+## qual das duas peças do balcão está na frente dele
+func _no_atalho(l: Vector3) -> bool:
+	return _atalho() > 0 and l.x < BALCAO.x
+
+
 func _apelido(k: int) -> String:
 	return {"escape": "KIT DE ESCAPE", "comando": "COMANDO", "turbina": "TURBINA", "intercooler": "INTERCOOLER", "notebook": "REMAP", "inversor": "INVERSOR"}[_modelo(k)]
 
@@ -335,6 +350,14 @@ func _atualizar_balcao() -> void:
 	if _mostra:
 		_mostra.queue_free()
 		_mostra = null
+	if _mostra2:
+		_mostra2.queue_free()
+		_mostra2 = null
+	var at := _atalho()
+	var lado := 0.0 if at == 0 else 0.46
+	_etiqueta.position.x = BALCAO.x + lado
+	_etiqueta2.position.x = BALCAO.x - lado
+	_etiqueta2.visible = at > 0
 	if _tela:
 		_tela.mostrar({"nome": m.dados["nome"], "preparo": " · ".join(MotorDados.nome(m.dados, _nivel())), "agora": MotorDados.curva(m.dados, _nivel()), "ate": 99999.0,
 			"antes": {}, "rot_antes": "", "giro": 0.0, "gas": 0.0, "fim": true})
@@ -345,7 +368,12 @@ func _atualizar_balcao() -> void:
 	var ganho := roundi(MotorDados.curva(m.dados, k)["cv"]) - roundi(MotorDados.curva(m.dados, k - 1)["cv"])
 	_etiqueta.text = "%s\n+%d cv · %s" % [_apelido(k), ganho, Dados.reais(int(Dados.MOTOR[k][1]))]
 	if na_mao == "":
-		_mostra = _por(_modelo(k), BALCAO + Vector3(0.0 if _modelo(k) != "escape" else -0.1, 1.283, 0.0), 180.0, 1.35 if _modelo(k) == "turbina" else 1.0)
+		var esc := 1.35 if _modelo(k) == "turbina" else (0.66 if at > 0 and _modelo(k) in ["escape", "intercooler"] else 1.0)     # dividindo a prateleira, a peça comprida encolhe
+		_mostra = _por(_modelo(k), BALCAO + Vector3(lado + (0.0 if _modelo(k) != "escape" else -0.1 * esc), 1.283, 0.0), 180.0, esc)
+	if at > 0:
+		_etiqueta2.text = "%s\n+%d cv · %s" % [_apelido(at), roundi(MotorDados.curva(m.dados, at)["cv"]) - roundi(MotorDados.curva(m.dados, k - 1)["cv"]), Dados.reais(MotorDados.preco(k - 1, at))]
+		if na_mao == "":
+			_mostra2 = _por(_modelo(at), BALCAO + Vector3(-lado, 1.283, 0.0), 180.0, 1.35)
 
 
 # ======================================================================= o que o E faz
@@ -373,7 +401,7 @@ func acao(l: Vector3) -> String:
 			return "GUARDAR A PEÇA"
 		return ""
 	if _no_balcao(l) and _nivel() + 1 < Dados.MOTOR.size():
-		return "PEGAR " + _apelido(_nivel() + 1)
+		return "PEGAR " + _apelido(_atalho() if _no_atalho(l) else _nivel() + 1)
 	return of.dina.acao(l)
 
 
@@ -398,7 +426,7 @@ func _perto_do_carro(l: Vector3) -> bool:
 func e_minha(a: String) -> bool:
 	return of.elev.e_minha(a) or a in ["SUBIR A ESCADA", "DESCER A ESCADA", "USAR O DINAMÔMETRO", "GUARDAR A PEÇA"] \
 		or (na_mao != "" and a == "INSTALAR " + _apelido(_nivel_mao)) \
-		or (_nivel() + 1 < Dados.MOTOR.size() and a == "PEGAR " + _apelido(_nivel() + 1) and em_cima(of.local(m.pessoa.global_position)))
+		or (_nivel() + 1 < Dados.MOTOR.size() and (a == "PEGAR " + _apelido(_nivel() + 1) or (_atalho() > 0 and a == "PEGAR " + _apelido(_atalho()))) and em_cima(of.local(m.pessoa.global_position)))
 
 
 func fazer(a: String) -> void:
@@ -411,15 +439,15 @@ func fazer(a: String) -> void:
 	elif a == "GUARDAR A PEÇA":
 		soltar()
 	elif a.begins_with("PEGAR"):
-		_pegar()
+		_pegar(_atalho() if _atalho() > 0 and a == "PEGAR " + _apelido(_atalho()) else _nivel() + 1)
 	elif a.begins_with("INSTALAR"):
 		_comecar_instalar()
 
 
-func _pegar() -> void:
-	var k := _nivel() + 1
-	if Dados.modo == "historia" and Dados.dinheiro < int(Dados.MOTOR[k][1]):
-		m.toast("FALTA DINHEIRO: ESSA PREPARAÇÃO CUSTA " + Dados.reais(int(Dados.MOTOR[k][1])), 2.6)
+func _pegar(k: int) -> void:
+	var custo := MotorDados.preco(_nivel(), k)
+	if Dados.modo == "historia" and Dados.dinheiro < custo:
+		m.toast("FALTA DINHEIRO: ESSA PREPARAÇÃO CUSTA " + Dados.reais(custo), 2.6)
 		return
 	na_mao = _modelo(k)
 	_nivel_mao = k
@@ -449,12 +477,13 @@ func soltar() -> void:
 
 
 func _comecar_instalar() -> void:
-	if m.carro == null or _nivel_mao != _nivel() + 1:
+	if m.carro == null or _nivel_mao <= _nivel():
 		m.toast("ESSA PEÇA NÃO SERVE NESSE CARRO AGORA")
 		return
 	if of.dina.ativo or of.elev.andando:
 		return
-	if not Dados.pagar(int(Dados.MOTOR[_nivel_mao][1])):
+	_pago = MotorDados.preco(_nivel(), _nivel_mao)
+	if not Dados.pagar(_pago):
 		m.toast("SEM DINHEIRO PRA ESSA PREPARAÇÃO", 2.4)
 		return
 	_inst = 0.0
@@ -478,7 +507,7 @@ func _instalar(dt: float) -> void:
 		return
 	if m.pessoa == null or not m.pe:
 		if Dados.modo == "historia":                         # parou no meio: devolve o dinheiro
-			Dados.dinheiro += int(Dados.MOTOR[_nivel_mao][1])
+			Dados.dinheiro += _pago
 			Dados.salvar()
 		if m.pessoa:
 			m.pessoa._trab = {}
@@ -501,9 +530,10 @@ func _instalar(dt: float) -> void:
 func _instalou() -> void:
 	if na_mao == "" or _inst < 0.0:
 		return
-	var antes := roundi(MotorDados.curva(m.dados, _nivel_mao - 1)["cv"])
+	var antes := roundi(MotorDados.curva(m.dados, _nivel())["cv"])
 	Dados.mudar("motor", _nivel_mao)
 	m.cfg = Dados.cfg()
+	m.visual.por_preparacao(m.cfg)
 	Dados.ganhar_xp(10, "preparação")
 	m.visual.fechar_tudo()
 	m.toast("%s NO LUGAR: +%d cv\nMEDE NO DINAMÔMETRO PRA VER" % [_apelido(_nivel_mao), roundi(MotorDados.curva(m.dados, _nivel_mao)["cv"]) - antes], 3.4)

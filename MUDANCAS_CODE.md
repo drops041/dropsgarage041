@@ -1,6 +1,30 @@
 # Mudanças feitas pelo Claude Code (PC)
 
-## 2026-12-30: versão 2026-12-30j, feita pelo Claude do aplicativo (nuvem) em cima da 30i
+## 2026-12-31: versão 2026-12-31a, turbina em todos os carros (Claude do aplicativo, nuvem)
+
+**Situação:** copiada pro PC em 31/12 de manhã. Está no GitHub (fase-1) junto com a 30k. Falta o dono jogar.
+
+**O que mudou na tela:** aba MOTOR na garagem com a turbina direto; no balcão do 2º andar dá pra pegar a turbina sem passar pelo escape e pelo comando; a turbina aparece
+no cofre dos 13 carros que abrem o capô; o stu-tu-tu toca também no dinamômetro.
+
+**Arquivos novos:** `scripts/turbo_carro.gd`, `testes/passos_turbina.gd`, `testes/teste_turbina.*`, `testes/teste_aba_motor.*`.
+**Mexidos:** `garagem.gd`, `segundo_andar.gd`, `carro_visual.gd` (`_por_motor`, `_conferir_turbina`, `por_preparacao`), `motor_generico.gd`, `motor_dados.gd`
+(`tem_turbina`, `preco`), `ronco_motor.gd`, `dinamometro.gd`, `historia.gd`, `icone_menu.gd`, `dados.gd` (só a versão), `main.gd` (só o nome do roteiro).
+
+**Conferido na nuvem:** `turbina` (46 carros, 58 combinações com turbina, 0 erradas; e pegar e instalar no balcão com o Chevette), `13`, `21`, `dina` sem erro; fotos dos
+13 cofres abertos e 12 de capô fechado (nada fura); aba MOTOR em 4 carros.
+**Não conferido:** FPS no PC, o som de verdade e o modo história jogando.
+
+**FPS que saiu do registro do dono (30k, 30/12 às 23h, ALTO nível 3):** garagem 220 a 238. Dentro da Drops 50 a 56, abaixo da meta de 60, com 2.400 a 4.100 desenhos.
+No mesmo ponto do 2º andar (658, 13, 601) de manhã eram 41 a 43 com 4.200 a 4.800 desenhos, então já era pesado antes. **Vale atacar:** o 2º andar, e as travadas
+da garagem ao trocar opção (60 a 150 ms, também na 30j).
+
+**Pra comparar arquivos:** imagem e som copiados pro PC pelo Claude do aplicativo levam uma assinatura de origem (C2PA, uns 5,7 KB a mais). O conteúdo é o mesmo
+do GitHub, só o tamanho muda.
+
+**Achado, não mexido:** a tampa do motor do `golg4` e do `golg4p4` tem um emblema de marca de verdade em relevo. Precisa sair antes de vender o jogo.
+
+## 2026-12-30: versão 2026-12-30k, feita pelo Claude do aplicativo (nuvem), junto com a 30j do Code
 
 **O que mudou na tela:** trio goiano na aba SOM, painel com ponteiro em 21 carros, primeira pessoa dirigindo, botões SOM e CÂMERA, faísca e som quando raspa,
 "stu-tu-tu" nos carros com turbina, tampa da caçamba da `saveirog5` abrindo. O carro não pula mais com a música: só o cone do sub bate. Detalhes no `LEIA-ME.txt`.
@@ -11,8 +35,12 @@
 **Mexidos:** `main.gd`, `carro_visual.gd`, `dados.gd` (canais de som), `ronco_motor.gd`, `garagem.gd`, `painel_musica.gd`, `tampao_som.gd`, `sombra_leve.gd`, `tutorial.gd` e
 o canal de som em mais uns 10; `carros.json` (tampa da G5); modelos `saveirog5.glb` e `ranger.glb`, com a sombra e os vãos refeitos.
 
-**Também entrou na 30j (noite de 30/12):** roda Feijãozinho (`feijao`), pistola de pintura nova (`modelos/pecas/pistola.glb`, `scripts/pistola_hvlp.gd` trocado inteiro,
+**Também entrou na 30k (noite de 30/12):** roda Feijãozinho (`feijao`), pistola de pintura nova (`modelos/pecas/pistola.glb`, `scripts/pistola_hvlp.gd` trocado inteiro,
 `BICO_Y` e `EIXO_Z` novos), sub com o D do logo, cor das tábuas do trio (menu SOM) e a música do Xhakinha fora do jogo.
+**Minhas músicas:** `scripts/minhas_musicas.gd` (novo), `painel_musica.gd` e `dados.gd`: o jogador põe as músicas dele em `Músicas\Drops Garage` e elas tocam no rádio.
+**Músicas:** Drops Garage, Paredão da Drops, Cowbell Phonk Rush e Epic Trap Beat (`audio/musica/`), escolhidas pelo dono. O dono ouviu mais 10 e recusou todas: não procurar mais sem ele pedir.
+Também recusou 2 compostas aqui no estilo dele (mega funk e deboxe): não compor mais. Ele toca as dele pelo MINHAS MÚSICAS.
+**Situação da 30k:** copiada pro PC em 30/12 à noite. Foi pro GitHub em 31/12, junto com a 31a.
 **No PC, apague** `audio/mega_funk.mp3` e `audio/mega_funk.mp3.import`: o Claude do aplicativo não consegue apagar arquivo aí. Nada mais usa esse arquivo.
 
 **`sombra_leve.gd`:** a música tocando não tira mais a sombra do carro parado, porque a lataria parou de pular. Nenhum cone faz sombra.
@@ -21,6 +49,41 @@ o canal de som em mais uns 10; `carros.json` (tampa da G5); modelos `saveirog5.g
 
 **O que falta medir no PC:** FPS com o trio ligado e música tocando (oficina, perto do limite no elevador), dirigindo em primeira pessoa e com faísca.
 O `golg2` tem volante de disco cheio, que tampa o mostrador.
+
+## 2026-12-30: versão 2026-12-30j, travadas do passeio perto da loja
+
+**Situação:** pronta e testada no PC. Foi pro GitHub em 31/12, junto com a 30k e a 31a.
+
+**A causa** (medida quadro a quadro): era a loja do Drafael, em (577, 456).
+- Passando de carro a menos de 60 m, o jogo montava os 35 carros do 2º e do 3º andar, que da rua nem aparecem. Eram as travadas de (583 a 632, 469).
+- A 120 m dela, tirava os 35 no mesmo quadro (5.621 peças, 109 ms). Era a travada de (601 a 615, 572).
+- O boneco do Drafael era refeito a cada chegada, no ponto da pior travada (170 ms).
+
+**O que mudou:** os andares de cima só carregam com você a menos de 32 m, a pé ou com o carro parado (`_quer_cima`). Os carros saem um por vez.
+O Drafael fica guardado e escondido longe da loja (no celular continua saindo da memória).
+
+**Arquivos mexidos:** `scripts/concessionaria.gd`, `scripts/dados.gd` (só a versão), `LEIA-ME.txt`, `MUDANCAS_CODE.md`.
+Cópia dos scripts da 30i e do jogo salvo em Documentos: "Drops Garage Racha - antes da 30j".
+
+### Passeio à noite (noite molhada, 1360x768, avatar)
+| | FPS | Quadros acima de 50 ms | Pior quadro |
+|---|---|---|---|
+| 30i Saveiro ALTO (2 voltas) | 75 e 71 | 15 e 26 | 142 e 170 ms |
+| **30j Saveiro ALTO (2 voltas)** | 70 e 78 | **4 e 3** | **70 e 76 ms** |
+| 30i Saveiro ULTRA 3 | 69 | 15 | 127 ms |
+| **30j Saveiro ULTRA 3** | 75 | **3** | **54 ms** |
+| **30j uno ALTO** | 69 | **2** | **60 ms** |
+
+- O fps médio varia de 70 a 78 de uma volta pra outra, então não dá pra dizer que ele subiu. O que melhorou foram as travadas.
+
+### Conferido
+- Visita à loja: parando no pátio, 2º andar cheio em 3 s e 3º em 5 s. Nesses 5 s o jogo cai pra uns 45 a 48 fps, com quadros de até 128 ms, mas com o carro parado.
+- Indo embora, os carros saem em até 12 s, pior quadro 46 ms. Voltando, tudo carrega de novo e o Drafael anda normalmente (foto).
+- Roteiros `21` (comprar, trocar e vender na loja), `19`, `passeio` e `andar` sem erro. O jogo salvo não foi usado.
+
+### O que falta
+- Sobraram travadinhas de 50 a 76 ms, quase todas perto da Drops: (658, 577), (683, 571), (709, 534) e (708, 520). Em algumas entram uns 90 arquivos novos na hora, mas a causa não foi confirmada.
+- Não testado: celular, tarde, parar no semáforo ou no trânsito bem na frente da loja (parado a menos de 32 m, os andares de cima carregam).
 
 ## 2026-12-30: versão 2026-12-30i, qualidade de perto (só `saveirog5` e `uno`)
 

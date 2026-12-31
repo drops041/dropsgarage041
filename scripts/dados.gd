@@ -56,7 +56,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["revu", "Rev
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-30j"
+const VERSAO_JOGO := "2026-12-31a"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -126,8 +126,9 @@ var _livre := {}             # guarda o modo livre enquanto joga a história
 var _voltar_historia := false
 
 
-const MUSICAS := [["res://audio/drops-garage.mp3", "Drops Garage"]]
-const SOM_FESTA := "res://audio/drops-garage.mp3"        # o que toca no galpão, no barracão e na oficina
+const MUSICAS := [["res://audio/drops-garage.mp3", "Drops Garage"], ["res://audio/musica/paredao_da_drops.mp3", "Paredão da Drops"],
+	["res://audio/musica/cowbell_phonk_rush.mp3", "Cowbell Phonk Rush"], ["res://audio/musica/epic_trap_beat.mp3", "Epic Trap Beat"]]
+const SOM_FESTA := "res://audio/musica/paredao_da_drops.mp3"        # o que toca no galpão, no barracão e na oficina
 var musica: AudioStreamPlayer
 var faixa := 0
 var musica_ligada := true       # (22/12) PARAR desliga TODA música: a do jogo e as caixas de som (fica salvo)
@@ -296,13 +297,22 @@ func relatorio() -> String:
 	return t
 
 
+var _g_pico := -60.0      # grave mais forte e mais fraco de agora há pouco (dB)
+var _g_vale := -60.0
+
+
 func _process(dt: float) -> void:
 	_vigiar_fps(dt)
 	_anotar_desempenho(dt)
 	var g := 0.0
 	if musica and musica.playing and _espectro:
-		var e := _espectro.get_magnitude_for_frequency_range(30.0, 140.0).length()
-		g = clampf((linear_to_db(e) + 42.0) / 30.0, 0.0, 1.0)
+		var e := _espectro.get_magnitude_for_frequency_range(30.0, 110.0).length()
+		# (30k) a batida é medida contra o próprio grave da música nos últimos instantes: som muito cheio também faz o sub bater, e não ficar parado em cima
+		var db := linear_to_db(maxf(e, 0.00001))
+		_g_pico = maxf(db, _g_pico - 12.0 * dt)
+		_g_vale = minf(db, _g_vale + 30.0 * dt)
+		g = clampf((db - _g_vale) / maxf(_g_pico - _g_vale, 4.0), 0.0, 1.0)
+		g = g * g * clampf((db + 42.0) / 14.0, 0.0, 1.0)
 		# sem placa de som o medidor não lê nada: faz a batida no tempo da música (~95 bpm)
 		_sem_sinal = 0.0 if e > 0.0001 else _sem_sinal + dt
 		if _sem_sinal > 0.5:      # por garantia: se o canal foi remontado, pega o medidor de novo
@@ -311,15 +321,73 @@ func _process(dt: float) -> void:
 		if _sem_sinal > 2.0:
 			var b := fposmod(_t * 95.0 / 60.0, 1.0)
 			g = clampf(1.0 - b * 3.0, 0.0, 1.0)
-	grave = lerpf(grave, g, clampf(dt * (25.0 if g > grave else 8.0), 0.0, 1.0))
+	grave = lerpf(grave, g, clampf(dt * (32.0 if g > grave else 15.0), 0.0, 1.0))
 
 
-func _carregar_faixa() -> void:
-	var st: AudioStream = load(MUSICAS[faixa][0]) if ResourceLoader.exists(MUSICAS[faixa][0]) else null
-	if st is AudioStreamMP3:
-		(st as AudioStreamMP3).loop = false
+## música das caixas do galpão, do barracão e da oficina: uma cópia que repete sozinha (a do rádio não pode repetir, senão não passa de faixa)
+var _festa: AudioStream
+func som_festa() -> AudioStream:
+	if _festa == null:
+		_festa = (load(SOM_FESTA) as AudioStream).duplicate()
+		if _festa is AudioStreamMP3:
+			(_festa as AudioStreamMP3).loop = true
+	return _festa
+
+
+## as do jogo e, depois, as que o jogador pôs na pasta dele (scripts/minhas_musicas.gd)
+const MINHAS := preload("res://scripts/minhas_musicas.gd")
+var minhas: Array = []
+var _pedido := 0                # cada troca de música é um pedido; se trocar de novo antes de ler o arquivo, o velho é ignorado
+var _falhas := 0
+
+
+func lista_musicas() -> Array:
+	return MUSICAS + minhas
+
+
+## olha a pasta de novo (ao abrir o painel do som). A que está tocando continua, mesmo mudando de lugar na lista
+func achar_minhas() -> void:
+	var agora: String = lista_musicas()[faixa][0]
+	minhas = MINHAS.listar()
+	var l := lista_musicas()
+	for i in l.size():
+		if l[i][0] == agora:
+			faixa = i
+			return
+	faixa = 0
+	_carregar_faixa(musica.playing)
+
+
+func _carregar_faixa(tocar := false) -> void:
+	_pedido += 1
+	musica.stop()
+	musica.stream = null
+	var arq: String = lista_musicas()[faixa][0]
+	var n := _pedido
+	WorkerThreadPool.add_task(func():        # lê em segundo plano: na hora travava até 330 ms
+		var st: AudioStream = null
+		if not arq.begins_with("res://"):
+			st = MINHAS.ler(arq)
+		elif ResourceLoader.exists(arq):
+			st = load(arq)
+		_pronta.call_deferred(st, n, tocar))
+
+
+func _pronta(st: AudioStream, n: int, tocar: bool) -> void:
+	if n != _pedido:
+		return
+	if st == null and tocar and _falhas < lista_musicas().size():      # arquivo estragado: pula pra próxima
+		_falhas += 1
+		proxima_musica()
+		return
+	_falhas = 0
+	if st and "loop" in st:
+		st.set("loop", false)
 	musica.stream = st
 	aplicar_volume()
+	if tocar and st and musica_ligada:
+		musica.play()
+	_ajustar_caixas()
 
 
 func aplicar_volume() -> void:
@@ -381,16 +449,14 @@ func aplicar_canais() -> void:
 
 ## troca de música (passo 1 = próxima, -1 = anterior); se estava tocando continua tocando
 func proxima_musica(passo := 1) -> void:
-	faixa = posmod(faixa + passo, MUSICAS.size())
-	_carregar_faixa()
+	faixa = posmod(faixa + passo, lista_musicas().size())
 	musica_ligada = true
-	musica.play()
-	_ajustar_caixas()
+	_carregar_faixa(true)
 	salvar()
 
 
 func nome_musica() -> String:
-	return MUSICAS[faixa][1]
+	return lista_musicas()[faixa][1]
 
 
 ## painelzinho da música (fica em scripts/painel_musica.gd)
@@ -401,7 +467,10 @@ func painel_musica(completo := false) -> PanelContainer:
 func tocar_musica(sim: bool) -> void:
 	musica_ligada = sim
 	if sim and not musica.playing:
-		musica.play()
+		if musica.stream:
+			musica.play()
+		else:
+			_carregar_faixa(true)
 	elif not sim:
 		musica.stop()
 	_ajustar_caixas()
@@ -484,6 +553,7 @@ func _ready() -> void:
 	for i in carros.size():
 		if carros[i]["id"] == "saveiro":
 			idx = i
+	minhas = MINHAS.listar()
 	if FileAccess.file_exists(ARQUIVO):
 		var salvo = JSON.parse_string(FileAccess.get_file_as_string(ARQUIVO))
 		if salvo is Dictionary and str(salvo.get("versao", "")) != VERSAO_JOGO and not OS.has_environment("DROPS_TESTE"):
@@ -537,7 +607,7 @@ func _ready() -> void:
 			sala_garagem = str(salvo.get("sala_garagem", "nova"))
 			tutorial_feito = bool(salvo.get("tutorial", false))
 			dicas = salvo.get("dicas", {}) if salvo.get("dicas", {}) is Dictionary else {}
-			faixa = clampi(int(salvo.get("faixa", 0)), 0, MUSICAS.size() - 1)
+			faixa = clampi(int(salvo.get("faixa", 0)), 0, lista_musicas().size() - 1)
 			if str(salvo.get("modo", "livre")) == "historia" and not OS.has_environment("DROPS_TESTE") and not OS.has_environment("DROPS_LIVRE"):
 				_voltar_historia = true   # fechou o jogo no modo história: volta nele
 	if not FileAccess.file_exists(ARQUIVO) and Graficos.placa_forte():

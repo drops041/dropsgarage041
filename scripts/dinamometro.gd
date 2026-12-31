@@ -671,6 +671,7 @@ func comprar(k: int) -> void:
 		return
 	Dados.mudar("motor", k)
 	m.cfg = Dados.cfg()
+	m.visual.por_preparacao(m.cfg)
 	estado = INSTALANDO
 	_t = 0.0
 	_t_chave = 0.4

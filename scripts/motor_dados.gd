@@ -17,6 +17,20 @@ static func eletrico(d: Dictionary) -> bool:
 	return str(ficha(d)["tipo"]) == "eletrico"
 
 
+## (31/12) o carro anda com turbina? De fábrica (turbo e diesel) ou com o Estágio 3. Elétrico nunca
+static func tem_turbina(d: Dictionary, nivel: int) -> bool:
+	var tipo := str(ficha(d)["tipo"])
+	return tipo in ["turbo", "diesel"] or (tipo == "aspirado" and nivel >= 3)
+
+
+## quanto custa ir de uma preparação pra outra (pular direto pra turbina leva junto o que vem antes)
+static func preco(de: int, ate: int) -> int:
+	var t := 0
+	for k in range(de + 1, ate + 1):
+		t += int(Dados.MOTOR[k][1])
+	return t
+
+
 ## nome da preparação: [título, o que troca] (o elétrico não tem comando nem turbina)
 static func nome(d: Dictionary, nivel: int) -> Array:
 	if nivel <= 0:

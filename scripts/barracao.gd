@@ -339,9 +339,7 @@ func _pessoa(p: Array, arq: String) -> void:
 
 func _som() -> void:
 	som = AudioStreamPlayer3D.new()
-	som.stream = load(Dados.SOM_FESTA)
-	if som.stream is AudioStreamMP3:
-		(som.stream as AudioStreamMP3).loop = true
+	som.stream = Dados.som_festa()
 	som.volume_db = -5.0
 	som.unit_size = 10.0
 	som.max_distance = 55.0

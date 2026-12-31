@@ -384,6 +384,8 @@ func _orcamento() -> Array:
 		out.append(["Cambagem", PRECO_CAMBER])
 	if mudou.call(["recuo", "recuo_tras"]):
 		out.append(["Espaçadores (recuo)", PRECO_RECUO])
+	if int(agora.get("motor", 0)) > int(antes.get("motor", 0)):
+		out.append(["Motor: " + str(MotorDados.nome(Dados.carro(), int(agora["motor"]))[1]), MotorDados.preco(int(antes.get("motor", 0)), int(agora["motor"]))])
 	if mudou.call(["neon"]) and str(agora.get("neon", "off")) != "off":
 		out.append(["Neon", PRECO_NEON])
 	if mudou.call(["som"]) and str(agora.get("som", "off")) != "off":
@@ -763,11 +765,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			dist = clamp(dist * antes / max(1.0, depois), 3.2, 8.5)
 		else:
 			yaw += e.relative.x * 0.008
-			pitch = clamp(pitch + e.relative.y * 0.004, -0.2, 0.8)
+			pitch = clamp(pitch + e.relative.y * 0.004, -0.2, 0.5)      # mais que isso entra na lâmpada
 		toques[e.index] = e.position
 	elif e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) and not DisplayServer.is_touchscreen_available():
 		yaw += e.relative.x * 0.008
-		pitch = clamp(pitch + e.relative.y * 0.004, -0.2, 0.8)
+		pitch = clamp(pitch + e.relative.y * 0.004, -0.2, 0.5)      # mais que isso entra na lâmpada
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			dist = max(3.2, dist - 0.4)
@@ -805,7 +807,7 @@ func _botao(texto: String, marcado := false) -> Button:
 
 ## categorias do menu (carrossel em arco no topo, estilo garagem de jogo de rua)
 const _CATS := [["carro", "CARRO"], ["medidas", "SUSPENSÃO"], ["pintura", "PINTURA"], ["rodas", "RODAS"],
-	["neon", "NEON"], ["som", "SOM"], ["kit", "AEROFÓLIO"], ["personagem", "VOCÊ"], ["musica", "AJUSTES"], ["role", "SAIR PRO ROLÊ"]]
+	["motor", "MOTOR"], ["neon", "NEON"], ["som", "SOM"], ["kit", "AEROFÓLIO"], ["personagem", "VOCÊ"], ["musica", "AJUSTES"], ["role", "SAIR PRO ROLÊ"]]
 ## (demo do navegador) só a oficina: sem rolê na cidade
 var CATS: Array = _CATS.filter(func(c): return not (Dados.demo() and c[0] == "role"))
 const CIANO := Color("4fd8ff")
@@ -1291,6 +1293,8 @@ func _montar_aba() -> void:
 			_opcoes([["polida", "Polida"], ["cor", "Da cor da roda"]], "borda", str(c.get("borda", "polida")), 2)
 			_titulo("Pinça de freio")
 			_cores(Dados.CORES_PINCA, "cor_pinca", SuspensaoCarro.cor_pinca(Dados.carro(), c))
+		"motor":
+			_aba_motor(c)
 		"neon":
 			_titulo("Neon embaixo do carro")
 			var lista := []
@@ -1365,6 +1369,65 @@ func _montar_aba() -> void:
 			var pc: Control = load("res://scripts/painel_camera.gd").new()
 			pc.visible = true
 			conteudo.add_child(pc)
+
+
+## (31/12, pedido do dono: turbina em todos os carros, sem precisar achar o balcão do 2º andar) preparação do motor na garagem
+func _aba_motor(c: Dictionary) -> void:
+	var d := Dados.carro()
+	var nivel := clampi(int(c.get("motor", 0)), 0, Dados.MOTOR.size() - 1)
+	var tem := clampi(int(_base_cfg.get("motor", 0)), 0, Dados.MOTOR.size() - 1) if Dados.modo == "historia" else 0     # o que já está pago
+	var ultimo := Dados.MOTOR.size() - 1
+	_titulo("Motor · %d cv" % roundi(MotorDados.curva(d, nivel)["cv"]))
+	for k in Dados.MOTOR.size():
+		if k < tem:
+			continue
+		var nm := MotorDados.nome(d, k)
+		var linha2 := "%d cv" % roundi(MotorDados.curva(d, k)["cv"])
+		if Dados.modo == "historia":
+			linha2 += "  ·  " + ("INSTALADO" if k == tem else Dados.reais(MotorDados.preco(tem, k)))
+		var nome := "%s · %s" % [nm[0], nm[1]]
+		if k == ultimo and not MotorDados.eletrico(d):
+			nome = "TURBINA MAIOR" if MotorDados.tem_turbina(d, 0) else "TURBINA"
+			linha2 = ("kit completo  ·  " if Dados.modo == "livre" else "") + linha2
+		var b := _botao(nome + "\n" + linha2, k == nivel)
+		b.add_theme_font_size_override("font_size", 20 if k == ultimo else 16)
+		b.custom_minimum_size = Vector2(0, 76 if k == ultimo else 58)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_por_motor.bind(k))
+		conteudo.add_child(b)
+	var av := Label.new()
+	av.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	av.add_theme_font_size_override("font_size", 15)
+	av.add_theme_color_override("font_color", Color("9aa0aa"))
+	if MotorDados.eletrico(d):
+		av.text = "Carro elétrico não tem turbina: não tem escape pra girar ela. O dele é motor e bateria de pista."
+	elif MotorDados.tem_turbina(d, 0):
+		av.text = "Esse já sai de fábrica com turbina. No rolê, acelera e solta o pé pra ouvir o espirro."
+	else:
+		av.text = "Com turbina ele espirra: no rolê, acelera e solta o pé." + (" Abre o capô pra ver ela." if visual.partes.has("frente") else "")
+	conteudo.add_child(av)
+
+
+var _som_turbina: AudioStreamPlayer
+
+
+func _por_motor(k: int) -> void:
+	_mudar("motor", k)
+	if MotorDados.tem_turbina(Dados.carro(), k):          # amostra do "stu-tu-tu" (a turbina maior tem o som mais grosso)
+		if _som_turbina == null:
+			_som_turbina = AudioStreamPlayer.new()
+			_som_turbina.bus = &"VolMotor"
+			_som_turbina.volume_db = -6.0
+			add_child(_som_turbina)
+		_som_turbina.stream = load("res://audio/motor/flutter_%s.wav" % ("b1" if k >= Dados.MOTOR.size() - 1 and MotorDados.tem_turbina(Dados.carro(), 0) else "a%d" % (1 + k % 3)))
+		_som_turbina.play()
+	if visual.partes.has("frente"):                       # capô aberto e o carro de frente pra câmera, pra ver o que mudou
+		if not visual.aberto("frente"):
+			visual.abrir("frente")
+		var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(self, "yaw", yaw + angle_difference(yaw, 0.62), 0.9)
+		tw.tween_property(self, "pitch", 0.45, 0.9)
+		tw.tween_property(self, "dist", 4.4, 0.9)
 
 
 ## (24/12) guarda-roupa do DROPS: conjuntos prontos ou cor por peça, sempre com a logo no peito e nas costas

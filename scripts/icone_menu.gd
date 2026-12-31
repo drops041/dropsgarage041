@@ -58,6 +58,18 @@ func _draw() -> void:
 				var a := TAU * k / 6.0
 				draw_line(c + Vector2(cos(a), sin(a)) * s * 0.08, c + Vector2(cos(a), sin(a)) * s * 0.29, cor, g * 1.1, true)
 			draw_circle(c, s * 0.08, cor)
+		"motor":
+			# turbina: caracol, a saída dele e a roda de pás
+			var ct: Vector2 = p.call(0.46, 0.56)
+			var furo2 := Color(0, 0, 0, 0.75) if cor.get_luminance() > 0.35 else Color("ffd21f")
+			draw_circle(ct, s * 0.34, cor)
+			draw_colored_polygon(PackedVector2Array([p.call(0.44, 0.22), p.call(0.9, 0.22), p.call(0.9, 0.42), p.call(0.72, 0.44)]), cor)
+			draw_rect(Rect2(p.call(0.88, 0.17), Vector2(0.07, 0.3) * s), cor)
+			draw_circle(ct, s * 0.21, furo2)
+			for k in 7:
+				var a := TAU * k / 7.0
+				draw_line(ct + Vector2(cos(a), sin(a)) * s * 0.05, ct + Vector2(cos(a + 0.55), sin(a + 0.55)) * s * 0.19, cor, g * 1.1, true)
+			draw_circle(ct, s * 0.06, cor)
 		"kit":
 			# aerofólio
 			draw_colored_polygon(PackedVector2Array([p.call(0.08, 0.3), p.call(0.92, 0.3), p.call(0.88, 0.42), p.call(0.12, 0.42)]), cor)
