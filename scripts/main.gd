@@ -2,7 +2,7 @@ class_name Rua
 extends Node3D
 ## Drops Garage Racha — o rolê na cidade
 ## Sai da Drops, volante na tela, suspensão a ar, lombadas que raspam, drift com fumaça e câmera livre.
-## Teclado: W/S ou setas acelera/freia, A/D vira, Espaço drift, Q/E sobe/desce a suspensão, C troca de carro, V volta a câmera.
+## Teclado: W/S ou setas acelera/freia, A/D vira, Espaço drift (parado, Espaço + W = burnout), Q/E sobe/desce a suspensão, C troca de carro, V volta a câmera.
 
 const AMARELO := Color("ffd400")
 ## mapa novo: Cidade Industrial de Curitiba (OpenStreetMap). As posições antigas abaixo
@@ -67,6 +67,7 @@ var toast_l: Label
 var toast_t := 0.0
 var raspa_msg_t := -99.0
 var faisca: Node3D                   # (30/12) scripts/faiscas.gd: ferro no chão (faísca, clarão e rangido)
+var queima: Node3D                   # (31/12) scripts/burnout.gd: freio de mão + acelerador parado = burnout
 var fumaca: Array[CPUParticles3D] = []
 var som_ar: AudioStreamPlayer
 var som_raspa: AudioStreamPlayer3D
@@ -1012,6 +1013,10 @@ func _efeitos() -> void:
 	faisca.name = "Faiscas"
 	add_child(faisca)
 	faisca.iniciar(self)
+	queima = load("res://scripts/burnout.gd").new()
+	queima.name = "Burnout"
+	add_child(queima)
+	queima.iniciar(self)
 	som_raspa = AudioStreamPlayer3D.new()
 	som_raspa.bus = &"Efeitos"
 	som_raspa.stream = _som("res://audio/raspada.mp3", true)
@@ -1333,6 +1338,8 @@ func _physics_process(dt: float) -> void:
 	var vmax := float(dados.get("vmax", 50)) * 0.9 * float(mt[3])
 	carro.brake = 0.0
 	carro.engine_force = 0.0
+	if acel > 0.0 or freio > 0.0:
+		carro.sleeping = false             # (31/12) carro parado há tempo "dorme" na física e às vezes não sentia o acelerador
 	if acel > 0.0:
 		carro.engine_force = forca * acel if vel < vmax else 0.0
 	elif freio > 0.0:
@@ -1362,6 +1369,7 @@ func _physics_process(dt: float) -> void:
 		if not w.use_as_steering:
 			w.brake = 40.0 if mao else 0.0
 			w.wheel_friction_slip = 0.9 if mao else (1.5 if absf(curva) > 0.5 and acel > 0.0 and vel > 8.0 else 2.1)
+	carro.engine_force *= queima.passo(dt, vel, acel, mao, curva)      # (31/12) parado, de freio de mão e pé embaixo: burnout
 	if mao and absf(vel) > 6.0:
 		carro.apply_torque(Vector3.UP * curva * 2600.0)
 	var max_curva := lerpf(0.55, 0.16, clampf(absf(vel) / 32.0, 0.0, 1.0))
@@ -1448,7 +1456,7 @@ func _sons_carro(dt: float, vel: float, acel: float, freio: float, mao: bool) ->
 		ronco.do_carro(dados, int(cfg.get("motor", 0)))
 		if visual.painel:
 			visual.painel.ligar(ronco.ligado)
-		ronco.atualizar(dt, vel, maxf(10.0, float(dados.get("vmax", 50)) * 0.9 * float(prep[3])), 0.0 if pe else acel, mao)
+		ronco.atualizar(dt, vel, maxf(10.0, float(dados.get("vmax", 50)) * 0.9 * float(prep[3])), 0.0 if pe else acel, mao, 0.0 if pe else queima.forca)
 		_som_pneu(dt, vel, freio, mao)
 		return
 	if som_motor == null or som_motor.stream == null:
@@ -1493,9 +1501,13 @@ func _som_pneu(dt: float, vel: float, freio: float, mao: bool) -> void:
 			canta = maxf(canta, 0.8)
 		if freio > 0.7 and v > 9.0:
 			canta = maxf(canta, 0.6)
+	var qf: float = queima.forca                    # (31/12) burnout: mais grosso que o drift, subindo e descendo um pouquinho
 	var vol := lerpf(-50.0, -10.0, canta)
+	if qf > 0.05:
+		vol = maxf(vol, lerpf(-24.0, -8.0, sqrt(qf)))
+		som_pneu.position.z = float(dados["axF"] if queima.tracao == "D" else dados["axR"])
 	som_pneu.volume_db = move_toward(som_pneu.volume_db, vol, dt * 90.0)
-	som_pneu.pitch_scale = 0.9 + canta * 0.2
+	som_pneu.pitch_scale = 0.9 + canta * 0.2 if qf <= 0.05 or canta > 0.3 else 0.70 + 0.16 * qf + 0.025 * sin(tempo * 7.3) + 0.015 * sin(tempo * 17.0)
 	if som_pneu.volume_db > -45.0 and not som_pneu.playing:
 		som_pneu.play()
 	elif som_pneu.volume_db <= -49.0 and som_pneu.playing:
@@ -1503,7 +1515,7 @@ func _som_pneu(dt: float, vel: float, freio: float, mao: bool) -> void:
 
 
 ## (29/12, "a roda entra dentro da rua") o que aparece da suspensão neste passo e no anterior: a tela mostra o meio do caminho
-var _susp := {"ok": false, "y": [0.0, 0.0, 0.0, 0.0], "vira": [0.0, 0.0, 0.0, 0.0], "giro": 0.0, "corpo": Vector3.ZERO}
+var _susp := {"ok": false, "y": [0.0, 0.0, 0.0, 0.0], "vira": [0.0, 0.0, 0.0, 0.0], "giro": 0.0, "extra": [0.0, 0.0], "corpo": Vector3.ZERO}
 var _susp_ant := {}
 var _y_solta: Array[float] = [0.0, 0.0, 0.0, 0.0]
 
@@ -1547,7 +1559,7 @@ func _por_suspensao(f: float) -> void:
 		r.rotation = Vector3(0, lerpf(_susp_ant["vira"][i], _susp["vira"][i], f), 0)
 		var gn := r.find_child("gira", true, false) as Node3D
 		if gn:
-			gn.rotation.x = fmod(lerpf(_susp_ant["giro"], _susp["giro"], f), TAU)
+			gn.rotation.x = fmod(lerpf(_susp_ant["giro"], _susp["giro"], f) + lerpf(_susp_ant["extra"][i >> 1], _susp["extra"][i >> 1], f), TAU)
 	var a: Vector3 = _susp_ant["corpo"]
 	var b: Vector3 = _susp["corpo"]
 	visual.corpo.rotation.x = lerpf(a.x, b.x, f)
@@ -1588,6 +1600,11 @@ func _suspensao(dt: float) -> void:
 		_susp_ant["giro"] = giro_roda
 	giro_roda += (carro.linear_velocity.dot(carro.global_basis.z) if rolo_vel == 0.0 else rolo_vel) / maxf(0.1, visual.raio()) * dt
 	_susp["giro"] = giro_roda
+	for e in 2:                                              # (31/12) burnout: a roda que puxa gira a mais que o chão
+		if queima.extra[e] > 6000.0:
+			queima.extra[e] = fmod(queima.extra[e], TAU)
+			_susp_ant["extra"][e] = queima.extra[e]
+		_susp["extra"][e] = queima.extra[e]
 	var off_elev := elev_y - 0.07 * clampf(elev_y / 0.3, 0.0, 1.0)
 	for i in rodas.size():
 		var w := rodas[i]
@@ -1607,6 +1624,11 @@ func _suspensao(dt: float) -> void:
 	if rolo_gas > 0.001:                                     # no rolo: a força agacha a traseira e o motor faz tremer
 		hf += 0.012 * rolo_gas + randf_range(-1.0, 1.0) * 0.0015 * rolo_gas
 		hr -= 0.022 * rolo_gas
+	if queima.forca > 0.02:                                  # (31/12) burnout: levanta o bico, senta a traseira e pula na mola
+		var qf: float = queima.forca
+		var pula := (sin(tempo * 61.0) * 0.6 + randf_range(-1.0, 1.0)) * 0.0045 * qf
+		hf += 0.013 * qf + (pula if queima.tracao != "T" else pula * 0.35)
+		hr -= 0.018 * qf - (pula if queima.tracao != "D" else pula * 0.35)
 	var sobe := (hf + hr) / 2.0
 	var cr: Vector3 = _susp["corpo"]            # inclinação (x, z) e altura da lataria
 	cr.x = lerpf(cr.x, -atan((hf - hr) / (float(dados["axF"]) - float(dados["axR"]))), 0.5)
@@ -5153,7 +5175,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora", "sombras", "faisca", "dentro", "turbina"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora", "sombras", "faisca", "dentro", "turbina", "burnout"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

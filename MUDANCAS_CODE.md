@@ -1,5 +1,18 @@
 # Mudanças feitas pelo Claude Code (PC)
 
+## 2026-12-31: versão 2026-12-31b, burnout (Claude do aplicativo, nuvem)
+
+**O que mudou na tela:** parado, freio de mão + acelerador = o carro fica no lugar queimando pneu, com fumaça na roda que puxa, borracha no asfalto e som. Volante virado
+= zerinho. Soltou o freio de mão acelerando = sai patinando. Dica no tutorial.
+
+**Arquivos novos:** `scripts/burnout.gd`, `scripts/shaders/fumaca.gdshader`, `scripts/shaders/marca_pneu.gdshader`, `imagens/efeitos/fumaca.png`, `ferramentas/fumaca.py`,
+`testes/passos_burnout.gd`, `testes/teste_burnout.*`, `testes/falso_burnout.gd`.
+**Mexidos:** `main.gd` (chama `queima.passo`, giro da roda por eixo, som do pneu, carro que "dormia"), `ronco_motor.gd` (parâmetro `queima`), `motor_dados.gd` (`TRACAO`),
+`tutorial.gd`, `dados.gd` (só a versão).
+
+**Conferido na nuvem:** roteiro `burnout` em 8 carros (parado não anda nem 1 cm, só o eixo certo gira, zerinho, saída, turbina, descer no meio) e fotos de noite e de tarde.
+**Não conferido:** FPS com a fumaça na tela do PC e o som de verdade.
+
 ## 2026-12-31: versão 2026-12-31a, turbina em todos os carros (Claude do aplicativo, nuvem)
 
 **Situação:** copiada pro PC em 31/12 de manhã. Está no GitHub (fase-1) junto com a 30k. Falta o dono jogar.

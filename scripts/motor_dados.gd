@@ -23,6 +23,16 @@ static func tem_turbina(d: Dictionary, nivel: int) -> bool:
 	return tipo in ["turbo", "diesel"] or (tipo == "aspirado" and nivel >= 3)
 
 
+## (31/12) que roda puxa o carro: "T" traseira, "D" dianteira, "4" as quatro. É a que fumaça no burnout (scripts/burnout.gd)
+const TRACAO := {"T": ["fusca", "chevette", "opala", "monaro", "e36", "bmw", "s10", "f150", "ranger", "hilux", "fortuner", "id4"],
+	"4": ["rs6", "tiguan", "santacruz", "lexusnx"]}
+static func tracao(d: Dictionary) -> String:
+	for k in TRACAO:
+		if str(d.get("id", "")) in TRACAO[k]:
+			return k
+	return "D"
+
+
 ## quanto custa ir de uma preparação pra outra (pular direto pra turbina leva junto o que vem antes)
 static func preco(de: int, ate: int) -> int:
 	var t := 0

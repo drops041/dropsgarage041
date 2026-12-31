@@ -38,6 +38,7 @@ var _t_pipoco := 0.0
 var _carga := 0.0                  # quanto a turbina encheu (0..1)
 var _vol := -60.0
 var _giro := [LENTA, 0.0]          # giro com mola [rpm, rpm/s]: sobe e desce macio
+var _tq := 0.0
 var _f := 0.0                      # velocidade / velocidade máxima
 static var _filtro: AudioEffectLowPassFilter
 
@@ -149,8 +150,8 @@ func parar_ja() -> void:
 		p.stop()
 
 
-## todo quadro: velocidade (m/s), velocidade máxima, pé (0..1), freio de mão puxado
-func atualizar(dt: float, vel: float, vmax: float, pe_gas: float, mao := false) -> void:
+## todo quadro: velocidade (m/s), velocidade máxima, pé (0..1), freio de mão puxado, pneu patinando (0..1, burnout)
+func atualizar(dt: float, vel: float, vmax: float, pe_gas: float, mao := false, queima := 0.0) -> void:
 	if not ligado:
 		_vol = move_toward(_vol, -60.0, dt * 110.0)
 		rpm = move_toward(rpm, 400.0, dt * 1500.0)
@@ -176,7 +177,12 @@ func atualizar(dt: float, vel: float, vmax: float, pe_gas: float, mao := false) 
 	_f = clampf(v / maxf(vmax, 5.0), 0.0, 1.05)
 	var alvo := LENTA
 	var macio := 7.0                                       # mola do giro (rad/s): quanto maior, mais rápido responde
-	if v < 1.2 or mao and v < 4.0:
+	if queima > 0.08:                                       # (31/12) burnout: giro lá em cima, balançando perto do corte
+		marcha = 0
+		_tq += dt
+		alvo = lerpf(2600.0, 5750.0, minf(1.0, queima) * (0.35 + 0.65 * _gas)) + 170.0 * sin(_tq * 5.1) + 90.0 * sin(_tq * 13.7)
+		macio = 6.0
+	elif v < 1.2 or mao and v < 4.0:
 		marcha = 0
 		alvo = LENTA + 3300.0 * pow(_gas, 1.2)              # parado: acelerada redonda, sem bater no corte
 		macio = 5.0 if _gas > 0.05 else 4.0
@@ -195,7 +201,7 @@ func atualizar(dt: float, vel: float, vmax: float, pe_gas: float, mao := false) 
 	CorpoVivo.mola(_giro, alvo, 11.0 if _t_troca > 0.0 else macio, dt)
 	rpm = clampf(_giro[0], 600.0, CORTE)
 	# turbina: enche com o pé no fundo e giro; soltou o pé, o ar volta e faz "stu-tu-tu"
-	_carga = move_toward(_carga, _gas * smoothstep(1700.0, 3000.0, rpm) * smoothstep(0.03, 0.14, _f), dt * (1.1 if _gas > 0.3 else 0.6))
+	_carga = move_toward(_carga, _gas * smoothstep(1700.0, 3000.0, rpm) * maxf(smoothstep(0.03, 0.14, _f), smoothstep(0.2, 0.6, queima)), dt * (1.1 if _gas > 0.3 else 0.6))
 	if gas_antes > 0.45 and _gas <= 0.45:
 		_soltar_espirro()
 	# pipoco: raro, só tirando o pé em velocidade
@@ -204,7 +210,7 @@ func atualizar(dt: float, vel: float, vmax: float, pe_gas: float, mao := false) 
 		_t_pipoco = randf_range(4.0, 9.0)
 		_soltar_estouro(randf_range(-27.0, -21.0))
 	# volume: quem manda é a velocidade; o pé dá só um tempero
-	var andando := smoothstep(0.0, 0.8, _f)
+	var andando := maxf(smoothstep(0.0, 0.8, _f), 0.62 * queima)
 	var quer := -14.0 + 5.5 * andando + 2.0 * _gas + 1.5 * smoothstep(1200.0, 5000.0, rpm)
 	if _t_troca > 0.0:
 		quer -= 2.0

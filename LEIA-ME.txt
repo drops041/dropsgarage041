@@ -8,6 +8,16 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+BURNOUT (31/12, versão 2026-12-31b)
+- Parado, segura o freio de mão (Espaço) e acelera (W): o carro fica no lugar queimando pneu. Virando o volante ele roda (zerinho). Soltando o freio de mão
+  com o pé embaixo, sai patinando por 1 segundo. No celular é DRIFT + ACELERA. Andando, o freio de mão continua sendo o drift de antes.
+- Fumaça só na roda que puxa: MotorDados.TRACAO diz traseira ("T"), as quatro ("4") ou dianteira (todo o resto, como a G5). Carro novo de tração traseira: pôr lá.
+- Tudo em scripts/burnout.gd: GIRO_PNEU (giro da roda), ZERINHO (velocidade da volta), MARCAS (quantos pedaços de risco ficam no chão; o mais velho some).
+  Fumaça: shaders/fumaca.gdshader ("forte" = mais ou menos cheia), desenho em ferramentas/fumaca.py. Risco: shaders/marca_pneu.gdshader.
+- Som: o pneu canta mais grosso, o motor sobe perto do corte e, com turbina, tirar o pé faz stu-tu-tu. A carroceria levanta o bico e treme.
+- Carro parado há muito tempo às vezes não sentia o acelerador (a física dormia). Agora acorda no W.
+- Teste: DROPS_TESTE=burnout. Fotos: testes/teste_burnout.tscn.
+
 TURBINA EM TODOS OS CARROS (31/12, versão 2026-12-31a)
 - ABA MOTOR na garagem (garagem.gd, _aba_motor): original, estágio 1, estágio 2 e TURBINA direto, com os cavalos de cada um. No modo história entra na conta;
   pular direto pra turbina cobra junto o que vem antes (MotorDados.preco). O elétrico (id4) tem "motor e bateria de pista" no lugar.

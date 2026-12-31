@@ -2,7 +2,7 @@
 
 Jogo 3D de carro rebaixado e oficina de funilaria/pintura, em **Godot 4.8** (GDScript, Forward+), só pra PC por enquanto.
 O dono do projeto tem uma oficina de verdade, a Drops Garage, em Curitiba (CIC). A cidade do jogo é o bairro dele.
-Versão deste arquivo: 2026-12-31a. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
+Versão deste arquivo: 2026-12-31b. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
 
 ## Como falar com o dono
 - Português do Brasil, simples e direto. Ele não é programador: diga o que mudou na tela, não no código. Se ele precisar fazer algo, passo a passo.
@@ -22,6 +22,7 @@ Versão deste arquivo: 2026-12-31a. A versão do jogo está em `VERSAO_JOGO`, no
 - No modo livre dá pra escolher carro novo ou "piseira" (batido, pra reformar).
 - Meta: 60 fps no PC dele (GTX 1070, tela 1360x768), sem engasgo. Leve sempre ganha de bonito que trava.
 - Com a música, só o cone do sub se mexe. O carro não pula.
+- Fumaça na roda só no burnout: no resto ele pediu pra tirar.
 - O agente que caça bugs sozinho está guardado: só fazer quando ele pedir.
 
 ## Toda vez que mudar o jogo
@@ -67,12 +68,12 @@ $env:DROPS_TESTE = "hora"; $env:DROPS_PERSONAGEM = "avatar"
 & $godot --headless --path . cenas/main.tscn
 Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 ```
-  Roteiros: `hora roda porta luz revisao macaco dina andar rolo guia passeio chao chapa desce ladeira afunda turbina` (`testes/passos_*.gd`) e
+  Roteiros: `hora roda porta luz revisao macaco dina andar rolo guia passeio chao chapa desce ladeira afunda turbina burnout` (`testes/passos_*.gd`) e
   `12 13 19 21 posto banco polir areas nivel` (dentro do código). `revisao` aceita `DROPS_SO=saveirog5,corsa` pra olhar só alguns carros.
   Certo é terminar sem `SCRIPT ERROR`. Se passar de 10 minutos, pare e leia o que saiu.
 - Fotos (sem `--headless`): `DROPS_FOTO` é o caminho com `%s`, por exemplo `C:/temp/%s.png`.
   `testes/teste_luz_perto.tscn` farol e lanterna de perto (`DROPS_SO`, `DROPS_DIST`, `DROPS_ACESO=1`); `teste_rua.tscn` rua (`DROPS_VISTAS`, `DROPS_CARRO`);
-  `teste_galpao.tscn` encontro; `teste_portas.tscn`, `teste_freio.tscn`, `teste_lado.tscn`. Leia o começo do `.gd` pra ver as opções.
+  `teste_galpao.tscn` encontro; `teste_burnout.tscn` burnout (`DROPS_BO` no lugar de `DROPS_FOTO`, rodar com `--fixed-fps 12`); `teste_portas.tscn`, `teste_freio.tscn`, `teste_lado.tscn`. Leia o começo do `.gd` pra ver as opções.
 - Depois de testar, apague todas as variáveis `DROPS_*`: com elas ligadas o jogo muda de comportamento.
 
 ## Onde fica cada coisa
@@ -93,6 +94,7 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 | `scripts/turbo_carro.gd`, `motor_generico.gd`, `motor_dados.gd` | Turbina e motor no cofre; potência e preço de cada preparação |
 | `scripts/painel_carro.gd` | Mostrador, rádio e saída de ar dos carros que vieram com o painel vazio |
 | `scripts/camera_dentro.gd`, `faiscas.gd` | Primeira pessoa dirigindo; faísca e som quando raspa |
+| `scripts/burnout.gd` | Burnout: freio de mão + acelerador parado. Fumaça, marca de pneu, zerinho e saída patinando; tração em `MotorDados.TRACAO` |
 | `scripts/historia*.gd`, `clandestina.gd` | Modo história e arrancada |
 | `mapa_cic/` | Mapa do bairro em blocos |
 | `carros.json` | Ficha de cada carro: medidas, arcos, luzes, preço (46 carros) |

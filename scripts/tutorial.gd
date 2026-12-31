@@ -3,7 +3,7 @@ extends PanelContainer
 ## (v36) dicas rápidas na primeira vez que o jogo abre (dá pra pular). Depois não aparece mais.
 
 const PASSOS := [
-	["DIRIGIR", "Gire o VOLANTE (esquerda) pra virar.\nACELERA e FREIO ficam na direita. DRIFT pra escorregar de traseira."],
+	["DIRIGIR", "Gire o VOLANTE (esquerda) pra virar.\nACELERA e FREIO ficam na direita. DRIFT pra escorregar de traseira.\nParado: segura DRIFT e ACELERA pra queimar pneu (vira o volante pra rodar)."],
 	["SUSPENSÃO A AR", "O botão da mola (na esquerda) abre o controle do ar:\nsobe e desce o carro. Baixou demais? Raspa nas lombadas!"],
 	["A PÉ", "Aperte A PÉ pra sair do carro e andar com o joystick.\nNa oficina, chegue perto das coisas e use o botão AMARELO:\npegar roda na parede, subir o elevador, instalar, pintar na cabine."],
 	["MAPA", "O mapa fica no canto de cima, na esquerda. Toque nele pra abrir grande.\nD = Drops   N = barracão (carros novos)   E = encontro   C = concessionária   B = blitz"],
