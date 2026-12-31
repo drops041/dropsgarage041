@@ -2,7 +2,7 @@
 
 Jogo 3D de carro rebaixado e oficina de funilaria/pintura, em **Godot 4.8** (GDScript, Forward+), só pra PC por enquanto.
 O dono do projeto tem uma oficina de verdade, a Drops Garage, em Curitiba (CIC). A cidade do jogo é o bairro dele.
-Versão deste arquivo: 2026-12-30h. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
+Versão deste arquivo: 2026-12-30j. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
 
 ## Como falar com o dono
 - Português do Brasil, simples e direto. Ele não é programador: diga o que mudou na tela, não no código. Se ele precisar fazer algo, passo a passo.
@@ -18,8 +18,10 @@ Versão deste arquivo: 2026-12-30h. A versão do jogo está em `VERSAO_JOGO`, no
 - A noite molhada é a hora padrão; a tarde fica como opção no botão HORA.
 - Nome de carro e de roda sempre inventado, sem emblema nem marca de verdade. Placa de comércio só com o tipo ("Panificadora").
 - Não repetir roda na parede da loja.
+- Música: só com autorização pra jogo vendido. Nada tirado do YouTube. O dono ouve antes de entrar.
 - No modo livre dá pra escolher carro novo ou "piseira" (batido, pra reformar).
 - Meta: 60 fps no PC dele (GTX 1070, tela 1360x768), sem engasgo. Leve sempre ganha de bonito que trava.
+- Com a música, só o cone do sub se mexe. O carro não pula.
 - O agente que caça bugs sozinho está guardado: só fazer quando ele pedir.
 
 ## Toda vez que mudar o jogo
@@ -85,6 +87,10 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 | `scripts/hora.gd`, `graficos.gd`, `leveza.gd` | Noite e chuva, qualidade gráfica, o que deixa leve |
 | `scripts/sombra_leve.gd` | Dentro da oficina: prende o carro parado e troca a sombra do boneco por uma mancha macia, pra não refazer sombra todo quadro |
 | `scripts/carregando.gd`, `aquecer.gd` | Tela de carregamento; prepara os carros atrás dela pra não travar na rua |
+| `scripts/trio_goiano.gd`, `tampao_som.gd` | Som na caçamba, no porta-malas e nas portas; cor das tábuas em `Dados.SOM_TABUAS` |
+| `scripts/pistola_hvlp.gd` | Pistola de pintura (modelo do dono, `modelos/pecas/pistola.glb`) |
+| `scripts/painel_carro.gd` | Mostrador, rádio e saída de ar dos carros que vieram com o painel vazio |
+| `scripts/camera_dentro.gd`, `faiscas.gd` | Primeira pessoa dirigindo; faísca e som quando raspa |
 | `scripts/historia*.gd`, `clandestina.gd` | Modo história e arrancada |
 | `mapa_cic/` | Mapa do bairro em blocos |
 | `carros.json` | Ficha de cada carro: medidas, arcos, luzes, preço (46 carros) |
@@ -106,8 +112,8 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 - Modelo do CGTrader só depois que o repositório for privado.
 
 ## O que falta (na ordem)
-1. Gráfico dos carros de perto: pintura com reflexo das lâmpadas, vidro que deixa ver o painel e os bancos, vãos de porta e capô, e a pintura pontilhada nos amassados.
-   Começar por `saveirog5` e `uno`, com foto de antes e depois, sem cair de 60 fps (a 30h dá de 72 a 101 no ALTO; a tabela está no `MUDANCAS_CODE.md`).
+1. Gráfico dos carros de perto: feito em `saveirog5` e `uno` (30i). Falta levar pros outros carros, poucos por vez, com foto de antes e depois, sem cair de 60 fps
+   (a tabela está no `MUDANCAS_CODE.md`). Medir a 30j no PC antes.
    O limite é o processador (i7-4770), não a placa: menos pedidos de desenho e menos conta por quadro. Falta também a travada do passeio perto de (582 a 632, 469) e (614, 572).
 2. Carros novos do Sketchfab que ele escolheu: Peugeot 206, 207 e 308 (com para-choque, farol e saia trocáveis), Punto, Uno Turbo, C10, Equinox, Cruze, Virtus, Monza, S5.
 3. Saveiro G4 Surf (corpo da G3 com frente do G4) e Caravan (ver foto antes). Santana e Omega se achar modelo bom.

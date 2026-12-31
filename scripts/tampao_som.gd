@@ -8,8 +8,12 @@ const LADOS := 28
 var linhas: Array = []       # [[z, meia largura, altura], ...] de trás pra frente
 
 
-static func criar(d: Dictionary) -> TampaoSom:
+var estampado := false      # (30/12) trio goiano: só a tábua; os subs entram depois, nos lugares daqui
+var lugares: Array = []      # [centro, raio, inclinação]
+
+static func criar(d: Dictionary, trio := false) -> TampaoSom:
 	var t := TampaoSom.new()
+	t.estampado = trio
 	t.linhas = d["tampao_forma"]["linhas"]
 	t._montar(bool(d["tampao_forma"]["em_cima"]))
 	return t
@@ -50,6 +54,8 @@ func _montar(em_cima: bool) -> void:
 	var z0 := float(linhas[0][0])
 	var z1 := float(linhas[-1][0])
 	var sobe := 0.016 if em_cima else -0.012        # em cima da capota do carro, ou rente à borda da caçamba
+	if estampado:
+		sobe = 0.075 if em_cima else 0.0             # trio goiano: caixa alta, pro cone caber pra dentro
 	# ---- a tábua (forrada de carpete), com os cantos arredondados
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -65,7 +71,7 @@ func _montar(em_cima: bool) -> void:
 		if q < canto:
 			m -= canto - sqrt(maxf(canto * canto - (canto - q) * (canto - q), 0.0))
 		topo.append(Vector3(m, _em(z, 2) + sobe, z))
-	var grosso := Vector3(0, -0.02, 0)
+	var grosso := Vector3(0, -0.075 if estampado and em_cima else -0.02, 0)
 	for i in n:
 		var a: Vector3 = topo[i]
 		var b: Vector3 = topo[i + 1]
@@ -111,11 +117,16 @@ func _montar(em_cima: bool) -> void:
 			postos[Vector2i(c, l)] = cabe
 			if not cabe:
 				continue
+			if estampado:                                  # os subs vêm do trio_goiano.gd
+				lugares.append([Vector3(x, _em(z, 2) + sobe, z), r * 1.03, bs])
+				continue
 			var t := Transform3D(bs.scaled(Vector3.ONE * r), Vector3(x, _em(z, 2) + sobe, z))
 			_torno(aro, t, [[1.0, 0.0], [1.0, 0.1], [0.985, 0.135], [0.95, 0.15], [0.9, 0.15], [0.885, 0.13]])
 			_torno(borracha, t, [[0.89, 0.12], [0.865, 0.165], [0.82, 0.185], [0.775, 0.165], [0.75, 0.12]])
-			_torno(cone, t, [[0.755, 0.125], [0.6, 0.085], [0.45, 0.05], [0.3, 0.02]])
+			_torno(cone, t, [[0.80, 0.0], [0.80, 0.115], [0.6, 0.085], [0.45, 0.05], [0.3, 0.02]])
 			_torno(miolo, t, [[0.31, 0.022], [0.285, 0.07], [0.22, 0.105], [0.12, 0.128], [0.0, 0.135]])
+	if estampado:
+		return
 	# corneta pequena (super tweeter) no vão entre quatro
 	for l in lin - 1:
 		for c in col - 1:
@@ -127,15 +138,14 @@ func _montar(em_cima: bool) -> void:
 			_torno(aro, t, [[1.0, 0.0], [1.0, 0.25], [0.9, 0.34], [0.8, 0.34], [0.6, 0.12], [0.45, 0.05]])
 			_torno(miolo, t, [[0.46, 0.04], [0.38, 0.3], [0.2, 0.5], [0.0, 0.56]])
 	_malha("aro", _fecha(aro), _mat(Color(0.62, 0.63, 0.66), 0.9, 0.28))
-	var g := ArrayMesh.new()
-	g = _fecha(borracha)
-	_fecha(cone, g)
+	# (30/12) a borda de borracha fica presa no aro; só o cone e o miolo batem
+	_malha("borda", _fecha(borracha), _mat(Color(0.02, 0.02, 0.022), 0.0, 0.5))
+	var g := _fecha(cone)
 	_fecha(miolo, g)
 	var mc := _malha("cone", g, null)
-	mc.set_surface_override_material(0, _mat(Color(0.02, 0.02, 0.022), 0.0, 0.5))
-	mc.set_surface_override_material(1, _mat(Color(0.13, 0.135, 0.15), 0.15, 0.42))
-	mc.set_surface_override_material(2, _mat(Color(0.5, 0.51, 0.54), 0.85, 0.3))
-	mc.set_meta("amp", 0.007)                       # quanto o cone pula no grave (m)
+	mc.set_surface_override_material(0, _mat(Color(0.13, 0.135, 0.15), 0.15, 0.42))
+	mc.set_surface_override_material(1, _mat(Color(0.5, 0.51, 0.54), 0.85, 0.3))
+	mc.set_meta("amp", 0.011)                       # quanto o cone pula no grave (m)
 
 
 func _fecha(st: SurfaceTool, em: ArrayMesh = null) -> ArrayMesh:

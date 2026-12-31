@@ -334,6 +334,7 @@ const PRECO_RECUO := 400
 const PRECO_NEON := 1500
 const PRECO_AEROFOLIO := 2500
 const PRECO_COR_AEROFOLIO := 600
+const PRECO_TABUAS := 350
 var _base_cfg := {}
 var _base_id := ""
 var conta_box: HBoxContainer
@@ -387,6 +388,8 @@ func _orcamento() -> Array:
 		out.append(["Neon", PRECO_NEON])
 	if mudou.call(["som"]) and str(agora.get("som", "off")) != "off":
 		out.append(["Som", Dados.CUSTO_SOM])
+	elif mudou.call(["som_tabua"]) and str(agora.get("som", "off")) == "trio":
+		out.append(["Tábuas do som", PRECO_TABUAS])
 	if mudou.call(["kit_aerofolio"]) and str(agora.get("kit_aerofolio", "off")) != "off":
 		out.append(["Aerofólio", PRECO_AEROFOLIO])
 	elif mudou.call(["kit_aerofolio_cor"]) and str(agora.get("kit_aerofolio", "off")) != "off":
@@ -597,6 +600,7 @@ func _mudar(chave: String, valor) -> void:
 	if chave.begins_with("rebaixo") and ResourceLoader.exists("res://audio/suspensao.mp3"):
 		if _som_ar == null:
 			_som_ar = AudioStreamPlayer.new()
+			_som_ar.bus = &"Efeitos"
 			_som_ar.stream = load("res://audio/suspensao.mp3")
 			_som_ar.volume_db = -6.0
 			add_child(_som_ar)
@@ -715,6 +719,7 @@ func _process(dt: float) -> void:
 			else:
 				get_tree().quit()
 	parado += dt
+	Dados.timbre_do_som(str(Dados.cfg().get("som", "off")))
 	if visual and Dados.musica.playing:
 		visual.pulsar()
 	# (sem giro sozinho: o carro só gira quando você arrasta)
@@ -800,7 +805,7 @@ func _botao(texto: String, marcado := false) -> Button:
 
 ## categorias do menu (carrossel em arco no topo, estilo garagem de jogo de rua)
 const _CATS := [["carro", "CARRO"], ["medidas", "SUSPENSÃO"], ["pintura", "PINTURA"], ["rodas", "RODAS"],
-	["neon", "NEON"], ["som", "SOM"], ["kit", "AEROFÓLIO"], ["personagem", "VOCÊ"], ["musica", "MÚSICA"], ["role", "SAIR PRO ROLÊ"]]
+	["neon", "NEON"], ["som", "SOM"], ["kit", "AEROFÓLIO"], ["personagem", "VOCÊ"], ["musica", "AJUSTES"], ["role", "SAIR PRO ROLÊ"]]
 ## (demo do navegador) só a oficina: sem rolê na cidade
 var CATS: Array = _CATS.filter(func(c): return not (Dados.demo() and c[0] == "role"))
 const CIANO := Color("4fd8ff")
@@ -1305,6 +1310,9 @@ func _montar_aba() -> void:
 		"som":
 			_titulo("Equipamento de som")
 			_opcoes(Dados.opcoes_som(Dados.carro()), "som", str(c.get("som", "off")), 1)
+			if str(c.get("som", "off")) == "trio":
+				_titulo("Cor das tábuas")
+				_opcoes(Dados.SOM_TABUAS, "som_tabua", str(c.get("som_tabua", "fogo")), 2)
 		"carro":
 			_titulo("Escolha o carro")
 			var gc := GridContainer.new()
@@ -1349,11 +1357,14 @@ func _montar_aba() -> void:
 			_titulo("Pele")
 			_opcoes([["clara", "CLARA"], ["media", "MÉDIA"], ["morena", "MORENA"], ["negra", "NEGRA"]], "pessoa:pele", str(v["pele"]), 2)
 		"musica":
-			_titulo("Trilha da garagem")
-			var pm := Dados.painel_musica()
+			_titulo("Som")
+			var pm := Dados.painel_musica(true)
 			pm.visible = true
-			pm.top_level = false
 			conteudo.add_child(pm)
+			_titulo("Tela")
+			var pc: Control = load("res://scripts/painel_camera.gd").new()
+			pc.visible = true
+			conteudo.add_child(pc)
 
 
 ## (24/12) guarda-roupa do DROPS: conjuntos prontos ou cor por peça, sempre com a logo no peito e nas costas

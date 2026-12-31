@@ -537,7 +537,7 @@ func _sala_gamer() -> void:
 	raiz.add_child(luz)
 
 
-## caixa de som da oficina (Mega Funk baixinho), em cima da estante do fundo
+## caixa de som da oficina (música baixinha), em cima da estante do fundo
 func _caixa_som() -> void:
 	var cx := Node3D.new()
 	cx.position = CAIXA_SOM
@@ -561,8 +561,8 @@ func _caixa_som() -> void:
 		mi.position = Vector3(0, y, 0.19)
 		cx.add_child(mi)
 	_caixa(cx, Vector3(0.12, 0.03, 0.01), Vector3(0.12, 0.57, 0.19), amarelo)   # led
-	var som := AudioStreamPlayer3D.new()
-	som.stream = load("res://audio/mega_funk.mp3")
+	var som := AudioStreamPlayer3D.new()             # música: fica fora do canal dos efeitos
+	som.stream = load(Dados.SOM_FESTA)
 	if som.stream is AudioStreamMP3:
 		(som.stream as AudioStreamMP3).loop = true
 	som.volume_db = -27.0      # (21/11) bem baixinho, de fundo (antes -9 dB)
@@ -636,6 +636,7 @@ func dentro(p: Vector3, z0 := 3.6) -> bool:   # (23/12) era 6: a funilaria fica 
 func _sons() -> void:
 	# (v33) mais baixo e mais "macio" (antes era alto e áspero)
 	_som_motor = AudioStreamPlayer3D.new()
+	_som_motor.bus = &"Efeitos"
 	_som_motor.stream = _gerar_som(0)
 	_som_motor.volume_db = -16.0
 	_som_motor.unit_size = 3.0
@@ -643,6 +644,7 @@ func _sons() -> void:
 	_som_motor.position = ELEV
 	raiz.add_child(_som_motor)
 	_som_chave = AudioStreamPlayer3D.new()
+	_som_chave.bus = &"Efeitos"
 	_som_chave.stream = _gerar_som(1)
 	_som_chave.volume_db = -15.0
 	_som_chave.unit_size = 3.0

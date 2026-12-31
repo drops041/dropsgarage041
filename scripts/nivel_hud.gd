@@ -29,6 +29,7 @@ func _ready() -> void:
 	Dados.xp_ganho.connect(_ganhou)
 	Dados.nivel_subiu.connect(_subiu)
 	_som = AudioStreamPlayer.new()
+	_som.bus = &"Efeitos"
 	_som.stream = _acorde()
 	_som.volume_db = -8.0
 	add_child(_som)

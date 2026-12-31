@@ -1,8 +1,30 @@
 # Mudanças feitas pelo Claude Code (PC)
 
+## 2026-12-30: versão 2026-12-30j, feita pelo Claude do aplicativo (nuvem) em cima da 30i
+
+**O que mudou na tela:** trio goiano na aba SOM, painel com ponteiro em 21 carros, primeira pessoa dirigindo, botões SOM e CÂMERA, faísca e som quando raspa,
+"stu-tu-tu" nos carros com turbina, tampa da caçamba da `saveirog5` abrindo. O carro não pula mais com a música: só o cone do sub bate. Detalhes no `LEIA-ME.txt`.
+
+**Arquivos novos:** `scripts/trio_goiano.gd`, `painel_carro.gd`, `camera_dentro.gd`, `faiscas.gd`, `painel_camera.gd`, `portas_som.json`, `scripts/shaders/painel.gdshader`,
+`imagens/painel/`, `imagens/som/`, `audio/motor/flutter_*.wav`, `audio/raspa_chao.wav`, `ferramentas/` (`painel_arte`, `estampa_som`, `medir_porta_som`, `cortar_tampa`,
+`soltar_da_tampa`, `sons_faisca_turbo`), `testes/` (`fotos_dentro`, `fotos_trio`, `filme_trio`, `teste_faisca`, `teste_batida`, `passos_faisca`, `passos_dentro`).
+**Mexidos:** `main.gd`, `carro_visual.gd`, `dados.gd` (canais de som), `ronco_motor.gd`, `garagem.gd`, `painel_musica.gd`, `tampao_som.gd`, `sombra_leve.gd`, `tutorial.gd` e
+o canal de som em mais uns 10; `carros.json` (tampa da G5); modelos `saveirog5.glb` e `ranger.glb`, com a sombra e os vãos refeitos.
+
+**Também entrou na 30j (noite de 30/12):** roda Feijãozinho (`feijao`), pistola de pintura nova (`modelos/pecas/pistola.glb`, `scripts/pistola_hvlp.gd` trocado inteiro,
+`BICO_Y` e `EIXO_Z` novos), sub com o D do logo, cor das tábuas do trio (menu SOM) e a música do Xhakinha fora do jogo.
+**No PC, apague** `audio/mega_funk.mp3` e `audio/mega_funk.mp3.import`: o Claude do aplicativo não consegue apagar arquivo aí. Nada mais usa esse arquivo.
+
+**`sombra_leve.gd`:** a música tocando não tira mais a sombra do carro parado, porque a lataria parou de pular. Nenhum cone faz sombra.
+
+**Conferido na nuvem:** roteiros `dentro`, `faisca`, `13`, `21`, `porta`, `polir`, `areas` e `pintura` sem erro (a pintura cobre igual com a pistola velha e a nova); `teste_batida` com placa de som virtual; fotos dos painéis e do trio.
+
+**O que falta medir no PC:** FPS com o trio ligado e música tocando (oficina, perto do limite no elevador), dirigindo em primeira pessoa e com faísca.
+O `golg2` tem volante de disco cheio, que tampa o mostrador.
+
 ## 2026-12-30: versão 2026-12-30i, qualidade de perto (só `saveirog5` e `uno`)
 
-**Aprovada pelo dono em 30/12, pelas fotos de antes e depois.** Ainda não foi enviada pro GitHub.
+**Aprovada pelo dono em 30/12, pelas fotos de antes e depois.** Enviada pro GitHub pelo Claude do aplicativo.
 
 **O que mudou na tela** (só no ALTO/ULTRA do PC e só nesses dois carros; a lista é `CarroVisual.DE_PERTO`):
 - **Pintura:** as lâmpadas da Drops aparecem refletidas no verniz, cada uma no lugar e no formato dela. A sonda de reflexo do salão tira a foto de 3,35 m de altura, acima

@@ -169,6 +169,7 @@ static func soltar(f: Node3D, sim: bool) -> void:
 	var s := f.get_node_or_null("som") as AudioStreamPlayer3D
 	if sim and s == null and nome != "":
 		s = AudioStreamPlayer3D.new()
+		s.bus = &"Efeitos"
 		s.name = "som"
 		s.stream = som(nome)
 		s.volume_db = -4.0

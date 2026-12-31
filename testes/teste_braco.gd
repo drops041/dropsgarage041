@@ -46,7 +46,7 @@ func _ready() -> void:
 	arma.global_basis = Basis(x, y, x.cross(y)).orthonormalized().scaled(Vector3.ONE * 0.75)
 	for k in ["solto", "apertado"]:
 		var a := 0.0 if k == "solto" else 1.0
-		(ph.find_child("gatilho", true, false) as Node3D).rotation.x = -0.24 * a
+		PistolaHVLP.apertar(ph as Node3D, a)
 		(r[0] as Node3D).rotation.x = -0.24 * a
 		var w: Vector3 = (r[1] as Node3D).global_position
 		var s := cam.to_global(Vector3(0.36, -0.52, 0.14))

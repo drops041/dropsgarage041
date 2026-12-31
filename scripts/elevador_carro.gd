@@ -162,12 +162,14 @@ func _montar() -> void:
 	add_child(_luz)
 	_guarda_corpo(aco, amar, zebra)
 	_som = AudioStreamPlayer3D.new()
+	_som.bus = &"Efeitos"
 	_som.stream = of._gerar_som(0)
 	_som.volume_db = -11.0
 	_som.unit_size = 4.0
 	_som.max_distance = 30.0
 	add_child(_som)
 	_bip = AudioStreamPlayer3D.new()
+	_bip.bus = &"Efeitos"
 	_bip.stream = _gerar_bip()
 	_bip.volume_db = -23.0
 	_bip.unit_size = 4.0

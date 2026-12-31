@@ -3,7 +3,7 @@ extends Node3D
 ## boneco respira e o carro parado treme um tiquinho na física: por causa dos dois, as 5 lâmpadas com sombra refaziam a
 ## oficina inteira todo quadro (medido no PC do dono: 65 -> 87 fps sem isso). Aqui, no térreo da Drops:
 ##   - carro parado sem ninguém dirigindo: fica PRESO (não treme) e com a sombra de verdade, que só é refeita se algo mexer nele;
-##   - com alguém no volante, ou com a música do jogo tocando (a lataria pula no grave e refaria a sombra todo quadro: 72 fps): fica só com a sombra de contato que já tinha embaixo dele;
+##   - com alguém no volante (30j: a música não conta mais, a lataria parou de pular no grave): fica só com a sombra de contato que já tinha embaixo dele;
 ##   - o boneco ganha uma sombra macia no chão, puxada pro lado contrário da lâmpada mais perto.
 ## Lá fora, no segundo andar e com o carro levantado, tudo volta a fazer sombra de verdade.
 const LAMPADAS := [Vector3(1.6, 3.9, 16.8), Vector3(0.5, 3.9, 25.8), Vector3(6.4, 3.9, 18.0)]     # as do salão com sombra (mapa_cic.gd)
@@ -62,7 +62,7 @@ func _process(dt: float) -> void:
 	if _t <= 0.0:
 		_t = 0.4
 		_boneco = _trocar(m.pessoa, _vale() and _no_terreo(m.pessoa.global_position), _boneco)
-		_carro = _trocar(m.carro, _vale() and (not m.pe or Dados.musica.playing) and m.elev_y < 0.05 and _no_terreo(m.carro.global_position), _carro)
+		_carro = _trocar(m.carro, _vale() and not m.pe and m.elev_y < 0.05 and _no_terreo(m.carro.global_position), _carro)
 	mancha.visible = _boneco and m.pe and m.pessoa.is_visible_in_tree()
 	if mancha.visible:
 		_por_mancha(dt)

@@ -7,7 +7,7 @@ const PASSOS := [
 	["SUSPENSÃO A AR", "O botão da mola (na esquerda) abre o controle do ar:\nsobe e desce o carro. Baixou demais? Raspa nas lombadas!"],
 	["A PÉ", "Aperte A PÉ pra sair do carro e andar com o joystick.\nNa oficina, chegue perto das coisas e use o botão AMARELO:\npegar roda na parede, subir o elevador, instalar, pintar na cabine."],
 	["MAPA", "O mapa fica no canto de cima, na esquerda. Toque nele pra abrir grande.\nD = Drops   N = barracão (carros novos)   E = encontro   C = concessionária   B = blitz"],
-	["GARAGEM E MÚSICA", "GARAGEM: monta o carro (cor, rodas, altura, som).\nMÚSICA: troca a faixa, o volume e a qualidade do gráfico (ALTO ou LEVE)."],
+	["GARAGEM, SOM E CÂMERA", "GARAGEM: monta o carro (cor, rodas, altura, som).\nSOM: música, efeitos e motor. CÂMERA: primeira pessoa e gráfico."],
 ]
 
 var _i := 0

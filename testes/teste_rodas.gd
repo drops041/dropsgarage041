@@ -9,7 +9,7 @@ func _ready() -> void:
 	var c: Dictionary = (d["padrao"] as Dictionary).duplicate(true)
 	c["aro"] = 20
 	c["camber"] = 0
-	c["cor_roda"] = "#c9ccd1"
+	c["cor_roda"] = OS.get_environment("DROPS_COR") if OS.has_environment("DROPS_COR") else "#c9ccd1"
 	var cv := CarroVisual.new()
 	add_child(cv)
 	cv.montar(d, c, false)
@@ -29,6 +29,10 @@ func _ready() -> void:
 	add_child(we)
 	var sol := DirectionalLight3D.new()
 	sol.rotation_degrees = Vector3(-35, 60, 0)
+	if OS.has_environment("DROPS_LUZ"):     # luz mais fraca e de lado, pra ver o relevo
+		sol.light_energy = float(OS.get_environment("DROPS_LUZ"))
+		sol.rotation_degrees = Vector3(-50, 20, 0)
+		env.ambient_light_energy = 0.35
 	add_child(sol)
 	var so := OS.get_environment("DROPS_SO").split(",", false)
 	var ids: Array = []

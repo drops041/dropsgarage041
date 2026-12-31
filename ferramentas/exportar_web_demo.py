@@ -29,7 +29,7 @@ SEMPRE_BASE = ["saveiro_som"]      # peças que o jogo carrega por fora (trio da
 EXCLUIR_BASE = [
     "mapa_cic/*.json", "mapa_cic/blocos/*", "mapa_cic/gerador/*", "mapa_cic/*.bin", "mapa_cic/*.png", "mapa_cic/*.tscn",
     "videos/*", "ferramentas/*", "cenas/historia_abertura.tscn", "imagens/hdri/estacionamento.hdr", "imagens/estudio/*",
-    "audio/mega_funk.mp3", "modelos/cenario/posto*", "modelos/cenario/viatura*", "modelos/cenario/delegacia*",
+    "modelos/cenario/posto*", "modelos/cenario/viatura*", "modelos/cenario/delegacia*",
     "modelos/cenario/sala_gamer*", "modelos/cenario/plantas/arvores/*", "modelos/cenario/grafite*",
     "modelos/personagens/henry*", "modelos/personagens/jack*", "modelos/personagens/steve*", "modelos/personagens/mulher*",
     "modelos/personagens/soldado*", "modelos/personagens/dancarino*", "modelos/personagens/feliz*",

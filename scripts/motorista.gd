@@ -343,6 +343,7 @@ func _tocar_som(qual: String) -> void:
 		return
 	if _som == null:
 		_som = AudioStreamPlayer3D.new()
+		_som.bus = &"Efeitos"
 		_som.unit_size = 5.0
 		_som.max_distance = 45.0
 		_som.volume_db = -3.0

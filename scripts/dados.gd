@@ -37,7 +37,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["revu", "Rev
 	["nc4", "Savoia NC4"], ["weds", "Kranz Bazar"], ["r557", "Rim 557"],
 	["jerez", "Jerez"], ["jettagli", "Jeta GLX"], ["tiguan", "Despacito R"], ["id4", "Volt Aero"],
 	["raptor", "Raptora Beadlock"], ["aco15", "Calota de Fábrica"], ["antera", "Antares 109"], ["vsxv", "Trampo VS"],
-	["gota", "Gota Drops"], ["pingo", "Pingo D'Água"], ["turbina", "Turbina Drops"], ["concava", "Côncava A"], ["campo", "Campo Longo"],
+	["gota", "Gota Drops"], ["feijao", "Feijãozinho"], ["pingo", "Pingo D'Água"], ["turbina", "Turbina Drops"], ["concava", "Côncava A"], ["campo", "Campo Longo"],
 	["tranca16", "Trança 16"], ["trancalm", "Trança LM"], ["rei", "Rei dos Raios"], ["vulcao", "Vulcão 37"], ["samurai", "Samurai M7"], ["mestre", "Mestre S1"],
 	# (29/12) 2ª leva: ferramentas/rodas_3012.py
 	["bav5", "Bávaro 5"], ["bav12", "Bávaro Aço 12"], ["bav16", "Bávaro 16"], ["bav74", "Bávaro 74"], ["bav128", "Bávaro 128"],
@@ -56,7 +56,7 @@ const RODAS := [["work", "Trampo E03"], ["tsw5", "5 Raios Turbo"], ["revu", "Rev
 ## (22/12) VERSÃO DO JOGO: a cada atualização muda esse texto e, na primeira vez que abre, os carros voltam ao
 ## original (modo livre e história). Fica: personagem, roupa, gráficos, música, recordes, dicas e cores salvas.
 ## A regra é sempre começar o teste com os carros como vieram.
-const VERSAO_JOGO := "2026-12-30i"
+const VERSAO_JOGO := "2026-12-30j"
 var resetou_versao := false   # a garagem mostra o aviso uma vez
 const ARQUIVO := "user://garagem.json"
 const ARQUIVO_HISTORIA := "user://historia.json"   # (modo história) carros, dinheiro e progresso separados do modo livre
@@ -126,12 +126,16 @@ var _livre := {}             # guarda o modo livre enquanto joga a história
 var _voltar_historia := false
 
 
-const MUSICAS := [["res://audio/drops-garage.mp3", "Drops Garage"], ["res://audio/mega_funk.mp3", "Set Mega Funk (Xhakinha)"]]
+const MUSICAS := [["res://audio/drops-garage.mp3", "Drops Garage"]]
+const SOM_FESTA := "res://audio/drops-garage.mp3"        # o que toca no galpão, no barracão e na oficina
 var musica: AudioStreamPlayer
 var faixa := 0
 var musica_ligada := true       # (22/12) PARAR desliga TODA música: a do jogo e as caixas de som (fica salvo)
 var _caixas: Array = []          # caixas de som do cenário: [AudioStreamPlayer3D, volume original em dB]
-var volume_musica := 0.8        # 0..1, só a música (os efeitos não mudam)
+var volume_musica := 0.8        # 0..1, só a música
+var volume_efeitos := 0.8       # (30/12) raspada, pneu, porta, ferramentas (80% = como sempre foi)
+var volume_motor := 0.8         # (30/12) ronco, partida e turbo
+var primeira_pessoa := false    # (30/12) câmera escolhida no botão CÂMERA (a pé e dirigindo)
 var tutorial_feito := false     # (v36) dicas da primeira vez já vistas
 var dicas := {}                  # (v37) dicas da oficina já mostradas (elevador, rodas)
 var sala_garagem := "nova"   # (v41) "nova": oficina com textura (pneus, bancada vermelha); "antiga": a sala escura de antes
@@ -301,6 +305,8 @@ func _process(dt: float) -> void:
 		g = clampf((linear_to_db(e) + 42.0) / 30.0, 0.0, 1.0)
 		# sem placa de som o medidor não lê nada: faz a batida no tempo da música (~95 bpm)
 		_sem_sinal = 0.0 if e > 0.0001 else _sem_sinal + dt
+		if _sem_sinal > 0.5:      # por garantia: se o canal foi remontado, pega o medidor de novo
+			_espectro = AudioServer.get_bus_effect_instance(AudioServer.get_bus_index("Musica"), 0) as AudioEffectSpectrumAnalyzerInstance
 		_t += dt
 		if _sem_sinal > 2.0:
 			var b := fposmod(_t * 95.0 / 60.0, 1.0)
@@ -327,6 +333,52 @@ func mudar_volume(v: float) -> void:
 	salvar()
 
 
+## (30/12) canais de som: todo efeito toca no "Efeitos" e tudo do motor passa pelo "VolMotor". 80% = 0 dB, igual à música
+static func criar_canais() -> void:
+	for c: String in ["Efeitos", "VolMotor", "Musica"]:
+		if AudioServer.get_bus_index(c) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, c)
+			AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
+
+
+## (30/12) carro com som instalado toca mais cheio: paredão puxa o grave; trio goiano puxa o grave e o brilho do 6x9 e do tweeter
+var _eq_som: AudioEffectEQ10
+var _som_eq := "off"
+func timbre_do_som(som: String) -> void:
+	if som == _som_eq or _eq_som == null:
+		return
+	_som_eq = som
+	var db: Array = [3.0, 4.5, 3.0, 0.5, -1.0, 0.0, 1.0, 2.0, 3.0, 2.5] if som == "trio" else [2.5, 3.5, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	for i in 10:
+		_eq_som.set_band_gain_db(i, db[i])
+	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Musica"), 1, som != "off")
+
+
+func volume_de(qual: String) -> float:
+	return {"musica": volume_musica, "efeitos": volume_efeitos, "motor": volume_motor}[qual]
+
+
+## muda na hora; quem chama salva quando solta a barra (gravar o arquivo a cada tiquinho engasgava)
+func mudar_volume_de(qual: String, v: float) -> void:
+	v = clampf(v, 0.0, 1.0)
+	match qual:
+		"musica":
+			volume_musica = v
+			aplicar_volume()
+		"efeitos": volume_efeitos = v
+		"motor": volume_motor = v
+	aplicar_canais()
+
+
+func aplicar_canais() -> void:
+	criar_canais()
+	for par in [["Efeitos", volume_efeitos], ["VolMotor", volume_motor]]:
+		var i := AudioServer.get_bus_index(par[0])
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(par[1], 0.0001) / 0.8))
+		AudioServer.set_bus_mute(i, par[1] <= 0.0)
+
+
 ## troca de música (passo 1 = próxima, -1 = anterior); se estava tocando continua tocando
 func proxima_musica(passo := 1) -> void:
 	faixa = posmod(faixa + passo, MUSICAS.size())
@@ -342,8 +394,8 @@ func nome_musica() -> String:
 
 
 ## painelzinho da música (fica em scripts/painel_musica.gd)
-func painel_musica() -> PanelContainer:
-	return PainelMusica.new()
+func painel_musica(completo := false) -> PanelContainer:
+	return PainelMusica.new(completo)
 
 
 func tocar_musica(sim: bool) -> void:
@@ -407,16 +459,24 @@ func _ready() -> void:
 		var lista: Array[Font] = base.fallbacks.duplicate()
 		lista.append(reserva)
 		base.fallbacks = lista
+	criar_canais()
 	musica = AudioStreamPlayer.new()
+	musica.bus = &"Musica"
 	add_child(musica)
 	musica.finished.connect(func(): proxima_musica())   # acabou a música: toca a próxima
 	var lim := AudioEffectHardLimiter.new()   # (23/12) motor + pneu + música juntos passavam do teto e estalavam
 	lim.ceiling_db = -0.5
 	AudioServer.add_bus_effect(0, lim)
+	# (30/12) o medidor fica só na música: antes ouvia o som todo e o motor também mexia os falantes
+	var bm := AudioServer.get_bus_index("Musica")
 	var ef := AudioEffectSpectrumAnalyzer.new()
 	ef.buffer_length = 0.1
-	AudioServer.add_bus_effect(0, ef)
-	_espectro = AudioServer.get_bus_effect_instance(0, AudioServer.get_bus_effect_count(0) - 1) as AudioEffectSpectrumAnalyzerInstance
+	AudioServer.add_bus_effect(bm, ef)
+	_eq_som = AudioEffectEQ10.new()
+	AudioServer.add_bus_effect(bm, _eq_som)
+	AudioServer.set_bus_effect_enabled(bm, 1, false)
+	# pegar o medidor só depois de pôr todos os efeitos: cada efeito novo recria os outros e o antigo passa a ler zero
+	_espectro = AudioServer.get_bus_effect_instance(bm, 0) as AudioEffectSpectrumAnalyzerInstance
 	carros = JSON.parse_string(FileAccess.get_file_as_string("res://carros.json"))
 	if so_oficina():   # (19/12) pré-teste da oficina: só os 3 carros escolhidos
 		carros = carros.filter(func(c): return str(c["id"]) in CARROS_OFICINA)
@@ -453,6 +513,10 @@ func _ready() -> void:
 			dinheiro = maxi(1000000, int(salvo.get("dinheiro", 1000000)))
 			recordes = salvo.get("recordes", {})
 			volume_musica = clampf(float(salvo.get("volume_musica", 0.8)), 0.0, 1.0)
+			volume_efeitos = clampf(float(salvo.get("volume_efeitos", 0.8)), 0.0, 1.0)
+			volume_motor = clampf(float(salvo.get("volume_motor", 0.8)), 0.0, 1.0)
+			aplicar_canais()
+			primeira_pessoa = bool(salvo.get("primeira_pessoa", false))
 			musica_ligada = bool(salvo.get("musica_ligada", true))
 			graficos = str(salvo.get("graficos", "alto"))
 			hora = str(salvo.get("hora", "molhada")) if Hora.NOMES.has(str(salvo.get("hora", "molhada"))) else "molhada"
@@ -685,7 +749,7 @@ func salvar() -> void:
 	var lv := _livre if modo == "historia" else {"idx": idx, "configs": configs, "dinheiro": dinheiro}
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "v50": true, "v51": true, "graf_auto": graf_auto, "teto_vigia": _teto_vigia, "nivel_ultra": nivel_depois if nivel_depois >= 0 else nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": "ultra" if nivel_depois >= 0 else graficos, "sala_garagem": sala_garagem, "hora": hora, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
+		f.store_string(JSON.stringify({"versao": VERSAO_JOGO, "v31": true, "v43": true, "v44": true, "v45": true, "v46": true, "v47": true, "v48": true, "v49": true, "v50": true, "v51": true, "graf_auto": graf_auto, "teto_vigia": _teto_vigia, "nivel_ultra": nivel_depois if nivel_depois >= 0 else nivel_ultra, "visual": visual, "idx": lv["idx"], "carro": carros[lv["idx"]]["id"], "personagem": personagem, "configs": lv["configs"], "dinheiro": lv["dinheiro"], "recordes": recordes, "volume_musica": volume_musica, "volume_efeitos": volume_efeitos, "volume_motor": volume_motor, "primeira_pessoa": primeira_pessoa, "musica_ligada": musica_ligada, "faixa": faixa, "graficos": "ultra" if nivel_depois >= 0 else graficos, "sala_garagem": sala_garagem, "hora": hora, "tutorial": tutorial_feito, "dicas": dicas, "modo": modo, "reforma": reforma}))
 	if modo == "historia":
 		var h := FileAccess.open(ARQUIVO_HISTORIA, FileAccess.WRITE)
 		if h:
@@ -1084,8 +1148,13 @@ static func reais(v: int) -> String:
 	return "R$ " + s + out
 
 
+## (30/12) cor das tábuas do trio goiano. Desenho em ferramentas/estampa_som.py
+const SOM_TABUAS := [["fogo", "Fogo"], ["azul", "Azul neon"], ["verde", "Verde limão"], ["rosa", "Roxo e rosa"], ["drops", "Amarelo Drops"],
+	["preto", "Preto liso"], ["branco", "Branco liso"], ["mdf", "MDF cru"]]
+
+
 func opcoes_som(d: Dictionary) -> Array:
-	var o := [["off", "Só o rádio"]]
+	var o := [["off", "Só o rádio"], ["trio", "Trio goiano"]]
 	if d.get("picape", false) or d.get("bed") != null:
 		o.append(["deitado", "Paredão deitado"])
 		o.append(["on", "Paredão em pé"])

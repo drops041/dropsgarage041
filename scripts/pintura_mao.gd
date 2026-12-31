@@ -65,7 +65,7 @@ var _vol := 0.0
 var _rng := RandomNumberGenerator.new()
 # (20/12) braço do pintor (luva + manga) e escadinha pra alcançar teto e capô
 var _dedos: Node3D                   # indicador e médio no gatilho
-var _gat: Node3D                     # gatilho da pistola
+var _gat: Node3D                     # a pistola inteira (pra apertar o gatilho)
 var _pulso: Node3D
 var _manga: Node3D
 var _aperto := 0.0                   # 0..1 do gatilho puxado
@@ -607,7 +607,7 @@ func _animar_braco(dt: float) -> void:
 	_t_anim += dt
 	_aperto = move_toward(_aperto, 1.0 if _spray else 0.0, dt * 9.0)
 	if _gat:
-		_gat.rotation.x = -0.24 * _aperto
+		PistolaHVLP.apertar(_gat, _aperto)
 	if _dedos:
 		_dedos.rotation.x = -0.24 * _aperto
 	var vel := Vector2(m.pessoa.velocity.x, m.pessoa.velocity.z).length() if m.pessoa else 0.0
@@ -769,7 +769,7 @@ func _montar_pistola() -> void:
 	var ph := f.find_child("pistola_hvlp", true, false) as Node3D
 	if ph:
 		var pn := ph.find_child("punho", true, false) as Node3D
-		_gat = ph.find_child("gatilho", true, false) as Node3D
+		_gat = ph
 		if pn and _braco_do_boneco(pn):
 			pass
 		elif pn:
@@ -789,6 +789,7 @@ func _montar_pistola() -> void:
 	_cor_da_nevoa()
 	if _som == null:
 		_som = AudioStreamPlayer3D.new()
+		_som.bus = &"Efeitos"
 		_som.unit_size = 4.0
 		_som.volume_db = -60.0
 		add_child(_som)
@@ -1767,6 +1768,7 @@ func _montar_wap() -> void:
 		_flocos = Wap.gotas(sup, true)
 	if _som == null:
 		_som = AudioStreamPlayer3D.new()
+		_som.bus = &"Efeitos"
 		_som.unit_size = 4.0
 		_som.volume_db = -60.0
 		add_child(_som)
@@ -1839,6 +1841,7 @@ func _montar_ferramenta() -> void:
 		_braco_do_boneco(mt)             # (22/12) a mão do boneco segura o cabo
 		if _som_bate == null:
 			_som_bate = AudioStreamPlayer3D.new()
+			_som_bate.bus = &"Efeitos"
 			_som_bate.stream = _som_martelo()
 			_som_bate.unit_size = 4.0
 			_som_bate.volume_db = -4.0
@@ -1850,6 +1853,7 @@ func _montar_ferramenta() -> void:
 		_bico = lx.get_node("ponta") as Node3D
 		if _som == null:
 			_som = AudioStreamPlayer3D.new()
+			_som.bus = &"Efeitos"
 			_som.unit_size = 4.0
 			_som.volume_db = -60.0
 			add_child(_som)

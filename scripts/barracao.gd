@@ -3,7 +3,7 @@ extends Node
 ## (v34) BARRACÃO do evento dos carros novos, no terreno vazio do lado direito da Drops (de quem olha da rua).
 ## Fechado (paredes de bloco, telhado de zinco com tesouras), portão de enrolar aberto na frente pra entrar
 ## de carro, piso de epóxi com vagas pintadas, grafite nas paredes, os carros novos montados (rebaixados,
-## rodas boas, neon, portas abertas), galera e Mega Funk lá dentro.
+## rodas boas, neon, portas abertas), galera e música lá dentro.
 ## Coordenadas locais: origem no meio da frente do lote (na calçada), +Z aponta pra rua, o lote vai até z = -30.
 
 const LARG := 16.0          # largura do lote (x de -8 a 8)
@@ -339,7 +339,7 @@ func _pessoa(p: Array, arq: String) -> void:
 
 func _som() -> void:
 	som = AudioStreamPlayer3D.new()
-	som.stream = load("res://audio/mega_funk.mp3")
+	som.stream = load(Dados.SOM_FESTA)
 	if som.stream is AudioStreamMP3:
 		(som.stream as AudioStreamMP3).loop = true
 	som.volume_db = -5.0

@@ -66,7 +66,7 @@ var ar_label: Label
 var toast_l: Label
 var toast_t := 0.0
 var raspa_msg_t := -99.0
-var faisca: CPUParticles3D
+var faisca: Node3D                   # (30/12) scripts/faiscas.gd: ferro no chão (faísca, clarão e rangido)
 var fumaca: Array[CPUParticles3D] = []
 var som_ar: AudioStreamPlayer
 var som_raspa: AudioStreamPlayer3D
@@ -121,7 +121,10 @@ var sem_areas := OS.has_environment("DROPS_TESTE") and OS.get_environment("DROPS
 var cam_teste := Transform3D()                  # quanto o elevador da oficina levantou o carro
 var ape_yaw := 0.0
 var ape_pitch := -0.1       # (18/12) primeira pessoa: olhar pra cima/baixo
-var primeira_pessoa := false # (18/12) a pé: terceira pessoa; V troca pra primeira (pintando é sempre primeira)
+var primeira_pessoa := false # (18/12) a pé: terceira pessoa; V troca pra primeira (pintando é sempre primeira). (30/12) dirigindo também
+var dentro                      # (30/12) scripts/camera_dentro.gd: os olhos do motorista
+var painel_som: Control
+var painel_cam: Control
 var _em_1p := false
 var stick: Control
 var stick_bola: TextureRect
@@ -149,12 +152,15 @@ func _ready() -> void:
 		_predios()
 		_lombadas()
 	cam = Camera3D.new()
+	dentro = load("res://scripts/camera_dentro.gd").new(self)
+	primeira_pessoa = Dados.primeira_pessoa and not _teste
 	cam.fov = 62.0
 	cam.far = 700.0
 	add_child(cam)
 	cam.current = true
 	musica = Dados.musica
 	som_ar = AudioStreamPlayer.new()
+	som_ar.bus = &"Efeitos"
 	som_ar.stream = _som("res://audio/suspensao.mp3", true)
 	if som_ar.stream == null:
 		som_ar.stream = _ruido(0.55, 0.9, 5200.0)
@@ -767,9 +773,9 @@ func _galpao(hx: Transform3D) -> void:
 	nome.outline_modulate = Color(0, 0, 0)
 	nome.position = Vector3(0, BEIRAL + 1.3, GALPAO_Z + 0.3)
 	raiz.add_child(nome)
-	# o som do encontro: Mega Funk tocando dentro do galpão (chegando perto você escuta)
+	# o som do encontro: música tocando dentro do galpão (chegando perto você escuta)
 	som_galpao = AudioStreamPlayer3D.new()
-	som_galpao.stream = load("res://audio/mega_funk.mp3")
+	som_galpao.stream = load(Dados.SOM_FESTA)
 	if som_galpao.stream is AudioStreamMP3:
 		(som_galpao.stream as AudioStreamMP3).loop = true
 	som_galpao.unit_size = 14.0
@@ -1004,44 +1010,12 @@ func _lombadas() -> void:
 
 # ---------------------------------------------------------------- faísca, fumaça e sons
 func _efeitos() -> void:
-	# faíscas finas: pontinhos pequenos que somem rápido (cor vai de branco-amarelo pra laranja e apaga)
-	faisca = CPUParticles3D.new()
-	faisca.emitting = false
-	faisca.amount = 90
-	faisca.lifetime = 0.28
-	faisca.explosiveness = 0.0
-	faisca.randomness = 0.5
-	faisca.direction = Vector3(0, 0.6, -1)
-	faisca.spread = 35.0
-	faisca.initial_velocity_min = 1.5
-	faisca.initial_velocity_max = 3.8
-	faisca.gravity = Vector3(0, -9, 0)
-	faisca.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	faisca.emission_box_extents = Vector3(0.25, 0.01, 0.1)
-	faisca.scale_amount_min = 0.4
-	faisca.scale_amount_max = 1.0
-	var curva := Curve.new()
-	curva.add_point(Vector2(0, 1))
-	curva.add_point(Vector2(1, 0.15))
-	faisca.scale_amount_curve = curva
-	var rampa := Gradient.new()
-	rampa.set_color(0, Color(1.0, 0.95, 0.7, 1.0))
-	rampa.set_color(1, Color(1.0, 0.35, 0.05, 0.0))
-	rampa.add_point(0.45, Color(1.0, 0.7, 0.25, 0.9))
-	faisca.color_ramp = rampa
-	var q := QuadMesh.new()
-	q.size = Vector2(0.035, 0.035)
-	var fm := StandardMaterial3D.new()
-	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	fm.vertex_color_use_as_albedo = true
-	fm.albedo_texture = _bolinha()
-	q.material = fm
-	faisca.mesh = q
+	faisca = load("res://scripts/faiscas.gd").new()
+	faisca.name = "Faiscas"
 	add_child(faisca)
+	faisca.iniciar(self)
 	som_raspa = AudioStreamPlayer3D.new()
+	som_raspa.bus = &"Efeitos"
 	som_raspa.stream = _som("res://audio/raspada.mp3", true)
 	if som_raspa.stream == null:
 		som_raspa.stream = _ruido(0.35, 0.35, 2600.0, true)
@@ -1052,17 +1026,19 @@ func _efeitos() -> void:
 		ronco = RoncoMotor.new()
 		add_child(ronco)
 	som_motor = AudioStreamPlayer3D.new()
+	som_motor.bus = &"VolMotor"
 	som_motor.stream = _som("res://audio/motor.ogg", true)
 	som_motor.unit_size = 10.0
 	som_motor.volume_db = -12.0
-	som_motor.bus = "Master"
 	add_child(som_motor)
 	som_pneu = AudioStreamPlayer3D.new()
+	som_pneu.bus = &"Efeitos"
 	som_pneu.stream = RoncoMotor._laco("pneu.wav") if RoncoMotor.existe() else _som("res://audio/pneu.ogg", true)
 	som_pneu.unit_size = 10.0
 	som_pneu.volume_db = -60.0
 	add_child(som_pneu)
 	som_partida = AudioStreamPlayer3D.new()
+	som_partida.bus = &"VolMotor"
 	som_partida.stream = _som("res://audio/partida.ogg", false)
 	som_partida.unit_size = 10.0
 	som_partida.volume_db = -4.0
@@ -1151,6 +1127,8 @@ func _ruido(dur: float, decai: float, corte: float, laco := false) -> AudioStrea
 
 # ---------------------------------------------------------------- carro
 func _criar_carro(pos: Vector3, giro: float) -> void:
+	if dentro:
+		dentro.sair()                    # o carro velho vai embora: solta o vidro e a cabeça antes
 	if oficina:
 		oficina.rodas_no_lugar()   # (30/12) roda tirada fica no chão da oficina: carro novo vem com as dele
 	if carro:
@@ -1469,6 +1447,9 @@ func _sons_carro(dt: float, vel: float, acel: float, freio: float, mao: bool) ->
 		if not pe and _motor_ligado and not ronco.ligado:
 			ronco.ligar()
 		var prep: Array = Dados.MOTOR[clampi(int(cfg.get("motor", 0)), 0, Dados.MOTOR.size() - 1)]
+		ronco.do_carro(dados, int(cfg.get("motor", 0)))
+		if visual.painel:
+			visual.painel.ligar(ronco.ligado)
 		ronco.atualizar(dt, vel, maxf(10.0, float(dados.get("vmax", 50)) * 0.9 * float(prep[3])), 0.0 if pe else acel, mao)
 		_som_pneu(dt, vel, freio, mao)
 		return
@@ -1632,7 +1613,8 @@ func _suspensao(dt: float) -> void:
 	var cr: Vector3 = _susp["corpo"]            # inclinação (x, z) e altura da lataria
 	cr.x = lerpf(cr.x, -atan((hf - hr) / (float(dados["axF"]) - float(dados["axR"]))), 0.5)
 	cr.z = lerpf(cr.z, atan(((hs[1] + hs[3]) - (hs[0] + hs[2])) / 2.0 / (visual.x_roda() * 2.0)), 0.5)
-	var alt_c := media - float(dados["wy"]) + _quique() + sobe
+	_bater_som()
+	var alt_c := media - float(dados["wy"]) + sobe
 	cr.y = lerpf(cr.y, alt_c, 0.3) if _susp["ok"] else alt_c
 	_susp["corpo"] = cr
 	if not _susp["ok"]:
@@ -1707,48 +1689,47 @@ func _salvar_desgaste(dg: Dictionary) -> void:
 
 
 ## pula no grave quando o som tá ligado e a música tocando
-func _quique() -> float:
-	if not musica.playing:
-		visual.bater(0.0)
-		return 0.0
-	var g := Dados.grave
-	visual.bater(g)   # cone dos alto-falantes batendo
-	var forca := 0.012 if str(cfg.get("som", "off")) == "off" else (0.045 if str(cfg.get("som", "")) == "deitado" else 0.032)
+func _bater_som() -> void:
+	Dados.timbre_do_som(str(cfg.get("som", "off")))
+	var g: float = Dados.grave if musica.playing else 0.0
+	visual.bater(g)   # só o cone do sub bate (30j: o carro não pula mais com a música)
 	visual.pulsar_neon(g)
-	return -g * g * forca
 
 
-## o assoalho encostou na lombada?
+## o assoalho encostou na lombada? (a raspada por estar baixo, na guia e na freada é conta do faiscas.gd)
 func _raspar(dt: float, vel: float) -> void:
 	var pior := 0.0
-	var onde := Vector3.ZERO
-	var meia := float(dados["W"]) / 2.0 - 0.3
-	for lx in [-meia, 0.0, meia]:
-		for k in 7:
-			var lz := lerpf(visual.tras_z + 0.4, visual.frente_z - 0.4, k / 6.0)
-			var p: Vector3 = visual.corpo.global_transform * Vector3(lx, visual.piso, lz)
-			var h := altura_lombada(p.x, p.z)
-			if h <= 0.0:
-				continue
-			var chao := mapa.altura(p.x, p.z)
-			var entra := chao + h - p.y + 0.03      # o escapamento fica uns 3 cm abaixo do assoalho
-			if entra > pior:
-				pior = entra
-				onde = Vector3(p.x, chao + h, p.z)
-	var raspando := pior > 0.004 and absf(vel) > 0.6
-	faisca.emitting = raspando
-	if raspando:
-		faisca.global_transform = Transform3D(carro.global_basis, onde)   # espirra pra trás do carro
+	var onde_z := 0.0
+	var c0 := carro.global_position
+	if lombadas.any(func(b): return absf(c0.x - float(b[0])) < 15.0 and absf(c0.z - float(b[1])) < 15.0):      # sem lombada perto não precisa olhar os 21 pontos
+		var meia := float(dados["W"]) / 2.0 - 0.3
+		for lx in [-meia, 0.0, meia]:
+			for k in 7:
+				var lz := lerpf(visual.tras_z + 0.4, visual.frente_z - 0.4, k / 6.0)
+				var p: Vector3 = visual.corpo.global_transform * Vector3(lx, visual.piso, lz)
+				var h := altura_lombada(p.x, p.z)
+				if h <= 0.0:
+					continue
+				var entra: float = mapa.altura(p.x, p.z) + h - p.y + 0.03      # o escapamento fica uns 3 cm abaixo do assoalho
+				if entra > pior:
+					pior = entra
+					onde_z = lz
+	if pior > 0.004 and absf(vel) > 0.6:
 		carro.brake = maxf(carro.brake, 2.0 + pior * 40.0)  # segura um pouquinho, sem parar o carro
 		tremor = maxf(tremor, minf(0.22, pior * 2.5 + 0.05))
-		raspa_som_t = 0.45   # toca pelo menos um pedacinho mesmo na lombada rápida
-		som_raspa.volume_db = 2.0
+	faisca.passo(dt, vel, pior, onde_z)
+	var f: float = faisca.forca
+	if faisca.emitting:
+		tremor = maxf(tremor, 0.035 * f)
+		raspa_som_t = 0.12   # toca pelo menos um pedacinho mesmo na lombada rápida
+		som_raspa.volume_db = move_toward(som_raspa.volume_db, lerpf(-26.0, -5.0, sqrt(f)), dt * 220.0)
 		if not som_raspa.playing:
-			som_raspa.play(randf_range(0.0, 2.0))
+			som_raspa.volume_db = -30.0
+			som_raspa.play(randf_range(0.6, 2.6))
 	elif som_raspa.playing:
 		raspa_som_t -= dt
 		if raspa_som_t <= 0.0:
-			som_raspa.volume_db -= dt * 70.0
+			som_raspa.volume_db -= dt * 110.0
 			if som_raspa.volume_db < -40.0:
 				som_raspa.stop()
 
@@ -1833,6 +1814,11 @@ func _process(dt: float) -> void:
 	_interpolar_carro()
 	if motorista:
 		motorista.quadro(dt)
+	var quer_dentro: bool = primeira_pessoa and not pe and not foto and intro <= 0.0 and not usar_cam_teste and motorista != null and motorista.fase == "dirige" \
+			and not (oficina and (oficina.dina.ativo or oficina.elev.ativo or oficina.elev.andando))
+	if dentro.ligada and not quer_dentro:
+		dentro.sair()
+		cam.fov = 62.0
 	if usar_cam_teste:
 		cam.global_transform = cam_teste
 		return
@@ -1903,6 +1889,9 @@ func _process(dt: float) -> void:
 	if _intro_freio:
 		_intro_freio = false
 		Input.action_release("frear")
+	if quer_dentro:
+		dentro.quadro(dt)
+		return
 	var frente := xf_liso.basis.z
 	frente.y = 0.0
 	frente = frente.normalized().rotated(Vector3.UP, cam_yaw)
@@ -1964,6 +1953,8 @@ func _unhandled_input(e: InputEvent) -> void:
 					ape_pitch = clampf(ape_pitch - d.relative.y * 0.006, -1.3, 1.2)
 			else:
 				cam_yaw = wrapf(cam_yaw - d.relative.x * 0.008, -PI, PI)
+				if dentro.ligada:
+					dentro.olhar(d.relative.y * 0.005)
 
 
 func teletransportar(pos: Vector3, giro: float, ao_chao := true) -> void:
@@ -2486,6 +2477,8 @@ func _input(e: InputEvent) -> void:
 				ape_pitch = clampf(ape_pitch - rel.y * 0.005, -1.3, 1.2)
 		else:
 			cam_yaw = wrapf(cam_yaw - rel.x * 0.006, -PI, PI)
+			if dentro.ligada:
+				dentro.olhar(rel.y * 0.004)
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k := (e as InputEventKey).physical_keycode
 		if oficina and oficina.dina and (oficina.dina.tecla(k) or oficina.elev.tecla(k)):
@@ -2507,9 +2500,9 @@ func _input(e: InputEvent) -> void:
 		elif k == KEY_N:   # (22/12) liga/desliga toda a música, em qualquer lugar
 			Dados.tocar_musica(not Dados.som_ligado())
 			toast("MÚSICA LIGADA (N desliga)" if Dados.musica_ligada else "MÚSICA DESLIGADA (N liga)", 1.4)
-		elif k == KEY_V and pe and not (oficina and oficina.mao and oficina.mao.ativo):
-			primeira_pessoa = not primeira_pessoa
-			toast("PRIMEIRA PESSOA (V volta)" if primeira_pessoa else "TERCEIRA PESSOA (V troca)", 1.2)
+		elif k == KEY_V and not (oficina and oficina.mao and oficina.mao.ativo):
+			mudar_camera(not primeira_pessoa)
+			toast("PRIMEIRA PESSOA (V volta)" if primeira_pessoa else "CÂMERA NORMAL (V troca)", 1.2)
 		elif k == KEY_ESCAPE and oficina and oficina.pintando:
 			oficina.fechar_pintura()
 		elif false and k == KEY_G and pe and pessoa:
@@ -2619,6 +2612,24 @@ func _estilo(cor: Color, borda: Color, raio := 10) -> StyleBoxFlat:
 ## (18/12 noite) botões com ícone e o estilo do tema (tema/tema_jogo.tres): vidro escuro, sombra, amarelo no mouse
 const ICONES_UI := {"garagem": "garagem", "carro": "carro", "musica": "musica", "foto": "foto", "camera": "camera",
 	"entrar": "entrar", "descer": "ape", "dancar": "danca"}
+## abre (ou fecha) o painel embaixo do botão dele; 'direita' = onde fica a beirada direita, a partir do botão
+func _abrir_painel(p: Control, outro: Control, direita: float) -> void:
+	outro.visible = false
+	p.visible = not p.visible
+	p.size = p.get_combined_minimum_size()
+	p.position = Vector2(direita - p.size.x, 54.0)
+
+
+## (30/12) câmera normal (de fora) ou primeira pessoa, a pé e dirigindo. Fica salvo
+func mudar_camera(dentro_: bool) -> void:
+	primeira_pessoa = dentro_
+	Dados.primeira_pessoa = dentro_
+	Dados.salvar()
+	cam_yaw = 0.0
+	if painel_cam:
+		painel_cam.atualiza()
+
+
 func _botao_ui(texto: String, nome: String) -> Button:
 	var b := Button.new()
 	b.text = Dados.sem_tecla(texto.trim_prefix("♫ ").trim_prefix("◎ "))
@@ -2667,13 +2678,11 @@ func _hud() -> void:
 			Carregando.ir("res://cenas/oficina_demo.tscn")
 		else:
 			Carregando.durante(_proximo_carro, "Trazendo o carro"))
-	var bm := _botao_ui("♫ MÚSICA", "musica")
-	var pm := Dados.painel_musica()   # tocar/parar, trocar de música e volume só da música
-	bm.add_child(pm)
-	pm.position = Vector2(-150, 56)
-	bm.pressed.connect(func(): pm.visible = not pm.visible)
-	if OS.has_environment("DROPS_PAINEL"):
-		pm.visible = true
+	# (30/12) SOM: música, efeitos e motor. CÂMERA: normal ou primeira pessoa, gráfico e hora. Um painel fecha o outro
+	var bm := _botao_ui("♫ SOM", "musica")
+	painel_som = Dados.painel_musica()
+	bm.add_child(painel_som)
+	bm.pressed.connect(func(): _abrir_painel(painel_som, painel_cam, 118.0))
 	_botao_ui("FOTO", "foto").pressed.connect(entrar_foto)
 	# (29/12) botãozinho do farol: um clique liga farol e milha, dois cliques ligam a barra limpa (tecla L faz igual)
 	var bl := _botao_ui("", "luz")
@@ -2683,7 +2692,14 @@ func _hud() -> void:
 	bl.custom_minimum_size = Vector2(56, 56)
 	bl.pressed.connect(clique_luz)
 	_cor_botao_luz()
-	_botao_ui("◎ CÂMERA", "camera").pressed.connect(func(): cam_yaw = 0.0)
+	var bc := _botao_ui("◎ CÂMERA", "camera")
+	painel_cam = load("res://scripts/painel_camera.gd").new(self)
+	bc.add_child(painel_cam)
+	bc.pressed.connect(func():
+		cam_yaw = 0.0
+		_abrir_painel(painel_cam, painel_som, -8.0))      # do lado esquerdo do GARAGEM / CARRO / A PÉ, sem cobrir nenhum
+	if OS.has_environment("DROPS_PAINEL"):
+		(bc if OS.get_environment("DROPS_PAINEL") == "camera" else bm).pressed.emit()
 	# botão da mola: suspensão a ar (no carro abre o painel; a pé abre o app no celular)
 	var bmola := _botao_ui("", "ar")
 	bmola.custom_minimum_size = Vector2(78, 78)
@@ -2935,7 +2951,7 @@ func _posicionar_botoes() -> void:
 		(botoes[k] as Button).reset_size()
 	botoes["garagem"].position = Vector2(t.x - m - bw, m + 70)
 	botoes["carro"].position = Vector2(t.x - m - bw, m + 134)
-	botoes["musica"].position = Vector2(t.x - m - 300, m)
+	botoes["musica"].position = Vector2(t.x - m - 276, m)
 	botoes["foto"].position = Vector2(t.x - m - 600, m)
 	if foto_ui:
 		foto_ui.size = t
@@ -5139,7 +5155,7 @@ func _roteiro_teste() -> void:
 	if OS.get_environment("DROPS_TESTE") == "areas":
 		_teste_areas()
 		return
-	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora", "sombras"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
+	if OS.get_environment("DROPS_TESTE") in ["dina", "andar", "macaco", "peso", "rolo", "alivio", "cpu", "perto", "sombra", "celular", "guia", "passeio", "conta", "chao", "chapa", "olho", "desce", "ladeira", "porta", "luz", "afunda", "revisao", "roda", "hora", "sombras", "faisca", "dentro"]:      # (24/12) roteiros em testes/passos_dina.gd e passos_andar.gd
 		if not _ta.has("obj"):
 			_ta["obj"] = load("res://testes/passos_%s.gd" % OS.get_environment("DROPS_TESTE")).new(self)
 		_ta["obj"].passo()

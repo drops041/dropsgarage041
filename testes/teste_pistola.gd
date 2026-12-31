@@ -24,12 +24,12 @@ func _ready() -> void:
 	g.scale = Vector3.ONE * 10.0
 	g.rotation.x = -PI / 2.0   # +Z da pistola (caneca) vira +Y (pra cima); bico (+Y) vira -Z
 	var cam := Camera3D.new()
-	cam.fov = 40
+	cam.fov = 48
 	add_child(cam)
 	var vistas := {"lado": Vector3(4.6, 0.5, -0.6), "tras34": Vector3(2.6, 1.4, 3.0), "frente34": Vector3(-2.4, 1.2, -3.6)}
 	for k in vistas:
 		cam.position = vistas[k]
-		cam.look_at(Vector3(0, 0.45, -0.6))
+		cam.look_at(Vector3(0, 0.75, -0.3))
 		await get_tree().create_timer(1.5).timeout
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_FOTO") % k)
 	get_tree().quit()

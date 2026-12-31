@@ -670,6 +670,7 @@ func _montar_arma() -> void:
 	var pega := Transform3D()
 	_boina = null
 	_som = AudioStreamPlayer3D.new()
+	_som.bus = &"Efeitos"
 	_som.unit_size = 4.0
 	add_child(_som)
 	match tipo:

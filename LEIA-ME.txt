@@ -8,6 +8,31 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+TRIO GOIANO, PAINÉIS, PRIMEIRA PESSOA, FAÍSCA E TURBO (30/12, versão 2026-12-30j)
+- TRIO GOIANO (aba SOM, scripts/trio_goiano.gd). Picape: caçamba cheia de sub pra cima, 6x9 e tweeter no vão da tampa, arte da Drops dentro da tampa.
+  Porta-malas: caixa com os subs pra cima e os 6x9 pra trás. Portas da frente: painel de 6x9 (medidas em scripts/portas_som.json, feitas por
+  ferramentas/medir_porta_som.py; carro com porta nova: rode de novo). Estampa: ferramentas/estampa_som.py. Cor do LED = cor do neon do carro.
+- COR DAS TÁBUAS do trio: menu SOM, "Cor das tábuas" (Dados.SOM_TABUAS, guardada em cfg "som_tabua"). Cor nova: pôr em ESTAMPAS ou LISAS no
+  ferramentas/estampa_som.py, rodar e acrescentar na lista. A tábua fica parada; os furos dela são feitos em shaders/estampa_furada.gdshader.
+- SUB novo: cone liso com o "D" do logo no meio. Desenho em ferramentas/falante_arte.py, relevo e movimento em shaders/alto_falante.gdshader ("anda").
+- RODA FEIJÃOZINHO (feijao): o modelo que o dono fez no Meshy, refeito limpo com as mesmas medidas (ferramentas/roda_feijao.py). Calotinha lisa, sem escrito.
+- PISTOLA DE PINTURA nova, também do dono no Meshy (ferramentas/pistola_meshy.py modelo.glb): saíram as marcas, entrou o logo da Drops na caneca e DROPS no
+  cabo. A fita colorida na caneca mostra a cor da tinta. O gatilho aperta por deformação (PistolaHVLP.apertar).
+- MÚSICA: a do Xhakinha saiu do jogo (não tem autorização). Galpão, barracão e oficina tocam Dados.SOM_FESTA. As novas entram quando o dono escolher;
+  ferramentas/eletrofunk.py compõe as nossas.
+- SÓ O SUB SE MEXE com a música (o dono pediu): o carro não pula mais e o 6x9 fica parado. Quanto o cone anda: "amp" no tampao_som.gd e CarroVisual.bater.
+- A batida (Dados.grave) vem do canal "Musica", que só tem a música: motor e raspada não mexem mais o falante. Conferir: testes/teste_batida.tscn (precisa de som).
+  CUIDADO: pôr outro efeito nesse canal recria o medidor; pegue o _espectro só depois de todos.
+- Carro com som instalado toca com mais grave (Dados.timbre_do_som).
+- TAMPA DA CAÇAMBA da saveirog5 agora abre (ferramentas/cortar_tampa.py). Na ranger o forro da caçamba não abre mais junto (soltar_da_tampa.py).
+- PAINÉIS (scripts/painel_carro.gd): 21 carros que vinham com o painel vazio têm mostrador com ponteiro de giro e velocidade, que acende à noite.
+  Arte sem marca: ferramentas/painel_arte.py -> imagens/painel/. Lugar e tamanho em PAINEIS; "cores" pinta o plástico que veio claro.
+- PRIMEIRA PESSOA dirigindo (scripts/camera_dentro.gd): botão CÂMERA ou tecla V. Hilux, Fortuner e Monaro têm o volante na direita: olha de lá, sem o boneco.
+- Botão SOM (música liga/desliga, volume da música, dos efeitos e do motor) e botão CÂMERA (normal ou 1ª pessoa, LEVE/ALTO/ULTRA, hora).
+- FAÍSCA (scripts/faiscas.gd): sai quando o carro raspa de verdade (baixo no asfalto, lombada, guia, freada forte), com luz laranja e som de plástico raspando.
+- TURBO "stu-tu-tu": só em carro com turbina, de fábrica ou com o Estágio 3 (ronco_motor.gd). Os sons saem de ferramentas/sons_faisca_turbo.py.
+- Fotos: testes/fotos_dentro.tscn (painéis), testes/fotos_trio.tscn, testes/teste_faisca.tscn (DROPS_DENTRO=1 = de dentro, à noite). DROPS_SO escolhe os carros.
+
 CARROS BONITOS DE PERTO (30/12, versão 2026-12-30i)
 - Só saveirog5 e uno por enquanto, no ALTO/ULTRA do PC (lista CarroVisual.DE_PERTO). Os outros carros não mudam. Medidas no MUDANCAS_CODE.md.
 - Lâmpadas da Drops no verniz e no vidro: scripts/shaders/lampadas.gdshaderinc. Cada tubo é uma linha de A até B, na medida da Drops.

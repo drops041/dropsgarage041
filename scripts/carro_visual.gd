@@ -9,6 +9,8 @@ var corpo := Node3D.new()        # tudo que desce quando rebaixa
 var modelo: Node3D
 var rodas: Array[Node3D] = []    # rodas da garagem
 var com_rodas := true
+const PAINEL := preload("res://scripts/painel_carro.gd")
+var painel: Node3D = null                # (30/12) mostrador com ponteiro, rádio e saídas de ar (só nos carros que vieram com o painel vazio)
 var suspensao: SuspensaoCarro = null   # (30/12) disco, bolsa de ar e bandeja atrás de cada roda (só no carro do jogador)
 var enfeite := false             # (29/12) carro que só enfeita (loja, rua, encontro): o motor só é montado se abrir o capô
 var mat_pintura := ShaderMaterial.new()
@@ -90,6 +92,8 @@ func _m3(cfg: Dictionary) -> void:
 	_ajustar_detalhe()
 	_sombra_simples()
 	_por_vaos()
+	if not enfeite:
+		painel = PAINEL.por(self, str(d["id"]))
 	_registrar_repouso()
 	_carregar_camada(cfg)
 	_carregar_lixa()
@@ -906,7 +910,11 @@ static func arquivos(dd: Dictionary, cfg: Dictionary) -> Array:
 	r.append("res://modelos/carros/sombra/%s.res" % dd["id"])
 	if de_perto(dd):
 		r.append("res://modelos/carros/vaos/%s.res" % dd["id"])
-	if str(cfg.get("som", "off")) != "off":        # (30f) o paredão era lido na hora de montar: 270 ms parado
+	if str(cfg.get("som", "off")) == "trio":
+		var TG := load("res://scripts/trio_goiano.gd")
+		for q in ["estampa", "tampa"]:
+			r.append(TG.imagem(q, str(cfg.get("som_tabua", "fogo"))))
+	elif str(cfg.get("som", "off")) != "off":        # (30f) o paredão era lido na hora de montar: 270 ms parado
 		r.append("res://modelos/extras/%s.glb" % ("paredao" if str(cfg["som"]) == "on" and dd.get("bed") != null else "caixa"))
 	for lado in ["t", "f", "r", "p"]:               # (30f) farol e lanterna desenhados: a imagem era aberta na hora de montar (20 ms)
 		for n in ["", "_n"]:
@@ -953,10 +961,18 @@ func _achar_cones() -> void:
 		elif ab.size.z <= ab.size.y:
 			eixo = Vector3.BACK
 		var amp := float(mi.get_meta("amp", 0.012 if tampao else 0.018))  # metros de verdade no grave máximo
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # cone batendo não pode refazer a sombra da oficina todo quadro
 		_cones.append([mi, mi.position, (mi.basis * eixo).normalized(), amp, Vector3.ZERO])
+	_led_som = _trio.get("led")
 
+
+var _led_som: StandardMaterial3D = null       # LED da caixa: brilha na batida
 
 func bater(g: float) -> void:
+	if _led_som:
+		_led_som.emission_energy_multiplier = 0.7 + 3.2 * g * g
+	for m: ShaderMaterial in _trio.get("subs", []):
+		m.set_shader_parameter("anda", g * 0.024)
 	for cn in _cones:
 		var mi := cn[0] as Node3D
 		if not is_instance_valid(mi) or not mi.is_inside_tree():
@@ -972,9 +988,7 @@ func bater(g: float) -> void:
 func pulsar() -> void:
 	var g := Dados.grave
 	bater(g)
-	var s: String = c.get("som", "off")
-	var k := 0.012 if s == "off" else (0.045 if s == "deitado" else 0.032)
-	corpo.position.y = base_y - g * g * k
+	corpo.position.y = base_y        # (30j, pedido do dono) o carro não pula mais com a música: só o sub bate
 	pulsar_neon(g)
 
 
@@ -1551,8 +1565,13 @@ static func _brilho() -> Texture2D:
 
 
 # ---------------------------------------------------------------- som (caçamba / porta-malas)
+var _trio := {}
 func _som() -> void:
 	_cones.clear()
+	for n in _trio.get("soltos", []):          # o que ficou nas portas e na tampa
+		if is_instance_valid(n):
+			n.queue_free()
+	_trio = {}
 	if som_no:
 		som_no.queue_free()
 		som_no = null
@@ -1563,7 +1582,11 @@ func _som() -> void:
 	corpo.add_child(som_no)
 	var W := float(d["W"])
 	var bed = d.get("bed")
-	if s == "tampao" and d.has("tampao_forma"):
+	if s == "trio":                            # (30/12) caçamba ou porta-malas, tampa e portas (scripts/trio_goiano.gd)
+		var tom: String = Dados.NEONS.get(c.get("neon", "off"), "")
+		var TG := load("res://scripts/trio_goiano.gd")
+		_trio = TG.montar(self, d, Color(tom if tom != "" else TG.COR_LED))
+	elif s == "tampao" and d.has("tampao_forma"):
 		som_no.add_child(TampaoSom.criar(d))   # (23/12) no formato da caçamba de cada picape
 	elif s == "on" and bed != null:
 		# paredão em pé, encostado na cabine, virado pra trás
@@ -1862,6 +1885,16 @@ func _materiais(raiz: Node) -> void:
 				# material original (texturas PBR do modelo) fica como veio — só o "espelho preto" é corrigido:
 				# vários modelos vêm com plástico/banco de aspereza 0 (painel e banco viravam espelho com o reflexo novo)
 				var sm0 := mat as StandardMaterial3D
+				var cp: Color = PAINEL.cor_de(str(d["id"]), mat)
+				if sm0 and cp.a > 0.0:                    # (30/12) plástico do painel que veio branco: vira a cor de verdade
+					if not cache.has([mat, "painel"]):
+						var pl := sm0.duplicate() as StandardMaterial3D
+						pl.albedo_color = cp
+						pl.roughness = 0.62
+						pl.metallic_specular = 0.35
+						cache[[mat, "painel"]] = pl
+					m.set_surface_override_material(i, cache[[mat, "painel"]])
+					continue
 				if sm0 and cls == "interior" and de_perto(d) and sm0.albedo_color.get_luminance() < 0.3 and sm0.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 					# (30i) interior preto some dentro do carro fechado, mesmo com o vidro claro: vira cinza-chumbo
 					if not cache.has([mat, "claro"]):

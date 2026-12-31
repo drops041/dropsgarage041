@@ -20,12 +20,16 @@ var rpm := LENTA
 var marcha := 0
 var ligado := false
 var volume := 0.0                  # dB a mais (câmera de dentro, abertura...)
-var turbo := true
+var turbo := false                 # (30/12) só carro com turbina: de fábrica ou com o Estágio 3 (antes todo carro espirrava)
+var turbina := 1.0                 # tamanho/força do flutter: 0,75 original, 1 mexido, acima disso turbina grande
+var flutters := 0                  # quantos já soltou (pro teste)
 var _st: AudioStreamSynchronized
 var _motor: AudioStreamPlayer3D
 var _partida: AudioStreamPlayer3D
 var _estouro: AudioStreamPlayer3D
-var _espirro: AudioStreamPlayer3D
+var _espirro: AudioStreamPlayer3D        # o "stu-tu-tu" (ferramentas/sons_faisca_turbo.py)
+var _tus := {"a": [], "b": []}
+var _ultimo := -1
 var _estouros: Array[AudioStream] = []
 var _gas := 0.0                    # pé suave 0..1
 var _t_troca := 0.0                # >0: no meio da troca (embreagem)
@@ -56,7 +60,8 @@ static func _barramento() -> void:
 	AudioServer.add_bus()
 	var i := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(i, BUS)
-	AudioServer.set_bus_send(i, "Master")
+	Dados.criar_canais()
+	AudioServer.set_bus_send(i, "VolMotor")           # o volume do motor (painel SOM)
 	_filtro = AudioEffectLowPassFilter.new()
 	_filtro.db = AudioEffectFilter.FILTER_6DB
 	_filtro.cutoff_hz = 2000.0
@@ -75,11 +80,26 @@ func _ready() -> void:
 		_st.set_sync_stream_volume(i * 2 + 1, -60.0)
 	_motor = _tocador(_st, -60.0)
 	_partida = _tocador(load(PASTA + "partida.wav"), -8.0)
-	_espirro = _tocador(load(PASTA + "espirro.wav"), -9.0)
+	for i in 3:
+		_tus["a"].append(load(PASTA + "flutter_a%d.wav" % (i + 1)))
+	for i in 2:
+		_tus["b"].append(load(PASTA + "flutter_b%d.wav" % (i + 1)))
+	_espirro = _tocador(_tus["a"][0], -9.0)
+	_espirro.bus = "VolMotor"                          # fora do filtro do motor: ele abafa o agudo do "tu"
+	_espirro.max_polyphony = 2
 	for i in 3:
 		_estouros.append(load(PASTA + "estouro%d.wav" % (i + 1)))
 	_estouro = _tocador(_estouros[0], -6.0)
 	_estouro.max_polyphony = 3
+
+
+## (30/12) o carro tem turbina? 'nivel' é a preparação do motor (0 a 3)
+func do_carro(d: Dictionary, nivel: int) -> void:
+	var tipo := str(MotorDados.ficha(d)["tipo"])
+	turbo = tipo in ["turbo", "diesel"] or (tipo == "aspirado" and nivel >= 3)
+	turbina = 0.75 if nivel == 0 else 1.0
+	if nivel >= 3 and tipo != "aspirado":
+		turbina = 1.3
 
 
 func _tocador(st: AudioStream, db: float) -> AudioStreamPlayer3D:
@@ -174,8 +194,8 @@ func atualizar(dt: float, vel: float, vmax: float, pe_gas: float, mao := false) 
 	_t_troca -= dt
 	CorpoVivo.mola(_giro, alvo, 11.0 if _t_troca > 0.0 else macio, dt)
 	rpm = clampf(_giro[0], 600.0, CORTE)
-	# turbina: só espirra (baixinho) quando tira o pé de repente andando forte
-	_carga = move_toward(_carga, _gas * smoothstep(3300.0, 4800.0, rpm) * smoothstep(0.15, 0.5, _f), dt * 0.9)
+	# turbina: enche com o pé no fundo e giro; soltou o pé, o ar volta e faz "stu-tu-tu"
+	_carga = move_toward(_carga, _gas * smoothstep(1700.0, 3000.0, rpm) * smoothstep(0.03, 0.14, _f), dt * (1.1 if _gas > 0.3 else 0.6))
 	if gas_antes > 0.45 and _gas <= 0.45:
 		_soltar_espirro()
 	# pipoco: raro, só tirando o pé em velocidade
@@ -233,15 +253,22 @@ func _giro_da_roda(m: int) -> float:
 
 
 func _trocar(m: int) -> void:
+	if m > marcha and _gas > 0.6:                        # subiu marcha acelerando: solta o pé por um instante e o turbo canta
+		_soltar_espirro(-4.0)
 	marcha = m
 	_t_troca = 0.28
 
 
-func _soltar_espirro() -> void:
-	if turbo and _carga > 0.5 and not _espirro.playing:
-		_espirro.volume_db = lerpf(-27.0, -18.0, _carga) + volume
-		_espirro.pitch_scale = randf_range(0.94, 1.08)
+## "stu-tu-tu". 'menos' = dB a menos (na troca de marcha é mais baixo que soltando o pé de vez)
+func _soltar_espirro(menos := 0.0) -> void:
+	if turbo and _carga > 0.35:
+		var lista: Array = _tus["b" if turbina > 1.1 else "a"]
+		_ultimo = (_ultimo + randi_range(1, maxi(1, lista.size() - 1))) % lista.size()      # nunca o mesmo duas vezes seguidas
+		_espirro.stream = lista[_ultimo]
+		_espirro.volume_db = lerpf(-15.0, -5.0, clampf(_carga, 0.0, 1.0)) + menos + volume + (-3.0 if turbina < 0.9 else 0.0)
+		_espirro.pitch_scale = randf_range(0.97, 1.03)               # quase sem mexer: é o som que o dono aprovou
 		_espirro.play()
+		flutters += 1
 	_carga *= 0.2
 
 

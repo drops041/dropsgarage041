@@ -212,12 +212,14 @@ func _montar() -> void:
 	con.add_child(cs)
 	_ventilador()
 	_som = AudioStreamPlayer3D.new()          # zumbido dos rolos: o próprio pneu gravado, bem baixo e grave
+	_som.bus = &"Efeitos"
 	if RoncoMotor.existe():
 		_som.stream = RoncoMotor._laco("pneu.wav")
 	_som.volume_db = -60.0
 	_som.unit_size = 4.0
 	add_child(_som)
 	_chave = AudioStreamPlayer3D.new()
+	_chave.bus = &"Efeitos"
 	_chave.stream = of._gerar_som(1)
 	_chave.volume_db = -12.0
 	_chave.unit_size = 4.0

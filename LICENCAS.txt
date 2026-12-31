@@ -81,6 +81,8 @@ Tramada RS (BBS-Rims.obj), Antares 109 (Antera_Type_109.obj)                    
 As outras 32 rodas (pacotes que você mandou)                                    PENDENTE
 Trampo VS (vsxv)          gunis.david (sketchfab.com/gunis.david) / CC BY 4.0   OK (crédito)
 Gota Drops (gota)         desenho original da Drops, feito aqui (ferramentas/roda_gota.py)   OK
+Feijãozinho (feijao)       modelo do dono feito no Meshy, refeito aqui (ferramentas/roda_feijao.py)   OK. Plano grátis do Meshy: CC BY 4.0, crédito ao Meshy
+Pistola de pintura         modelo do dono feito no Meshy, sem as marcas (ferramentas/pistola_meshy.py)   OK. Plano grátis do Meshy: CC BY 4.0, crédito ao Meshy
 RODAS NOVAS DE 29/12/2026 — Sketchfab, CC BY 4.0, OK (crédito). Mudanças: escala, pneu/freio e logotipo de marca tirados, tampa da Drops em algumas.
 Trança 16 (tranca16)      TinoD2 / CC BY 4.0 / sketchfab.com/3d-models/4e50d45e5ff04d00927a50c150e088c1
 Samurai M7 (samurai)      TinoD2 / CC BY 4.0 / sketchfab.com/3d-models/3efc6a0cb9cc44d9adf24e226991a261
@@ -206,9 +208,7 @@ Jack, Steve, Henry (.blend "Rigged" que o dono mandou)                          
 
 ------------------------------------------------------------------ MÚSICA E SOM
 "Drops Garage" (trilha)    composição do dono da Drops                           OK
-"Mega Funk"                ?                                                     PENDENTE — ATENÇÃO: música com
-                           direito autoral não pode tocar no jogo sem licença. Se não for sua ou de
-                           alguém que autorizou por escrito, troque por uma música própria ou com licença livre.
+"Mega Funk" (Xhakinha)     SAIU DO JOGO em 30/12/2026: não tinha autorização.
 Sons do elevador, parafusadeira, motor: gerados no próprio jogo                  OK
 
 ------------------------------------------------------------------ MAPA
