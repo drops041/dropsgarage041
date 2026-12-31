@@ -2,7 +2,7 @@
 
 Jogo 3D de carro rebaixado e oficina de funilaria/pintura, em **Godot 4.8** (GDScript, Forward+), só pra PC por enquanto.
 O dono do projeto tem uma oficina de verdade, a Drops Garage, em Curitiba (CIC). A cidade do jogo é o bairro dele.
-Versão deste arquivo: 2026-12-31b. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
+Versão deste arquivo: 2026-12-31c. A versão do jogo está em `VERSAO_JOGO`, no `scripts/dados.gd`.
 
 ## Como falar com o dono
 - Português do Brasil, simples e direto. Ele não é programador: diga o que mudou na tela, não no código. Se ele precisar fazer algo, passo a passo.
@@ -22,7 +22,7 @@ Versão deste arquivo: 2026-12-31b. A versão do jogo está em `VERSAO_JOGO`, no
 - No modo livre dá pra escolher carro novo ou "piseira" (batido, pra reformar).
 - Meta: 60 fps no PC dele (GTX 1070, tela 1360x768), sem engasgo. Leve sempre ganha de bonito que trava.
 - Com a música, só o cone do sub se mexe. O carro não pula.
-- Fumaça na roda só no burnout: no resto ele pediu pra tirar.
+- Fumaça na roda só no burnout e no drift de freio de mão. Em curva e arrancada normal não: ele pediu pra tirar.
 - O agente que caça bugs sozinho está guardado: só fazer quando ele pedir.
 
 ## Toda vez que mudar o jogo
@@ -94,7 +94,7 @@ Remove-Item Env:DROPS_TESTE, Env:DROPS_PERSONAGEM
 | `scripts/turbo_carro.gd`, `motor_generico.gd`, `motor_dados.gd` | Turbina e motor no cofre; potência e preço de cada preparação |
 | `scripts/painel_carro.gd` | Mostrador, rádio e saída de ar dos carros que vieram com o painel vazio |
 | `scripts/camera_dentro.gd`, `faiscas.gd` | Primeira pessoa dirigindo; faísca e som quando raspa |
-| `scripts/burnout.gd` | Burnout: freio de mão + acelerador parado. Fumaça, marca de pneu, zerinho e saída patinando; tração em `MotorDados.TRACAO` |
+| `scripts/burnout.gd` | Burnout (freio de mão + acelerador parado) e drift: fumaça, marca de pneu, zerinho e saída patinando; tração em `MotorDados.TRACAO` |
 | `scripts/historia*.gd`, `clandestina.gd` | Modo história e arrancada |
 | `mapa_cic/` | Mapa do bairro em blocos |
 | `carros.json` | Ficha de cada carro: medidas, arcos, luzes, preço (46 carros) |

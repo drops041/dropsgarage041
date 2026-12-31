@@ -2,14 +2,17 @@ extends Node3D
 ## (31/12) BURNOUT: freio de mão puxado + acelerador com o carro parado. O carro fica no lugar, as rodas de TRAÇÃO giram em falso,
 ## sai fumaça, o pneu canta e a borracha fica no asfalto. Virando o volante ele roda no próprio eixo (zerinho). Soltou o freio de
 ## mão com o pé embaixo: sai patinando. Traseira, dianteira ou 4x4 conforme o carro (MotorDados.tracao).
+## (31c) Andando, o freio de mão (drift) também solta fumaça e risca o chão com as rodas de trás, a pedido do dono.
 ## Quem chama é o main, a cada passo da física (passo). Fumaça é da placa de vídeo; a marca é um desenho só (MultiMesh).
-const MARCAS := 600
+const MARCAS := 1600
 const GIRO_PNEU := 15.0              # velocidade do pneu patinando no talo (m/s)
 const ZERINHO := {"T": 2.1, "D": 1.35, "4": 1.7}      # rad/s com o volante todo virado
 
 var m: Node
 var forca := 0.0                     # quanto está patinando (0..1)
 var queimando := false               # freio de mão + acelerador, parado
+var desliza := 0.0                   # drift: quanto a traseira está escorregando (0..1)
+var trava := false                   # freio de mão travou a roda de trás (ela para de girar enquanto o carro anda)
 var tracao := "D"
 var extra := [0.0, 0.0]              # quanto cada eixo girou a mais que o chão [frente, trás] (rad)
 var _vivo := false
@@ -20,6 +23,7 @@ var _yaw := 0.0
 var _w := 0.0
 var _atrito_f := 2.1
 var _fum: Array[GPUParticles3D] = []
+var _fum_d: Array[GPUParticles3D] = []      # a do drift: mais fina e espalhada, um rastro em vez de nuvem
 var _jeito: ParticleProcessMaterial
 var _luz: OmniLight3D                # a lanterna acesa tingindo a fumaça de vermelho (só à noite, um carro que fumaça atrás)
 var _mat: ShaderMaterial
@@ -84,6 +88,27 @@ func iniciar(main: Node) -> void:
 		p.visibility_aabb = AABB(Vector3(-9, -1, -11), Vector3(18, 8, 18))
 		add_child(p)
 		_fum.append(p)
+	var jd: ParticleProcessMaterial = _jeito.duplicate()
+	jd.emission_box_extents = Vector3(0.16, 0.04, 0.22)
+	jd.spread = 48.0
+	jd.initial_velocity_min = 0.4
+	jd.initial_velocity_max = 1.8
+	jd.inherit_velocity_ratio = 0.14                     # vai um tiquinho atrás do carro
+	jd.scale_curve = _curva([[0.0, 0.5], [0.15, 1.15], [0.5, 2.0], [1.0, 3.0]], 3.5)
+	var gd := Gradient.new()
+	gd.offsets = PackedFloat32Array([0.0, 0.06, 0.35, 0.7, 1.0])
+	gd.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.42), Color(1, 1, 1, 0.26), Color(1, 1, 1, 0.1), Color(1, 1, 1, 0.0)])
+	var gdt := GradientTexture1D.new()
+	gdt.gradient = gd
+	jd.color_ramp = gdt
+	for i in 2:
+		var p: GPUParticles3D = _fum[2 + i].duplicate()
+		p.process_material = jd
+		p.amount = 120 if Dados.graficos != "leve" else 60
+		p.lifetime = 2.2
+		p.fixed_fps = 60                                 # a 50 km/h, 30 por segundo deixava bolinhas separadas
+		add_child(p)
+		_fum_d.append(p)
 	_luz = OmniLight3D.new()
 	_luz.light_color = Color(1.0, 0.09, 0.04)
 	_luz.omni_range = 3.6
@@ -132,6 +157,7 @@ func passo(dt: float, vel: float, acel: float, mao: bool, curva: float) -> float
 		queimando = false
 		_larga = 0.0
 		forca = 0.0
+		desliza = 0.0
 		extra = [0.0, 0.0]
 		_ult.clear()
 		_atrito_f = m.rodas[0].wheel_friction_slip
@@ -174,7 +200,23 @@ func passo(dt: float, vel: float, acel: float, mao: bool, curva: float) -> float
 	if queimando or _larga > 0.0:
 		c.sleeping = false                                # parado muito tempo a física "dorme" e não sente o motor
 	forca = move_toward(forca, quer, dt * (2.4 if quer > forca else 2.8))
+	_drift(c, dt, acel, mao, no_chao, chao_v)
 	return motor
+
+
+## começa no freio de mão e continua enquanto a traseira ainda vem de lado. Curva normal não solta fumaça
+func _drift(c: VehicleBody3D, dt: float, acel: float, mao: bool, no_chao: bool, v: float) -> void:
+	var alvo := 0.0
+	trava = false
+	if not queimando and _larga <= 0.0 and no_chao and v > 2.5 and (m.rodas[2].is_in_contact() or m.rodas[3].is_in_contact()):
+		var tras := c.linear_velocity + c.angular_velocity.cross(c.global_basis.z * float(m.dados["axR"]))
+		var lado := absf(tras.dot(c.global_basis.x))
+		if mao:
+			alvo = clampf(v / 13.0, 0.25, 1.0) * (0.4 + 0.6 * clampf(lado / 4.5, 0.0, 1.0))
+			trava = tracao == "D" or acel < 0.3                # traseira com o pé embaixo: gira em vez de travar
+		elif desliza > 0.05 and lado > 1.8:
+			alvo = clampf((lado - 1.2) / 5.0, 0.0, 0.8)
+	desliza = move_toward(desliza, alvo, dt * (6.0 if alvo > desliza else 3.5))
 
 
 ## o eixo que NÃO traciona fica onde está; o volante roda o carro em volta dele. Só empurrão, nunca escrever a velocidade (ver _freio_de_mao)
@@ -224,6 +266,8 @@ func _physics_process(dt: float) -> void:
 		queimando = false
 		_larga = 0.0
 		forca = move_toward(forca, 0.0, dt * 4.0)
+		desliza = move_toward(desliza, 0.0, dt * 4.0)
+		trava = false
 	_vivo = false
 	efeitos(dt)
 
@@ -234,46 +278,58 @@ func efeitos(dt: float) -> void:
 	for e in 2:
 		if traciona(e * 2):
 			extra[e] += forca * GIRO_PNEU / maxf(r, 0.1) * dt
+	if trava:
+		extra[1] -= m.carro.linear_velocity.dot(m.carro.global_basis.z) / maxf(r, 0.1) * dt
+	elif desliza > 0.05 and tracao != "D":
+		extra[1] += desliza * 7.0 / maxf(r, 0.1) * dt
 	var t: Transform3D = m.corpo_vis.global_transform if m.corpo_vis else m.carro.global_transform
 	if _aquece > 0:
 		_aquece -= 1
-		for i in 4:
-			_fum[i].global_transform = Transform3D(t.basis.orthonormalized(), t.origin)
-			_fum[i].amount_ratio = 0.05
-			_fum[i].emitting = _aquece > 0
+		for p in _fum + _fum_d:
+			p.global_transform = Transform3D(t.basis.orthonormalized(), t.origin)
+			p.amount_ratio = 0.05
+			p.emitting = _aquece > 0
 		if _aquece == 39:
 			_carimbar(t.origin + Vector3(0, 0.05, 0), t.basis.z * 0.2, 0.2, 0.01, 1.0)
 		return
-	if forca < 0.02:
+	if forca < 0.02 and desliza < 0.02:
 		forca = 0.0 if not queimando and _larga <= 0.0 else forca
-		for p in _fum:
+		for p in _fum + _fum_d:
 			p.emitting = false
 		_luz.visible = false
 		_ult.clear()
 		return
 	m.tremor = maxf(m.tremor, 0.05 * forca)
-	_luz.visible = tracao != "D" and Hora.noite()
+	var atras := maxf(forca if tracao != "D" else 0.0, desliza)
+	_luz.visible = atras > 0.05 and Hora.noite()
 	if _luz.visible:
 		_luz.global_position = t * Vector3(0, 0.62, vis.tras_z - 0.35)
-		_luz.light_energy = 0.4 * forca * randf_range(0.92, 1.05)
+		_luz.light_energy = 0.4 * atras * randf_range(0.92, 1.05)
 	for i in 4:
-		var solta := traciona(i) and forca > 0.1
-		_fum[i].emitting = solta
+		var f := forca if traciona(i) else 0.0
+		var d := desliza if i >= 2 and m.rodas.size() > 3 and m.rodas[i].is_in_contact() else 0.0
+		var solta := maxf(f, d) > 0.1
+		_fum[i].emitting = f > 0.1
+		if i >= 2:
+			_fum_d[i - 2].emitting = d > 0.1
 		if not solta:
 			_ult.erase(i)
 			continue
-		_fum[i].amount_ratio = clampf(forca * (0.62 if tracao == "4" else 1.0), 0.08, 1.0)
+		_fum[i].amount_ratio = clampf(f * (0.62 if tracao == "4" else 1.0), 0.08, 1.0)
 		var frente := i < 2
 		var x: float = (-1.0 if i % 2 == 0 else 1.0) * vis.x_roda_eixo(frente, m.rebaixo if frente else m.rebaixo_t)
 		var z := float(m.dados["axF"] if frente else m.dados["axR"])
 		var pe := t * Vector3(x, float(m._susp["y"][i]) - r, z)
 		var abre := (0.75 if frente else 0.28) * (1.0 if i % 2 == 0 else -1.0)      # na frente ela sai pelos lados do para-lama, senão o carro esconde
 		_fum[i].global_transform = Transform3D(t.basis.orthonormalized() * Basis(Vector3.UP, abre), pe + t.basis * Vector3(0, 0.10, -r * 0.55))
-		_borracha(i, pe, t, dt)
+		if i >= 2:
+			_fum_d[i - 2].amount_ratio = clampf(d, 0.15, 1.0)
+			_fum_d[i - 2].global_transform = Transform3D(t.basis.orthonormalized(), pe + t.basis * Vector3(0, 0.14, -r * 0.4))
+		_borracha(i, pe, t, dt, maxf(f, 0.45 + 0.55 * d if d > 0.1 else 0.0))
 
 
 ## a marca: andando vira risco; parado, uma mancha que vai escurecendo
-func _borracha(i: int, pe: Vector3, t: Transform3D, dt: float) -> void:
+func _borracha(i: int, pe: Vector3, t: Transform3D, dt: float, f: float) -> void:
 	var larg := 0.17
 	if not _ult.has(i):
 		_ult[i] = [pe, -1, 0.0]
@@ -282,12 +338,15 @@ func _borracha(i: int, pe: Vector3, t: Transform3D, dt: float) -> void:
 	if d.length() > 1.5:
 		_ult[i] = [pe, -1, 0.0]
 		return
-	if d.length() > 0.09:
-		var lado := t.basis.x if absf(d.normalized().dot(t.basis.z)) > 0.7 else Vector3.ZERO
-		_carimbar((u[0] + pe) / 2.0, d, larg if lado != Vector3.ZERO else larg * 1.15, randf_range(0.56, 0.76) * clampf(forca * 1.3, 0.0, 1.0), 0.0)
+	var anda: float = m.carro.linear_velocity.length()
+	if d.length() > clampf(anda * 0.03, 0.09, 0.45):                 # rápido: pedaço mais comprido, pra marca durar mais no chão
+		var de_lado := 1.0 - absf(d.normalized().dot(t.basis.z.normalized()))
+		_carimbar((u[0] + pe) / 2.0, d, larg * (1.0 + 0.5 * de_lado), randf_range(0.56, 0.76) * clampf(f * 1.3, 0.0, 1.0), 0.0)
 		_ult[i] = [pe, -1, 0.0]
 		return
-	u[2] = minf(0.85, float(u[2]) + forca * dt * 0.7)
+	if anda > 1.5:                                                   # ainda no meio de um pedaço
+		return
+	u[2] = minf(0.85, float(u[2]) + f * dt * 0.7)
 	if int(u[1]) < 0:
 		u[1] = _carimbar(pe, t.basis.z * 0.36, larg, float(u[2]), 1.0)
 	else:

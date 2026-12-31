@@ -22,10 +22,14 @@ func passo() -> void:
 	if n == 40:
 		ONDE = m.role.hx * Vector3(-14, 0, 40)
 		YAW = m.role.hx.basis.get_euler().y + PI / 2.0
+	if fase >= CARROS.size() + 10:
+		_drift()
+		return
 	var k := (n - 40) % 900
 	if k == 0:
 		if fase >= CARROS.size():
-			_fora()
+			fase = CARROS.size() + 10
+			nd = 0
 			return
 		Dados.idx = Dados.indice_de(CARROS[fase][0])
 		Dados.mudar("motor", CARROS[fase][1])
@@ -86,6 +90,43 @@ func passo() -> void:
 		print("bo %-9s %s | parado: andou %.2f m, torceu %.1f°, afundou %.1f cm | rodas deram frente %.1f trás %.1f voltas, fumaça %s | zerinho %.2f volta em 3 s, pivô saiu %.2f m, marcas %d | saída: %d km/h em 1 s, %d em 2,3 s, patinou %.1f s, sobrou %.2f | %s | tus %d | atrito %.2f %.2f" % [CARROS[fase][0], m.queima.tracao, r["longe"], r["torto"], r["afundou"], r["rodou"][0], r["rodou"][1], r["fum"], r["voltas"] / TAU, r["pl"], r["marcas"],
 			r["v1"], r["v2"], r["sai"] / 60.0, r["dep"], r["som"], m.ronco.flutters - int(r["tus"]), m.rodas[0].wheel_friction_slip, m.rodas[2].wheel_friction_slip])
 		fase += 1
+
+## freio de mão andando: [carro, volante, pé]. Tem que fumaçar e riscar só atrás, travar a roda de trás e parar sozinho
+const DRIFTS := [["saveirog5", 1.0, 0.0], ["saveirog5", 0.0, 0.0], ["chevette", 1.0, 1.0], ["golfgti", -1.0, 1.0], ["saveirog5", 1.0, 1.0, "sem"]]
+var nd := 0
+func _drift() -> void:
+	var k := nd % 420
+	var q := nd / 420
+	nd += 1
+	if q >= DRIFTS.size():
+		_fora()
+		return
+	var cs: Array = DRIFTS[q]
+	if k == 0:
+		Input.action_release("freio_mao"); m._acel_teste = 0.0; m._vira_teste = 0.0
+		Dados.idx = Dados.indice_de(cs[0])
+		m._criar_carro(m.mapa.no_chao(ONDE, 0.3), YAW)
+		r = {"maior": 0.0, "fr": 0, "tr": 0, "antes": 0, "solta": 0, "fim": -1, "lado": 0.0}
+	if k == 90:
+		m.carro.linear_velocity = m.carro.global_basis.z * 15.0
+	if k == 95:
+		m.queima._mm.visible_instance_count = 0; m.queima._prox = 0
+		if cs.size() < 4: Input.action_press("freio_mao")
+		m._acel_teste = cs[2]; m._vira_teste = cs[1]
+		r["g"] = [_giro(0), _giro(1)]
+	if k > 95 and k <= 180:
+		r["maior"] = maxf(r["maior"], m.queima.desliza)
+		r["fr"] += int(m.queima._fum[0].emitting) + int(m.queima._fum[1].emitting)
+		r["tr"] += int(m.queima._fum_d[0].emitting) + int(m.queima._fum_d[1].emitting)
+		r["lado"] = maxf(r["lado"], absf(m.carro.linear_velocity.dot(m.carro.global_basis.x)))
+	if k == 180:
+		r["gd"] = [(_giro(0) - r["g"][0]) / TAU, (_giro(1) - r["g"][1]) / TAU]
+		r["v"] = m.carro.linear_velocity.length() * 3.6
+		r["mc"] = m.queima._mm.visible_instance_count
+		Input.action_release("freio_mao"); m._acel_teste = 0.0; m._vira_teste = 0.0
+	if k > 180 and r["fim"] < 0 and m.queima.desliza < 0.02: r["fim"] = k - 180
+	if k == 419:
+		print("bo drift %-9s volante %+.0f pé %.0f %s: escorregou até %.2f (lado %.1f m/s), fumaça frente %d trás %d passos, rodas frente %.1f trás %.1f voltas, %d riscos, %d km/h em 1,4 s, fumaça acabou %.1f s depois" % [cs[0], cs[1], cs[2], "SEM freio de mão" if cs.size() > 3 else "", r["maior"], r["lado"], r["fr"], r["tr"], r["gd"][0], r["gd"][1], r["mc"], r["v"], r["fim"] / 60.0])
 
 ## desceu do carro no meio do burnout, e o custo da conta
 func _fora() -> void:

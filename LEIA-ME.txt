@@ -8,6 +8,12 @@ Como abrir
 4. Na primeira vez ele demora uns minutos importando os modelos (é normal).
 5. Aperte F5 (ou o botão ▶) pra jogar.
 
+DRIFT COM FUMAÇA E MARCA (31/12, versão 2026-12-31c)
+- Andando e puxando o freio de mão (Espaço), as rodas de trás soltam um rastro de fumaça e riscam o asfalto, e a roda de trás trava (para de girar). Carro de
+  tração traseira com o pé embaixo gira em vez de travar. Soltou o freio de mão e ainda está de lado: a fumaça vai acabando sozinha. Curva normal não fumaça.
+- Fica no scripts/burnout.gd (_drift). A fumaça do drift é separada da do burnout (_fum_d): mais fina, em rastro. MARCAS = 1600 riscos no chão.
+- Fotos: DROPS_DRIFT=1 no testes/teste_burnout.tscn, com --fixed-fps 30.
+
 BURNOUT (31/12, versão 2026-12-31b)
 - Parado, segura o freio de mão (Espaço) e acelera (W): o carro fica no lugar queimando pneu. Virando o volante ele roda (zerinho). Soltando o freio de mão
   com o pé embaixo, sai patinando por 1 segundo. No celular é DRIFT + ACELERA. Andando, o freio de mão continua sendo o drift de antes.

@@ -1,5 +1,12 @@
 # Mudanças feitas pelo Claude Code (PC)
 
+## 2026-12-31: versão 2026-12-31c, drift com fumaça e marca (Claude do aplicativo, nuvem)
+
+**O que mudou na tela:** andando de freio de mão puxado, a roda de trás trava, solta um rastro de fumaça e risca o asfalto. O dono escolheu ter os dois.
+**Mexidos:** `scripts/burnout.gd` (`_drift`, `_fum_d`, `trava`), `main.gd` (giro da roda pra trás), `dados.gd` (só a versão), `testes/*burnout*`.
+**Conferido na nuvem:** roteiro `burnout` com 5 situações de drift (só atrás fumaça, sem freio de mão não sai nada, acaba sozinha) e fotos de noite e de tarde.
+**Não conferido:** FPS com a fumaça no PC.
+
 ## 2026-12-31: versão 2026-12-31b, burnout (Claude do aplicativo, nuvem)
 
 **O que mudou na tela:** parado, freio de mão + acelerador = o carro fica no lugar queimando pneu, com fumaça na roda que puxa, borracha no asfalto e som. Volante virado

@@ -86,7 +86,10 @@ func _um(id: String, mapa: Node3D, cam: Camera3D) -> void:
 	if OS.has_environment("DROPS_QUAIS"):
 		for k in fotos.keys():
 			if not fotos[k] in OS.get_environment("DROPS_QUAIS").split(","): fotos.erase(k)
-	for q in fotos.keys().max() + 1:
+	if OS.has_environment("DROPS_DRIFT"):
+		await _drift(f, bo, mapa, cam, id)
+		fotos.clear()
+	for q in (0 if fotos.is_empty() else fotos.keys().max() + 1):
 		if q > 51 and q <= 88: yaw += 2.0 * DT                    # zerinho
 		f.carro.rotation.y = yaw
 		f.carro.global_position += piv - f.carro.to_global(Vector3(0, 0, zp))
@@ -114,3 +117,26 @@ func _um(id: String, mapa: Node3D, cam: Camera3D) -> void:
 			print("foto ", id, " ", fotos[q])
 	f.carro.queue_free(); f.queue_free(); bo.queue_free()
 	await get_tree().process_frame
+
+
+## (31c) de lado na rua, no freio de mão. DROPS_DRIFT=1, com --fixed-fps 30
+func _drift(f: Node, bo: Node3D, mapa: Node3D, cam: Camera3D, id: String) -> void:
+	var fotos := {43: "drift_tras", 44: "drift_lado", 45: "drift_cima"}
+	var x := 712.0
+	for q in 46:
+		if q < 44: x -= 13.0 / 30.0
+		var ang := 0.75 * smoothstep(0.0, 15.0, q)
+		f.carro.global_position = mapa.no_chao(Vector3(x, 0, 571.6 - 0.9 * sin(q * 0.06)), 0.0)
+		f.carro.rotation.y = -PI / 2.0 + ang
+		bo.desliza = minf(1.0, q / 10.0)
+		bo.efeitos(1.0 / 30.0)
+		var o: Vector3 = f.carro.global_position
+		if q <= 43: cam.global_position = o + Vector3(6.2, 2.2, 0.6); cam.look_at(o + Vector3(0, 0.75, 0))
+		elif q == 44: cam.global_position = o + Vector3(5.0, 1.0, 3.4); cam.look_at(o + Vector3(1.0, 0.6, 0))
+		else: cam.global_position = o + Vector3(9.0, 9.0, 3.0); cam.look_at(o + Vector3(4.0, 0, 0))
+		get_viewport().scaling_3d_scale = 1.0 if fotos.has(q) else 0.25
+		await get_tree().process_frame
+		if fotos.has(q):
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(OS.get_environment("DROPS_BO") % (id + "_" + fotos[q]))
+			print("foto ", id, " ", fotos[q])

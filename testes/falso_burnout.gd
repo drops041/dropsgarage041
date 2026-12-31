@@ -11,5 +11,8 @@ var AR_MAX := 18.0
 var tremor := 0.0
 var elev_y := 0.0
 var rolo_vel := 0.0
-var rodas: Array = []
+var rodas: Array = [Roda.new(), Roda.new(), Roda.new(), Roda.new()]
 var _susp := {"y": [0.0, 0.0, 0.0, 0.0]}
+
+class Roda extends RefCounted:
+	func is_in_contact() -> bool: return true

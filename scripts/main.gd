@@ -1199,7 +1199,7 @@ func _criar_carro(pos: Vector3, giro: float) -> void:
 		corpo_vis.add_child(rv)
 		rv.position = w.position
 		rodas_vis.append(rv)
-		# (sem fumaça nas rodas: tirada a pedido)
+		# (fumaça de roda: só no burnout e no drift de freio de mão, scripts/burnout.gd)
 	visual.suspensao = SuspensaoCarro.montar(visual, rodas_vis)
 	_farois_da_hora()
 	som_raspa.reparent(carro, false)
@@ -1601,7 +1601,7 @@ func _suspensao(dt: float) -> void:
 	giro_roda += (carro.linear_velocity.dot(carro.global_basis.z) if rolo_vel == 0.0 else rolo_vel) / maxf(0.1, visual.raio()) * dt
 	_susp["giro"] = giro_roda
 	for e in 2:                                              # (31/12) burnout: a roda que puxa gira a mais que o chão
-		if queima.extra[e] > 6000.0:
+		if absf(queima.extra[e]) > 6000.0:
 			queima.extra[e] = fmod(queima.extra[e], TAU)
 			_susp_ant["extra"][e] = queima.extra[e]
 		_susp["extra"][e] = queima.extra[e]
